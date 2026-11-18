@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 
@@ -14,9 +15,9 @@ export const MainTabs = ({ active }: { active: MainTabKey }) => {
       if (key !== active) router.replace(href);
     };
     return [
-      { key: 'tasks', label: '할 일', icon: 'tabTodo', iconSize: 22, onPress: go('tasks', '/') },
-      { key: 'schedule', label: '계획표', icon: 'tabTimer', iconSize: 22, onPress: go('schedule', '/schedule') },
-      { key: 'history', label: '달력', icon: 'tabCalendar', iconSize: 22, onPress: go('history', '/history') },
+      { key: 'tasks', label: t('tabs.tasks'), icon: 'tabTodo', iconSize: 22, onPress: go('tasks', '/') },
+      { key: 'schedule', label: t('tabs.schedule'), icon: 'tabTimer', iconSize: 22, onPress: go('schedule', '/schedule') },
+      { key: 'history', label: t('tabs.history'), icon: 'tabCalendar', iconSize: 22, onPress: go('history', '/history') },
     ];
   }, [active, router]);
 

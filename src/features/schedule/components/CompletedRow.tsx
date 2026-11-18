@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, View } from 'react-native';
 
@@ -26,7 +27,7 @@ export const CompletedRow = ({ item, startedAtSec, animateIn = false }: Complete
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // 5분 안에만 눌렀으면 똑같은 성공이라 "n분 늦게"는 보여 주지 않는다(사용자 요청).
-  const meta = `${formatClock(startedAtSec === null ? item.startMin : Math.floor(startedAtSec / 60))} 시작`;
+  const meta = t('completed.meta', { time: formatClock(startedAtSec === null ? item.startMin : Math.floor(startedAtSec / 60)) });
 
   return (
     <Animated.View

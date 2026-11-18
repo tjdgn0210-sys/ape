@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AppText } from '@/components/ui';
@@ -19,19 +20,19 @@ const TimeBlock = ({ label, minuteOfDay, invalid = false, dark = false, onPress 
   // 좁은 폰(320~360pt)에서는 숫자를 한 단계 줄여 "오후 4:00"이 반쪽 안에 여유 있게 들어가게 한다.
   const { width } = useWindowDimensions();
   const timeSize = width < 360 ? { fontSize: 34, lineHeight: 42 } : null;
-  const { period, text } = formatClock12(minuteOfDay);
+  const { period, text, periodAfter } = formatClock12(minuteOfDay);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label} 시간 ${period} ${text}`}
-      accessibilityHint="누르면 시간을 바꿀 수 있어요"
+      accessibilityLabel={t('time.blockA11y', { label, time: periodAfter ? `${text} ${period}` : `${period} ${text}` })}
+      accessibilityHint={t('time.blockHint')}
       onPress={onPress}
       style={({ pressed }) => [styles.block, { backgroundColor: dark ? colors.ink : colors.background }, pressed && styles.pressed]}
     >
       <AppText variant="subtitle" color={invalid ? 'danger' : dark ? 'textMuted' : 'textTertiary'}>
         {label}
       </AppText>
-      <View style={styles.timeRow}>
+      <View style={[styles.timeRow, periodAfter && styles.timeRowReverse]}>
         <AppText variant="label" color={invalid ? 'danger' : dark ? 'onInk' : 'textSecondary'}>
           {period}
         </AppText>
@@ -61,8 +62,8 @@ export const TimeRangeCard = ({ startMin, endMin, available, onPressStart, onPre
   return (
     <View style={styles.root}>
       <View style={styles.split}>
-        <TimeBlock label="시작" minuteOfDay={startMin} dark={active === 'start'} onPress={onPressStart} />
-        <TimeBlock label="종료" minuteOfDay={endMin} invalid={!valid} dark={active === 'end'} onPress={onPressEnd} />
+        <TimeBlock label={t('common.start')} minuteOfDay={startMin} dark={active === 'start'} onPress={onPressStart} />
+        <TimeBlock label={t('common.end')} minuteOfDay={endMin} invalid={!valid} dark={active === 'end'} onPress={onPressEnd} />
       </View>
     </View>
   );
@@ -75,5 +76,7 @@ const styles = StyleSheet.create({
   block: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.6 },
   timeRow: { marginTop: 6, flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+  // 영어("4:00 PM")는 오전/오후가 시각 뒤에 온다.
+  timeRowReverse: { flexDirection: 'row-reverse' },
   time: { fontSize: 40, lineHeight: 48 },
 });

@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+import { formatMonthDay } from '@/i18n/format';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
@@ -14,7 +16,7 @@ const ICON_IMAGE_SIZE = 96;
 // "2026-10-22" -> "10월 22일"
 const dayOf = (dateKey: string) => {
   const [, m = 0, d = 0] = dateKey.split('-').map(Number);
-  return `${m}월 ${d}일`;
+  return formatMonthDay(m, d);
 };
 
 // 같은 달에 연속으로 제때 시작해서 실패 1회가 지워지면 한 번 보여 주는 안내(사용자 결정: 3일 연속 → 실패 1회 지움).
@@ -37,10 +39,10 @@ export const RecoveryNotice = () => {
       <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
         <View style={[styles.card, { backgroundColor: colors.cardBg }]} accessibilityViewIsModal>
           <AppText variant="cardTitle" color="onCard">
-            한 단계 회복했어요
+            {t('recovery.title')}
           </AppText>
           <AppText variant="subtitle" color="onCardMuted" style={styles.body}>
-            {`${RECOVERY_STREAK}일 연속으로 제때 시작해서 ${dayOf(recovery.forgivenKey)}의 실패가 지워졌어요. 이번 달 ${failures}/${MAX_FAILURES}번이에요.`}
+            {t('recovery.body', { days: RECOVERY_STREAK, date: dayOf(recovery.forgivenKey), failures, max: MAX_FAILURES })}
           </AppText>
 
           <View style={styles.icons}>
@@ -56,12 +58,12 @@ export const RecoveryNotice = () => {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="확인"
+            accessibilityLabel={t('common.ok')}
             onPress={dismiss}
             style={[styles.button, { backgroundColor: colors.onCard }]}
           >
             <AppText variant="button" color="cardBg">
-              확인
+              {t('common.ok')}
             </AppText>
           </Pressable>
         </View>

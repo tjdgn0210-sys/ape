@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { SegmentedControl } from '@/components/ui';
 
 import { IMPORTANCE_LABEL, IMPORTANCE_ORDER, type Importance } from '../types';
@@ -9,12 +10,14 @@ type ImportanceSelectProps = {
   onChange: (value: Importance) => void;
 };
 
-const OPTIONS = IMPORTANCE_ORDER.map((level) => ({
-  value: level,
-  label: IMPORTANCE_LABEL[level],
-  accessibilityLabel: `중요도 ${IMPORTANCE_LABEL[level]}`,
-}));
+// 언어가 바뀌면 다시 만들어야 해서 함수로 둔다.
+const options = () =>
+  IMPORTANCE_ORDER.map((level) => ({
+    value: level,
+    label: IMPORTANCE_LABEL[level],
+    accessibilityLabel: t('importance.a11y', { level: IMPORTANCE_LABEL[level] }),
+  }));
 
 export const ImportanceSelect = ({ value, onChange }: ImportanceSelectProps) => (
-  <SegmentedControl options={OPTIONS} value={value} onChange={onChange} />
+  <SegmentedControl options={options()} value={value} onChange={onChange} mark="underline" />
 );

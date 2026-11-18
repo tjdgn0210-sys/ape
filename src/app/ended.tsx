@@ -1,3 +1,4 @@
+import { t, useLanguage } from '@/i18n';
 import { Redirect, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,6 +11,8 @@ import { useHydrated } from '@/lib/useHydrated';
 
 // 한 달에 5번 실패하면 보이는 화면. 디자인에 없어서 임시로 만든 것이다.
 const EndedScreen = () => {
+  // 언어를 바꾸면 이 화면을 다시 그린다.
+  useLanguage();
   const router = useRouter();
   const hydrated = useHydrated(useHistoryStore);
   const { ended } = useEvolution();
@@ -24,13 +27,13 @@ const EndedScreen = () => {
       <View style={styles.center}>
         <StageIcon stage={LAST_STAGE} imageSize={200} />
         <AppText variant="headline" style={styles.title}>
-          이번 달은 끝났어요
+          {t('ended.title')}
         </AppText>
         <AppText variant="subtitle" color="textSecondary" style={styles.body}>
-          {`${MAX_FAILURES}번 계획을 못 지켰어요. 다음 달 1일에 다시 시작해요.`}
+          {t('ended.body', { max: MAX_FAILURES })}
         </AppText>
       </View>
-      <Button label="기록 보기" onPress={() => router.push('/history')} />
+      <Button label={t('ended.viewHistory')} onPress={() => router.push('/history')} />
     </Screen>
   );
 };

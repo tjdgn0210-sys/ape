@@ -4,6 +4,7 @@ import { AppState, Platform } from 'react-native';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { dateKeyOf } from '@/lib/time';
 import { useHydrated } from '@/lib/useHydrated';
+import { useLanguage } from '@/i18n';
 
 import { statusSegmentsFor } from './segments';
 import { syncStatusNotification } from './syncStatus';
@@ -13,6 +14,8 @@ import { syncStatusNotification } from './syncStatus';
 export const useStatusNotification = () => {
   const ready = useHydrated(usePlanStore);
   const plan = usePlanStore((state) => state.plan);
+  // 언어가 바뀌면 상단바 글자도 새 언어로 다시 건다.
+  const language = useLanguage();
 
   useEffect(() => {
     if (Platform.OS !== 'android' || !ready) return;
@@ -26,5 +29,5 @@ export const useStatusNotification = () => {
       if (state === 'active') sync();
     });
     return () => subscription.remove();
-  }, [ready, plan]);
+  }, [ready, plan, language]);
 };

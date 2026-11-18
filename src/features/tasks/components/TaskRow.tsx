@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { AppText, Icon } from '@/components/ui';
@@ -15,8 +16,8 @@ type TaskRowProps = {
 export const TaskRow = ({ task, onPress, onLongPress }: TaskRowProps) => (
   <Pressable
     accessibilityRole="button"
-    accessibilityLabel={`${task.title}${task.routineId ? ', 반복' : ''}, 중요도 ${IMPORTANCE_LABEL[task.importance]}, ${task.minutes}분`}
-    accessibilityHint="누르면 수정, 길게 누르면 삭제"
+    accessibilityLabel={t('taskRow.a11y', { title: task.title, repeat: task.routineId ? t('taskRow.repeat') : '', importance: IMPORTANCE_LABEL[task.importance], duration: t('fmt.min', { n: task.minutes }) })}
+    accessibilityHint={t('taskRow.hint')}
     onPress={() => onPress(task)}
     onLongPress={() => onLongPress(task)}
     style={({ pressed }) => [styles.row, pressed && styles.pressed]}

@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { resolveNow } from '@/features/schedule/resolveNow';
 import type { Plan, PlanItem } from '@/features/schedule/types';
 import { formatClock } from '@/lib/time';
@@ -13,7 +14,7 @@ export type ActivityView = {
   key: string;
 };
 
-const labelOf = (item: PlanItem) => (item.kind === 'task' ? item.title : '휴식');
+const labelOf = (item: PlanItem) => (item.kind === 'task' ? item.title : t('common.break'));
 
 const minutesOf = (item: PlanItem) => item.endMin - item.startMin;
 
@@ -21,7 +22,7 @@ const minutesOf = (item: PlanItem) => item.endMin - item.startMin;
 const nextLabel = (items: readonly PlanItem[], afterMin: number): string | null => {
   const next = items.find((item) => item.startMin >= afterMin);
   if (next === undefined) return null;
-  return `다음 ${formatClock(next.startMin)} ${labelOf(next)} · ${minutesOf(next)}분`;
+  return t('activity.next', { time: formatClock(next.startMin), label: labelOf(next), duration: t('fmt.min', { n: minutesOf(next) }) });
 };
 
 const join = (...parts: (string | null)[]) => parts.filter((part): part is string => part !== null).join('  ');
@@ -44,27 +45,27 @@ export const activityViewFor = (plan: Plan | null, nowSec: number, nowMs: number
 
   switch (state.kind) {
     case 'task': {
-      const when = join(range(state.item.startMin, state.item.endMin), nextLabel(plan.items, state.item.endMin) ?? '마지막 일정');
+      const when = join(range(state.item.startMin, state.item.endMin), nextLabel(plan.items, state.item.endMin) ?? t('activity.lastItem'));
       // 시작 시각부터 5분: 마감까지 줄어드는 시간(사용자 요청: 시작만 돕는 앱)
-      if (state.status === 'pending') return make(state.item.title, `시작 버튼을 눌러 주세요  ${range(state.item.startMin, state.item.endMin)}`, state.deadlineSec);
-      if (state.status === 'missed') return make(`${state.item.title} · 시작 못 했어요`, when, state.endSec);
-      if (state.status === 'late') return make(`${state.item.title} · 늦게 시작`, when, state.endSec);
+      if (state.status === 'pending') return make(state.item.title, t('activity.pressStart', { range: range(state.item.startMin, state.item.endMin) }), state.deadlineSec);
+      if (state.status === 'missed') return make(t('activity.missed', { title: state.item.title }), when, state.endSec);
+      if (state.status === 'late') return make(t('activity.late', { title: state.item.title }), when, state.endSec);
       return make(state.item.title, when, state.endSec);
     }
     case 'break':
       return make(
-        '휴식',
-        join(range(state.item.startMin, state.item.endMin), nextLabel(plan.items, state.item.endMin) ?? '마지막 일정'),
+        t('common.break'),
+        join(range(state.item.startMin, state.item.endMin), nextLabel(plan.items, state.item.endMin) ?? t('activity.lastItem')),
         state.endSec,
       );
     case 'before':
       return make(
         `${formatClock(state.item.startMin)} ${labelOf(state.item)}`,
-        `시작까지 · ${minutesOf(state.item)}분`,
+        t('activity.untilStart', { duration: t('fmt.min', { n: minutesOf(state.item) }) }),
         state.endSec,
       );
     case 'finished':
-      return make('오늘 일정 끝', `시작 ${state.done}/${state.total}`, null);
+      return make(t('activity.dayDone'), t('activity.startedCount', { done: state.done, total: state.total }), null);
   }
 };
 

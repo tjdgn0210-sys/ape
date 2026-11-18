@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -35,8 +36,8 @@ export const EvolutionStrip = ({ failures, pending, perfect = false }: Evolution
     <View
       accessibilityLabel={
         perfect
-          ? '이번 달 한 번도 빠짐없이 지켜서 알파메일이 됐어요'
-          : `이번 달 못 지킨 날 ${failures}번, 지금 ${stageAt(current).label}. ${MAX_FAILURES}번이면 그 달 끝`
+          ? t('strip.alphaA11y')
+          : t('strip.a11y', { failures, stage: stageAt(current).label, max: MAX_FAILURES })
       }
     >
       <View style={styles.row}>
@@ -55,7 +56,7 @@ export const EvolutionStrip = ({ failures, pending, perfect = false }: Evolution
               ) : null}
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`${stageAt(stage).label} 설명 보기`}
+                accessibilityLabel={t('strip.stageInfoA11y', { stage: stageAt(stage).label })}
                 onPress={() => setInfo(stage)}
                 style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
               >
@@ -74,10 +75,10 @@ export const EvolutionStrip = ({ failures, pending, perfect = false }: Evolution
       </View>
       <AppText variant="caption" color="textSecondary" style={styles.count}>
         {perfect
-          ? '한 달 내내 빠짐없이 지켰어요 · 알파메일'
+          ? t('strip.alpha')
           : failures >= MAX_FAILURES
-            ? `${MAX_FAILURES}번 못 지켜서 이번 달은 유인원으로 끝났어요`
-            : `이번 달 못 지킨 날 ${failures}/${MAX_FAILURES}${next !== null ? ' · 오늘 못 지키면 한 단계 더' : ''}`}
+            ? t('strip.ended', { max: MAX_FAILURES })
+            : t(next !== null ? 'strip.countWarn' : 'strip.count', { failures, max: MAX_FAILURES })}
       </AppText>
       <StageInfoModal stage={info} current={current} onClose={() => setInfo(null)} />
     </View>

@@ -1,3 +1,4 @@
+import { t, useLanguage } from '@/i18n';
 import { Redirect, useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -9,7 +10,10 @@ import { StepFooter } from '@/features/plan/StepFooter';
 import { StepHeader } from '@/features/plan/StepHeader';
 import { useFlowGate } from '@/features/plan/useFlowGate';
 import { usePlanDraft } from '@/features/plan/usePlanDraft';
+import { settleStalePlan } from '@/features/history/useSettlement';
 import { breakPolicyOf, buildSchedule } from '@/features/schedule/buildSchedule';
+import { carryOverOf, planningTasksOf } from '@/features/schedule/carryOver';
+import { useDraftStore } from '@/features/schedule/draftStore';
 import { useLastPlanStore } from '@/features/schedule/lastPlanStore';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { usePrefsStore } from '@/features/schedule/prefsStore';
@@ -22,23 +26,27 @@ import {
 } from '@/features/schedule/types';
 import { usePreviousPlanStore } from '@/features/tasks/previousPlanStore';
 import { useTaskStore } from '@/features/tasks/taskStore';
-import { dateKeyOf, formatDuration, minuteOfDayOf } from '@/lib/time';
+import { dateKeyOf, formatDuration, minuteOfDayOf, secondOfDayOf } from '@/lib/time';
 import { layout, useFontScale } from '@/theme';
 
-const MODE_OPTIONS: readonly { value: BreakMode; label: string }[] = [
-  { value: 'auto', label: '자동(추천)' },
-  { value: 'manual', label: '직접' },
+// 언어가 바뀌면 다시 만들어야 해서 함수로 둔다.
+const modeOptions = (): readonly { value: BreakMode; label: string }[] => [
+  { value: 'auto', label: t('breakMode.auto') },
+  { value: 'manual', label: t('breakMode.manual') },
 ];
-const STYLE_OPTIONS = STYLE_ORDER.map((option) => ({ value: option, label: STYLE_LABEL[option] }));
+const styleOptions = () => STYLE_ORDER.map((option) => ({ value: option, label: STYLE_LABEL[option] }));
 
 // 3단계 — 쉬는 시간(자동 / 직접). 자동이면 빠르게·보통·여유 중에서 고른다.
 // 마지막 [다음]을 누르면 지금 시각을 기준으로 시간표를 짜서 저장하고 계획표로 간다(거기서 시작).
 const BreakStep = () => {
+  // 언어를 바꾸면 이 화면을 다시 그린다.
+  useLanguage();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const fontScale = useFontScale();
   const gate = useFlowGate();
-  const { startMin, endMin, draftStart, timeValid } = usePlanDraft();
+  // BUG-02: 미리보기(총 쉬는 시간·시작 가능 여부)도 실제 저장과 같은 기준(첫 할 일은 다음 분부터)으로 계산한다.
+  const { planStartMin: startMin, endMin, draftStart, planTimeValid: timeValid } = usePlanDraft();
 
   const breakMode = usePrefsStore((state) => state.breakMode);
   const manualBreakMin = usePrefsStore((state) => state.manualBreakMin);
@@ -47,9 +55,13 @@ const BreakStep = () => {
   const prefs = useMemo(() => ({ breakMode, manualBreakMin, style }), [breakMode, manualBreakMin, style]);
   const breaks = useMemo(() => breakPolicyOf(prefs), [prefs]);
 
-  const tasks = useTaskStore((state) => state.tasks);
-  const hasTodayPlan = usePlanStore((state) => state.plan?.dateKey) === dateKeyOf(new Date());
+  const allTasks = useTaskStore((state) => state.tasks);
+  const currentPlan = usePlanStore((state) => state.plan);
+  const todayKey = dateKeyOf(new Date());
+  const hasTodayPlan = currentPlan?.dateKey === todayKey;
   const setPlan = usePlanStore((state) => state.setPlan);
+  // 오늘 이미 제때 시작한 할 일은 다시 짜지 않는다(성공으로 남는다).
+  const tasks = useMemo(() => planningTasksOf(allTasks, currentPlan, todayKey), [allTasks, currentPlan, todayKey]);
 
   const result = useMemo(() => buildSchedule({ tasks, startMin, endMin, breaks }), [tasks, startMin, endMin, breaks]);
   const taskCount = result.items.filter((item) => item.kind === 'task').length;
@@ -62,50 +74,71 @@ const BreakStep = () => {
 
   // 누르는 순간의 시각으로 시간표를 다시 만들어 저장하고 계획표로 간다.
   const startPlan = () => {
-    const pressMin = minuteOfDayOf(new Date());
-    const from = Math.max(draftStart, pressMin);
-    if (endMin <= from) return;
-    const built = buildSchedule({ tasks, startMin: from, endMin, breaks });
-    if (built.items.length === 0) return;
+    const pressed = new Date();
+    const pressKey = dateKeyOf(pressed);
+    // 자정이 막 지나 아직 정산 전인 지난 계획이 있으면 먼저 확정한다(덮어쓰면 그날 실패가 사라진다).
+    settleStalePlan(pressKey);
+    const previous = usePlanStore.getState().plan;
+    const planTasks = planningTasksOf(useTaskStore.getState().tasks, previous, pressKey);
+    // 첫 할 일은 다음 분부터 시작한다. 지금 분에서 시작하면 이미 지난 초만큼 5분 시작 시간이 줄어든다(최대 59초).
+    const nextMin = minuteOfDayOf(pressed) + 1;
+    const from = Math.max(draftStart, nextMin);
+    const built = endMin > from ? buildSchedule({ tasks: planTasks, startMin: from, endMin, breaks }) : null;
+    if (built === null || built.items.length === 0) {
+      showConfirm(
+        t('break.cannotStartTitle'),
+        built === null
+          ? t('break.noTimeLeft')
+          : t('break.noTaskFits'),
+        [{ text: t('common.ok') }],
+      );
+      return;
+    }
+    // 오늘 계획을 바꾸는 경우: 이미 시작한 일은 성공으로, 시작을 놓친 일은 실패로 넘겨받는다.
+    const carried = previous !== null && previous.dateKey === pressKey ? carryOverOf(previous, secondOfDayOf(pressed)) : [];
     // 다음에 [지난 계획 불러오기]로 쓸 수 있게 이 계획의 모양을 기억한다.
     useLastPlanStore.getState().save({
       spanMin: endMin - from,
-      tasks: tasks.map(({ title, importance, minutes }) => ({ title, importance, minutes })),
+      tasks: planTasks.map(({ title, importance, minutes }) => ({ title, importance, minutes })),
     });
     // 새 계획을 시작하면 "되살리기"용 보관은 비운다.
     usePreviousPlanStore.getState().clear();
     // 계획표 첫 화면에서 유인원이 떨어지는 효과를 한 번 보여 준다.
     useStartEffectStore.getState().arm();
     setPlan({
-      dateKey: dateKeyOf(new Date()),
+      dateKey: pressKey,
       items: built.items,
       excludedTitles: built.excluded.map((task) => task.title),
       completedTaskIds: [],
+      ...(carried.length > 0 ? { carried } : {}),
     });
     router.replace('/schedule');
-    // 시간이 모자라 뺀 일이 있으면 한 번 더 알려 준다.
-    if (built.excluded.length > 0) {
+    // REM-01(사용자 승인): 2단계 "시간이 모자라요"에서 이미 [진행]으로 확인한 일은 다시 묻지 않는다.
+    // 3단계에서 쉬는 시간을 바꿔 새로 빠지게 된 일이 있을 때만 알린다(계획표 아래 안내 칸은 그대로 있다).
+    const acknowledged = new Set(useDraftStore.getState().acknowledgedExcluded);
+    const newlyExcluded = built.excluded.filter((task) => !acknowledged.has(task.title));
+    if (newlyExcluded.length > 0) {
       showConfirm(
-        `${built.excluded.length}개는 계획에 들어가지 않았어요`,
-        `쓸 수 있는 시간이 모자라 중요도가 낮은 일부터 뺐어요.\n${built.excluded.map((task) => task.title).join(', ')}`,
-        [{ text: '확인' }],
+        t('break.excludedTitle', { count: newlyExcluded.length }),
+        t('break.excludedBody', { titles: newlyExcluded.map((task) => task.title).join(', ') }),
+        [{ text: t('common.ok') }],
       );
     }
   };
 
-  // 오늘 계획이 이미 있으면 바꿀지 한 번 묻는다(시작 기록이 사라진다).
+  // 오늘 계획이 이미 있으면 바꿀지 한 번 묻는다. 이미 시작한 일·놓친 일의 결과는 그대로 남는다.
   const pressNext = () => {
     if (!canStart) {
-      showConfirm('시작할 수 없어요', !timeValid ? '종료 시간이 시작 시간보다 늦어야 해요.' : '이 시간에는 들어가는 할 일이 없어요. 시간을 늘리거나 할 일을 줄여 주세요.', [{ text: '확인' }]);
+      showConfirm(t('break.cannotStartTitle'), !timeValid ? t('break.endBeforeStart') : t('break.noTaskFits'), [{ text: t('common.ok') }]);
       return;
     }
     if (!hasTodayPlan) {
       startPlan();
       return;
     }
-    showConfirm('오늘 계획표를 바꿀까요?', '지금 계획표와 시작 기록이 사라져요.', [
-      { text: '취소', style: 'cancel' },
-      { text: '바꾸기', style: 'destructive', onPress: startPlan },
+    showConfirm(t('break.replaceTitle'), t('break.replaceBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('break.replaceConfirm'), style: 'destructive', onPress: startPlan },
     ]);
   };
 
@@ -114,17 +147,17 @@ const BreakStep = () => {
   if (gate.ended) return <Redirect href="/ended" />;
 
   // 결과는 총 쉬는 시간만 단순하게(사용자 요청).
-  const summary = `총 쉬는 시간 ${formatDuration(breakTotal)}`;
+  const summary = t('break.total', { duration: formatDuration(breakTotal) });
   // 좁은 폰(320~360pt)에서도 한 줄에 들어가도록 글자를 한 단계 줄인다.
   const narrow = width < 360;
 
   return (
     <Screen bottomBar={<MainTabs active="tasks" />}>
-      <StepHeader step={3} title="쉬는 시간 정하기" onBack={() => router.dismissTo('/tasks')} />
+      <StepHeader step={3} title={t('break.stepTitle')} onBack={() => router.dismissTo('/tasks')} />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* 자동을 먼저, 크게, "추천"과 함께 보여 유도한다. */}
         <View style={styles.section}>
-          <SegmentedControl boxed options={MODE_OPTIONS} value={breakMode} onChange={(mode) => setPrefs({ ...prefs, breakMode: mode })} />
+          <SegmentedControl boxed tone="soft" options={modeOptions()} value={breakMode} onChange={(mode) => setPrefs({ ...prefs, breakMode: mode })} />
         </View>
 
         {breakMode === 'manual' ? (
@@ -132,7 +165,7 @@ const BreakStep = () => {
           <View style={styles.stepper}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="쉬는 시간 줄이기"
+              accessibilityLabel={t('break.decrease')}
               disabled={manualBreakMin <= MANUAL_BREAK.min}
               onPress={() => stepBreak(-MANUAL_BREAK.step)}
               style={[styles.stepButton, { opacity: manualBreakMin <= MANUAL_BREAK.min ? 0.25 : 1 }]}
@@ -141,10 +174,10 @@ const BreakStep = () => {
                 −
               </AppText>
             </Pressable>
-            <AppText variant="numberLarge" style={styles.stepCenter}>{`${manualBreakMin}분`}</AppText>
+            <AppText variant="numberLarge" style={styles.stepCenter}>{t('fmt.min', { n: manualBreakMin })}</AppText>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="쉬는 시간 늘리기"
+              accessibilityLabel={t('break.increase')}
               disabled={manualBreakMin >= MANUAL_BREAK.max}
               onPress={() => stepBreak(MANUAL_BREAK.step)}
               style={[styles.stepButton, { opacity: manualBreakMin >= MANUAL_BREAK.max ? 0.25 : 1 }]}
@@ -157,11 +190,12 @@ const BreakStep = () => {
         ) : (
           // 자동: 빠르게 · 보통 · 여유
           <View style={styles.styleRow}>
-            <SegmentedControl boxed size="small" options={STYLE_OPTIONS} value={style} onChange={(option) => setPrefs({ ...prefs, style: option })} />
+            <SegmentedControl boxed tone="soft" size="small" options={styleOptions()} value={style} onChange={(option) => setPrefs({ ...prefs, style: option })} />
           </View>
         )}
 
-        {timeValid && taskCount > 0 ? (
+        {/* UX-10: 쉬는 시간이 0분이면(할 일 1개 등) 요약 줄을 통째로 숨긴다(빈칸도 남기지 않음). */}
+        {timeValid && taskCount > 0 && breakTotal > 0 ? (
           <AppText variant={narrow ? 'subtitle' : 'body'} color="textSecondary" numberOfLines={2} accessibilityLiveRegion="polite" style={styles.summary}>
             {summary}
           </AppText>

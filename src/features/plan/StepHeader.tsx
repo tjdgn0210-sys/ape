@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -36,7 +37,7 @@ export const StepHeader = ({ step, title, quiet = false, note }: StepHeaderProps
   return (
     <View style={styles.root}>
       <View style={styles.top}>
-        <View style={styles.bar} accessibilityLabel={`${step}단계, 모두 3단계`}>
+        <View style={styles.bar} accessibilityLabel={t('step.a11y', { step })}>
           {STEPS.map((index) => (
             <View key={index} style={[styles.segment, { backgroundColor: colors.line }]}>
               <Animated.View
@@ -49,7 +50,7 @@ export const StepHeader = ({ step, title, quiet = false, note }: StepHeaderProps
           ))}
         </View>
         {/* 맨 위 오른쪽에는 항상 설정 버튼이 있다. */}
-        <Pressable accessibilityRole="button" accessibilityLabel="설정" hitSlop={12} onPress={() => router.push('/settings')} style={styles.gear}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('common.settings')} hitSlop={12} onPress={() => router.push('/settings')} style={styles.gear}>
           <Icon name="gear" size={20} color="ink" />
         </Pressable>
       </View>

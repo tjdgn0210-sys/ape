@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Dimensions, Keyboard, Pressable, ScrollView, StyleSheet, View, type TextInputInstance } from 'react-native';
 
@@ -13,7 +14,7 @@ import {
 
 import { DurationPicker } from './DurationPicker';
 import { ImportanceSelect } from './ImportanceSelect';
-import { ALL_DAYS, WEEKDAY_LABEL, WEEK_ORDER, describeDays, toggleDay } from '@/features/routines/types';
+import { ALL_DAYS, WEEK_ORDER, describeDays, toggleDay, weekdayLabel } from '@/features/routines/types';
 
 import type { TaskForm } from '../types';
 
@@ -73,12 +74,12 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
   if (step === 'title') {
     return (
       <BottomSheet visible={visible} onClose={onClose}>
-        <AppText variant="label">무엇을 할까요?</AppText>
+        <AppText variant="label">{t('sheet.what')}</AppText>
         <View style={styles.titleField}>
           <TextField
             value={draft.title}
             onChangeText={(title) => setDraft((prev) => ({ ...prev, title }))}
-            placeholder="할 일을 입력하세요"
+            placeholder={t('tasks.placeholder')}
             size="large"
             inputRef={titleRef}
             autoFocus
@@ -89,7 +90,7 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
               hasTitle ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="입력 지우기"
+                  accessibilityLabel={t('sheet.clearA11y')}
                   hitSlop={HIT_SLOP}
                   onPress={() => setDraft((prev) => ({ ...prev, title: '' }))}
                 >
@@ -99,7 +100,7 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
             }
           />
         </View>
-        <Button label="다음" disabled={!hasTitle} onPress={toDetails} style={styles.next} />
+        <Button label={t('common.next')} disabled={!hasTitle} onPress={toDetails} style={styles.next} />
       </BottomSheet>
     );
   }
@@ -112,25 +113,25 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
         </AppText>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="할 일 이름 고치기"
+          accessibilityLabel={t('sheet.editNameA11y')}
           hitSlop={HIT_SLOP}
           onPress={() => setStep('title')}
           style={styles.editTitle}
         >
           <AppText variant="subtitle" color="textSecondary">
-            이름 수정
+            {t('sheet.editName')}
           </AppText>
         </Pressable>
       </View>
 
       <ScrollView style={styles.details} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       <AppText variant="caption" color="textTertiary" style={styles.sectionLabel}>
-        중요도
+        {t('sheet.importance')}
       </AppText>
       <ImportanceSelect value={draft.importance} onChange={(importance) => setDraft((prev) => ({ ...prev, importance }))} />
       <View style={styles.durationCard}>
         <AppText variant="caption" color="textTertiary">
-          예상 소요 시간
+          {t('sheet.duration')}
         </AppText>
         <DurationPicker minutes={draft.minutes} onChange={(minutes) => setDraft((prev) => ({ ...prev, minutes }))} />
       </View>
@@ -138,9 +139,9 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
       {requireDays ? (
       <>
       <View style={styles.repeatHeader}>
-        <AppText variant="label">반복</AppText>
+        <AppText variant="label">{t('sheet.repeat')}</AppText>
         <AppText variant="subtitle" color="textSecondary">
-          {draft.days.length === 0 ? '반복 안 함' : describeDays(draft.days)}
+          {draft.days.length === 0 ? t('sheet.noRepeat') : describeDays(draft.days)}
         </AppText>
       </View>
       <View style={styles.chips}>
@@ -148,7 +149,7 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
           <Chip
             compact
             width="fill"
-            label="매일"
+            label={t('routine.everyday')}
             selected={everyDay}
             onPress={() => setDraft((prev) => ({ ...prev, days: everyDay ? [] : [...ALL_DAYS] }))}
           />
@@ -157,7 +158,7 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
               key={day}
               compact
               width="fill"
-              label={WEEKDAY_LABEL[day] ?? ''}
+              label={weekdayLabel(day)}
               selected={draft.days.includes(day)}
               onPress={() => setDraft((prev) => ({ ...prev, days: toggleDay(prev.days, day) }))}
             />
@@ -167,18 +168,18 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
 
       {draft.days.length === 0 ? (
         <AppText variant="caption" color="textSecondary" style={styles.needDays}>
-          반복할 요일을 골라 주세요
+          {t('sheet.pickDays')}
         </AppText>
       ) : null}
       </>
       ) : null}
       </ScrollView>
 
-      <Button label="저장" disabled={!canSave} onPress={() => onSave({ ...draft, title: draft.title.trim() })} style={styles.save} />
+      <Button label={t('common.save')} disabled={!canSave} onPress={() => onSave({ ...draft, title: draft.title.trim() })} style={styles.save} />
       {onDelete !== undefined ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="삭제" onPress={onDelete} hitSlop={HIT_SLOP} style={styles.delete}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('common.delete')} onPress={onDelete} hitSlop={HIT_SLOP} style={styles.delete}>
           <AppText variant="subtitle" color="danger">
-            삭제
+            {t('common.delete')}
           </AppText>
         </Pressable>
       ) : null}

@@ -1,3 +1,5 @@
+import { t, useLanguage } from '@/i18n';
+import { formatFullDate, monthShort } from '@/i18n/format';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -17,12 +19,15 @@ type DatePickerSheetProps = {
   onConfirm: (year: number, month: number, day: number) => void;
 };
 
-const MONTHS: readonly WheelItem[] = Array.from({ length: 12 }, (_, i) => ({ key: i + 1, label: `${i + 1}월` }));
 const daysIn = (year: number, month: number) => new Date(year, month, 0).getDate();
 
 // 년·월·일을 스크롤 휠로 골라 그 날짜로 바로 이동한다(사용자 요청). 월·일은 끝없이 돌고, 달마다 다른 일 수에 맞춘다.
 export const DatePickerSheet = ({ visible, year, month, day, minYear, maxYear, onClose, onConfirm }: DatePickerSheetProps) => {
   const [parts, setParts] = useState({ year, month, day });
+  // 언어가 바뀌면 휠 글자도 새로 만든다.
+  const language = useLanguage();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 글자는 t()가 지금 언어로 만든다. 언어가 바뀌면 목록을 다시 만들어야 해서 language를 넣는다.
+  const months = useMemo<WheelItem[]>(() => Array.from({ length: 12 }, (_, i) => ({ key: i + 1, label: monthShort(i + 1) })), [language]);
   // 열 때마다 휠을 새로 만들어 위치를 맞춘다.
   const [openCount, setOpenCount] = useState(0);
   const latest = useRef(parts);
@@ -35,11 +40,13 @@ export const DatePickerSheet = ({ visible, year, month, day, minYear, maxYear, o
   }, [visible, year, month, day]);
 
   const years = useMemo<WheelItem[]>(
-    () => Array.from({ length: maxYear - minYear + 1 }, (_, i) => ({ key: minYear + i, label: `${minYear + i}년` })),
-    [minYear, maxYear],
+    () => Array.from({ length: maxYear - minYear + 1 }, (_, i) => ({ key: minYear + i, label: t('fmt.yearNum', { n: minYear + i }) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 글자는 t()가 지금 언어로 만든다. 언어가 바뀌면 목록을 다시 만들어야 해서 language를 넣는다.
+    [minYear, maxYear, language],
   );
   const dayCount = daysIn(parts.year, parts.month);
-  const days = useMemo<WheelItem[]>(() => Array.from({ length: dayCount }, (_, i) => ({ key: i + 1, label: `${i + 1}일` })), [dayCount]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 글자는 t()가 지금 언어로 만든다. 언어가 바뀌면 목록을 다시 만들어야 해서 language를 넣는다.
+  const days = useMemo<WheelItem[]>(() => Array.from({ length: dayCount }, (_, i) => ({ key: i + 1, label: t('fmt.dayNum', { n: i + 1 }) })), [dayCount, language]);
   const safeDay = Math.min(parts.day, dayCount);
 
   const confirm = useCallback(() => {
@@ -51,17 +58,17 @@ export const DatePickerSheet = ({ visible, year, month, day, minYear, maxYear, o
     <BottomSheet visible={visible} onClose={onClose}>
       <View style={styles.head}>
         <AppText variant="body" color="textTertiary">
-          날짜 선택
+          {t('date.pickTitle')}
         </AppText>
-        <AppText variant="heading" accessibilityLiveRegion="polite">{`${parts.year}년 ${parts.month}월 ${safeDay}일`}</AppText>
+        <AppText variant="heading" accessibilityLiveRegion="polite">{formatFullDate(parts.year, parts.month, safeDay)}</AppText>
       </View>
       <View style={styles.wheels} key={openCount}>
-        <WheelColumn items={years} value={parts.year} loop={false} compact width={112} accessibilityLabel="년" onChange={(next) => setParts((p) => ({ ...p, year: next }))} />
-        <WheelColumn items={MONTHS} value={parts.month} compact width={90} accessibilityLabel="월" onChange={(next) => setParts((p) => ({ ...p, month: next }))} />
+        <WheelColumn items={years} value={parts.year} loop={false} compact width={112} accessibilityLabel={t('date.yearA11y')} onChange={(next) => setParts((p) => ({ ...p, year: next }))} />
+        <WheelColumn items={months} value={parts.month} compact width={90} accessibilityLabel={t('date.monthA11y')} onChange={(next) => setParts((p) => ({ ...p, month: next }))} />
         {/* 달마다 일 수가 달라서, 일 수가 바뀌면 휠을 새로 만든다. */}
-        <WheelColumn key={`days-${dayCount}`} items={days} value={safeDay} compact width={90} accessibilityLabel="일" onChange={(next) => setParts((p) => ({ ...p, day: next }))} />
+        <WheelColumn key={`days-${dayCount}`} items={days} value={safeDay} compact width={90} accessibilityLabel={t('date.dayA11y')} onChange={(next) => setParts((p) => ({ ...p, day: next }))} />
       </View>
-      <Button label="확인" onPress={confirm} />
+      <Button label={t('common.ok')} onPress={confirm} />
     </BottomSheet>
   );
 };

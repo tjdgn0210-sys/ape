@@ -1,3 +1,4 @@
+import { t, useLanguage } from '@/i18n';
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -6,6 +7,7 @@ import { AppHeader, AppText, Button, Icon, Screen } from '@/components/ui';
 import { failuresIn, monthKeyOf } from '@/features/history/evolution';
 import { useHistoryStore } from '@/features/history/historyStore';
 import { recoveryLeftOf, streakLabelOf, streakOf, todayStateOf } from '@/features/history/streak';
+import { settleStalePlan } from '@/features/history/useSettlement';
 import { MainTabs } from '@/features/navigation/MainTabs';
 import { CompletedRow } from '@/features/schedule/components/CompletedRow';
 import { CurrentCard } from '@/features/schedule/components/CurrentCard';
@@ -23,6 +25,8 @@ import { dateKeyOf, formatClock, formatDateLabel, secondOfDayOf } from '@/lib/ti
 // 세로 막대 색(사용자 요청): 다음 일정에 가까울수록 진하고(검정), 멀리 남은 일정일수록 연하다. 3단계 이후는 가장 연한 색 유지.
 
 const ScheduleScreen = () => {
+  // 언어를 바꾸면 이 화면을 다시 그린다.
+  useLanguage();
   const router = useRouter();
   const colors = useColors();
   const hydrated = useHydrated(usePlanStore);
@@ -36,7 +40,10 @@ const ScheduleScreen = () => {
   const now = useNow();
 
   const restart = useCallback(() => {
-    clearPlan();
+    // 자정이 막 지나 아직 정산 전인 지난 계획이면 먼저 기록으로 확정한다(그냥 지우면 그날 실패가 사라진다).
+    const todayKey = dateKeyOf(new Date());
+    settleStalePlan(todayKey);
+    if (usePlanStore.getState().plan?.dateKey !== todayKey) clearPlan();
     router.replace('/');
   }, [clearPlan, router]);
 
@@ -48,6 +55,13 @@ const ScheduleScreen = () => {
   const isToday = plan !== null && plan.dateKey === todayKey;
 
   const records = useHistoryStore((state) => state.records);
+  // UX-06A: 한 번이라도 제때 시작에 성공한 적이 있는지(지난 기록 또는 오늘 계획에서). 읽기만 하고 아무것도 저장하지 않는다.
+  const hasStartedBefore = useMemo(
+    () =>
+      Object.values(records).some((record) => record.tasks.some((task) => task.done)) ||
+      (plan !== null && (plan.completedTaskIds.length > 0 || (plan.carried ?? []).some((task) => task.done))),
+    [records, plan],
+  );
   // "3일 연속 제때 시작 · 회복까지 1일"(달력 화면과 같은 값)
   const streakLabel = useMemo(() => {
     const today = todayStateOf(plan, records, todayKey, nowSec);
@@ -79,7 +93,8 @@ const ScheduleScreen = () => {
       // 시작하지 못한 일정 = 시작 시각부터 5분이 지났는데 [시작]을 안 누른 일(카드에 보이는 일정은 카드에 있다)
       missed: missedAll.filter((item) => !(state.kind === 'task' && state.item.taskId === item.taskId)),
       // 오늘 실패로 기록될 일(카드에 보이는 것 포함)과 그중 늦게라도 시작한 일 수
-      missedCount: missedAll.length,
+      // 계획을 다시 만들기 전에 놓친 일도 센다(그날 실패는 그대로).
+      missedCount: missedAll.length + (plan.carried ?? []).filter((task) => !task.done).length,
       // 아직 시작할 수 있는 일(시작도 놓침도 아닌 일)
       remainingCount: plan.items.filter((item) => item.kind === 'task').length - started.size - missedAll.length,
       lateCount: missedAll.filter((item) => lateAt[item.taskId] !== undefined).length,
@@ -95,12 +110,12 @@ const ScheduleScreen = () => {
       <Screen bottomBar={<MainTabs active="schedule" />}>
         <AppHeader onPressCalendar={() => router.push('/history')} />
         <View style={styles.empty}>
-          <AppText variant="heading">{plan === null ? '계획표가 없어요' : '지난 계획표예요'}</AppText>
+          <AppText variant="heading">{plan === null ? t('schedule.emptyTitle') : t('schedule.staleTitle')}</AppText>
           <AppText variant="subtitle" color="textSecondary" style={styles.emptyBody}>
-            {plan === null ? '할 일을 정하고 시간표를 만들어 보세요.' : '오늘 할 일로 새 계획을 만들어 보세요.'}
+            {plan === null ? t('schedule.emptyBody') : t('schedule.staleBody')}
           </AppText>
         </View>
-        <Button label="새 계획 만들기" onPress={restart} />
+        <Button label={t('schedule.newPlan')} onPress={restart} />
       </Screen>
     );
   }
@@ -122,7 +137,7 @@ const ScheduleScreen = () => {
         </View>
         <View style={styles.titleRow}>
           <AppText variant="headline" style={styles.title}>
-            오늘의 계획표
+            {t('schedule.title')}
           </AppText>
         </View>
 
@@ -134,6 +149,7 @@ const ScheduleScreen = () => {
             onStartNow={startNow}
             onLateStart={lateStart}
             onSkipBreak={skipBreak}
+            showTapHint={!hasStartedBefore}
           />
         </View>
 
@@ -152,7 +168,7 @@ const ScheduleScreen = () => {
         {view.done.length > 0 ? (
           <>
             <AppText variant="subtitle" color="textTertiary" style={styles.section}>
-              {`시작한 일정 ${view.done.length}`}
+              {t('schedule.started', { count: view.done.length })}
             </AppText>
             <View style={styles.rows}>
               {view.done.map(({ item, at }) => (
@@ -171,7 +187,7 @@ const ScheduleScreen = () => {
         {view.upcoming.some((item) => item.kind === 'task') ? (
           <>
             <AppText variant="itemTitle" style={styles.section}>
-              다음 일정
+              {t('schedule.next')}
             </AppText>
             <View style={styles.rows}>
               {view.upcoming.filter((item) => item.kind === 'task').map((item, index) => (
@@ -188,7 +204,7 @@ const ScheduleScreen = () => {
         {view.missed.length > 0 ? (
           <>
             <AppText variant="subtitle" color="textTertiary" style={styles.section}>
-              시작하지 못한 일정
+              {t('schedule.missed')}
             </AppText>
             <View style={styles.rows}>
               {view.missed.map((item) => (
@@ -196,7 +212,7 @@ const ScheduleScreen = () => {
                   key={`past-${item.taskId}`}
                   item={item}
                   muted
-                  note={view.lateAt[item.taskId] === undefined ? undefined : `늦게 시작 ${formatClock(Math.floor((view.lateAt[item.taskId] ?? 0) / 60))}`}
+                  note={view.lateAt[item.taskId] === undefined ? undefined : t('schedule.lateNote', { time: formatClock(Math.floor((view.lateAt[item.taskId] ?? 0) / 60)) })}
                 />
               ))}
             </View>

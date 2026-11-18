@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
@@ -14,9 +15,9 @@ export const ExcludedNotice = ({ items, started }: ExcludedNoticeProps) => {
   if (items.length === 0) return null;
   return (
     <View>
-      <AppText variant="body">{`계획에 들어가지 ${started ? '않았어요' : '않아요'} · ${items.length}개`}</AppText>
+      <AppText variant="body">{t(started ? 'excluded.headStarted' : 'excluded.head', { count: items.length })}</AppText>
       <AppText variant="caption" color="textTertiary" style={styles.reason}>
-        시간이 모자라 중요도가 낮은 일부터 뺐어요
+        {t('excluded.reason')}
       </AppText>
       {items.map((item) => (
         <View key={item.title} style={styles.row}>

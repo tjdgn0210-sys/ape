@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -50,7 +51,7 @@ export const ConfirmHost = () => {
   return (
     <Modal transparent visible animationType="none" onRequestClose={() => (cancel !== undefined ? press(cancel) : close())}>
       <Animated.View style={[styles.backdrop, { backgroundColor: colors.overlay, opacity: appear }]}>
-        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="닫기" onPress={() => cancel !== undefined && press(cancel)} />
+        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel={t('common.close')} onPress={() => cancel !== undefined && press(cancel)} />
         <Animated.View
           accessibilityViewIsModal
           style={[styles.card, { backgroundColor: colors.background, transform: [{ scale }] }]}

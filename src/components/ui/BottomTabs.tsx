@@ -44,11 +44,13 @@ export const BottomTabs = ({ tabs, activeKey }: BottomTabsProps) => {
             style={styles.tab}
           >
             <View style={styles.iconSlot}>
-              <Icon name={tab.icon} size={tab.iconSize} color={active ? 'ink' : 'textMuted'} />
+              <Icon name={tab.icon} size={tab.iconSize} color={active ? 'ink' : 'textTertiary'} />
             </View>
-            <AppText variant="caption" color={active ? 'ink' : 'textMuted'} style={styles.label}>
+            <AppText variant="caption" color={active ? 'ink' : 'textSecondary'} style={styles.label}>
               {tab.label}
             </AppText>
+            {/* UX-09: 고른 탭은 색뿐 아니라 글자 아래 짧은 막대로도 구분한다. */}
+            <View style={[styles.indicator, { backgroundColor: active ? colors.ink : 'transparent' }]} />
           </Pressable>
         );
       })}
@@ -65,4 +67,5 @@ const styles = StyleSheet.create({
   tab: { flex: 1, height: 57, alignItems: 'center' },
   iconSlot: { marginTop: 8, height: 22, justifyContent: 'center' },
   label: { marginTop: 5 },
+  indicator: { marginTop: 3, width: 16, height: 3, borderRadius: 2 },
 });

@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
@@ -17,7 +18,7 @@ type DayDetailProps = {
 // 체크박스·구분선 없이: 시작한 일은 진한 글자, 시작하지 못한 일은 흐린 글자 + 취소선.
 const TaskLine = ({ task }: { task: DayTask }) => {
   return (
-    <View style={styles.row} accessibilityLabel={`${task.title} ${task.done ? '시작 성공' : '시작하지 못함'}`}>
+    <View style={styles.row} accessibilityLabel={t('day.taskA11y', { title: task.title, status: task.done ? t('day.statusDone') : t('day.statusNot') })}>
       <AppText
         variant="body"
         color={task.done ? 'ink' : 'textMuted'}
@@ -27,7 +28,7 @@ const TaskLine = ({ task }: { task: DayTask }) => {
         {task.title}
       </AppText>
       <AppText variant="meta" color="textMuted">
-        {task.late === true ? `늦게 시작 · ${formatDuration(task.minutes)}` : formatDuration(task.minutes)}
+        {task.late === true ? t('day.late', { duration: formatDuration(task.minutes) }) : formatDuration(task.minutes)}
       </AppText>
     </View>
   );
@@ -42,7 +43,7 @@ export const DayDetail = ({ dateKey, tasks, skipped = false }: DayDetailProps) =
       <View>
         <AppText variant="label">{formatDayTitle(dateKey)}</AppText>
         <AppText variant="subtitle" color="textMuted" style={styles.empty}>
-          {skipped ? '계획이 없었어요. 실패는 아니지만 연속 기록은 끊겨요.' : '이 날은 기록이 없어요.'}
+          {skipped ? t('day.skipped') : t('day.noRecord')}
         </AppText>
       </View>
     );
@@ -57,17 +58,17 @@ export const DayDetail = ({ dateKey, tasks, skipped = false }: DayDetailProps) =
       <AppText variant="label">{formatDayTitle(dateKey)}</AppText>
 
       {/* 상자·막대 없이 큰 숫자 하나(이 화면에서 가장 강조할 값) */}
-      <View style={styles.summary} accessibilityLabel={`시작에 성공한 일 ${done.length}개, 전체 ${tasks.length}개 (${Math.round(ratio * 100)}%)`}>
+      <View style={styles.summary} accessibilityLabel={t('day.summaryA11y', { done: done.length, total: tasks.length, percent: Math.round(ratio * 100) })}>
         <AppText variant="numberLarge">{`${done.length}/${tasks.length}`}</AppText>
         <AppText variant="subtitle" color="textTertiary">
-          시작에 성공한 일
+          {t('day.successLabel')}
         </AppText>
       </View>
 
       {done.length > 0 ? (
         <>
           <AppText variant="caption" color="textTertiary" style={styles.group}>
-            {`시작한 일 ${done.length}`}
+            {t('day.startedCount', { count: done.length })}
           </AppText>
           {done.map((task, index) => (
             <TaskLine key={`d-${task.title}-${index}`} task={task} />
@@ -78,7 +79,7 @@ export const DayDetail = ({ dateKey, tasks, skipped = false }: DayDetailProps) =
       {undone.length > 0 ? (
         <>
           <AppText variant="caption" color="textTertiary" style={styles.group}>
-            {`시작하지 못한 일 ${undone.length}`}
+            {t('day.notStartedCount', { count: undone.length })}
           </AppText>
           {undone.map((task, index) => (
             <TaskLine key={`u-${task.title}-${index}`} task={task} />

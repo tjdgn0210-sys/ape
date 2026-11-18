@@ -6,6 +6,7 @@ import { usePlanStore } from '@/features/schedule/planStore';
 import { useNow } from '@/features/schedule/useNow';
 import { dateKeyOf, secondOfDayOf } from '@/lib/time';
 import { useHydrated } from '@/lib/useHydrated';
+import { useLanguage } from '@/i18n';
 
 import { activityViewFor } from './activityView';
 import { syncLiveActivity } from './syncActivity';
@@ -16,10 +17,12 @@ export const useLiveActivity = () => {
   const ready = useHydrated(usePlanStore);
   const plan = usePlanStore((state) => state.plan);
   const { stageIndex } = useEvolution();
+  // 언어가 바뀌면 잠금화면 글자도 새 언어로 바꾼다.
+  const language = useLanguage();
   const now = useNow(1000);
 
   const view = activityViewFor(plan, secondOfDayOf(now), now.getTime(), dateKeyOf(now));
-  const key = view === null ? null : `${view.key}|${stageIndex}`;
+  const key = view === null ? null : `${view.key}|${stageIndex}|${language}`;
 
   const latest = useRef({ view, stageIndex });
   latest.current = { view, stageIndex };

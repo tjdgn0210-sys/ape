@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
@@ -20,15 +21,16 @@ type TimelineRowProps = {
 export const TimelineRow = ({ item, primary = false, muted = false, note }: TimelineRowProps) => {
   const colors = useColors();
   const isTask = item.kind === 'task';
-  const title = isTask ? item.title : '휴식';
-  const duration = `${item.endMin - item.startMin}분${note === undefined ? '' : ` · ${note}`}`;
+  const title = isTask ? item.title : t('common.break');
+  const length = t('fmt.min', { n: item.endMin - item.startMin });
+  const duration = note === undefined ? length : t('timeline.withNote', { duration: length, note });
 
   if (primary && !muted) {
     return (
-      <View style={styles.primaryRow} accessibilityLabel={`다음 일정 ${formatClock(item.startMin)} ${title} ${duration}`}>
+      <View style={styles.primaryRow} accessibilityLabel={t('timeline.nextA11y', { time: formatClock(item.startMin), title, duration })}>
         <View style={[styles.tag, { backgroundColor: colors.ink }]}>
           <AppText variant="caption" color="onInk">
-            다음
+            {t('timeline.next')}
           </AppText>
         </View>
         <View style={styles.primaryBody}>
@@ -36,7 +38,7 @@ export const TimelineRow = ({ item, primary = false, muted = false, note }: Time
             {title}
           </AppText>
           <AppText variant="body" color="textSecondary">
-            {`${formatClock(item.startMin)} 시작 · ${duration}`}
+            {t('timeline.startAt', { time: formatClock(item.startMin), duration })}
           </AppText>
         </View>
       </View>
