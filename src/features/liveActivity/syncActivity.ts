@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
@@ -70,7 +71,7 @@ const run = async (view: ActivityView | null, stageIndex: number) => {
   if (action === 'stop') {
     if (current !== null) {
       try {
-        module.stopActivity(current.id, view === null ? { title: '계획표 없음' } : toState(view, stageIndex));
+        module.stopActivity(current.id, view === null ? { title: t('activity.noPlan') } : toState(view, stageIndex));
       } catch {
         // 이미 사라진 활동이면 그대로 둔다.
       }

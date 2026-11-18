@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { showConfirm } from '@/features/confirm/confirmStore';
@@ -16,11 +17,11 @@ export const askExactAlarmOnce = async (module: Notifee) => {
     if (settings.android.alarm !== module.AndroidNotificationSetting.DISABLED) return;
     await AsyncStorage.setItem(ASKED_KEY, '1');
     showConfirm(
-      '알람 권한을 켜 주세요',
-      '시작 시간에 맞춰 알림이 정확히 오려면 "알람 및 리마인더" 권한이 필요해요. 꺼져 있으면 알림이 몇 분 늦을 수 있어요.',
+      t('alarm.title'),
+      t('alarm.body'),
       [
-        { text: '나중에', style: 'cancel' },
-        { text: '설정 열기', onPress: () => void module.default.openAlarmPermissionSettings() },
+        { text: t('alarm.later'), style: 'cancel' },
+        { text: t('alarm.openSettings'), onPress: () => void module.default.openAlarmPermissionSettings() },
       ],
     );
   } catch (error) {

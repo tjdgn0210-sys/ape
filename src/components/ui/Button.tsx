@@ -10,7 +10,8 @@ type ButtonProps = {
   label: string;
   onPress?: () => void;
   // danger: 빨간 버튼(초기화처럼 되돌릴 수 없는 동작)
-  variant?: 'primary' | 'secondary' | 'danger' | 'gray';
+  // outline: 투명 바탕 + 얇은 테두리(주 행동보다 약해야 하는 보조 버튼)
+  variant?: 'primary' | 'secondary' | 'danger' | 'gray' | 'outline';
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   // 글자 앞에 붙는 아이콘(사용자 요청: 아이콘 중심)
@@ -21,7 +22,7 @@ export const Button = ({ label, onPress, variant = 'primary', disabled = false, 
   const colors = useColors();
   // 채운 면은 주 행동(primary)과 위험(danger) 버튼뿐. 보조 버튼은 글자만(리디자인: 상자 없애기).
   const background = variant === 'primary' ? colors.ink : variant === 'danger' ? colors.danger : variant === 'gray' ? colors.surface : 'transparent';
-  const textColor = variant === 'primary' ? 'onInk' : variant === 'danger' ? 'onDanger' : variant === 'gray' ? 'textSecondary' : 'ink';
+  const textColor = variant === 'primary' ? 'onInk' : variant === 'danger' ? 'onDanger' : variant === 'gray' || variant === 'outline' ? 'textSecondary' : 'ink';
 
   return (
     <Pressable
@@ -32,6 +33,7 @@ export const Button = ({ label, onPress, variant = 'primary', disabled = false, 
       style={({ pressed }) => [
         styles.root,
         { backgroundColor: background },
+        variant === 'outline' && { borderWidth: 1.5, borderColor: colors.lineStrong },
         pressed && styles.pressed,
         disabled && styles.disabled,
         style,

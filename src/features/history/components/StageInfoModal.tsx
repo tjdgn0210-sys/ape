@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button } from '@/components/ui';
@@ -25,17 +26,17 @@ export const StageInfoModal = ({ stage, current, onClose }: StageInfoModalProps)
   // 알파메일 달(current가 알파메일)에는 나머지 단계가 "내려가지 않은 모습"이다.
   const status =
     stage === current
-      ? '지금 내 모습'
+      ? t('stageInfo.current')
       : current === ALPHA_STAGE
-        ? '내려가지 않은 모습'
+        ? t('stageInfo.notDescended')
         : stage < current
-          ? '이미 지나온 모습'
-          : '아직 오지 않은 모습';
+          ? t('stageInfo.passed')
+          : t('stageInfo.future');
 
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
       <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
-        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="닫기" onPress={onClose} />
+        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel={t('common.close')} onPress={onClose} />
         <View style={[styles.card, { backgroundColor: colors.background }]} accessibilityViewIsModal>
           <View style={[styles.iconBox, { backgroundColor: colors.surface }]}>
             <StageIcon stage={stage} imageSize={imageSizeForInkHeight(stage, ICON_HEIGHT)} />
@@ -56,7 +57,7 @@ export const StageInfoModal = ({ stage, current, onClose }: StageInfoModalProps)
           <AppText variant="subtitle" color="textSecondary" style={styles.description}>
             {stageDescription(stage)}
           </AppText>
-          <Button label="확인" onPress={onClose} style={styles.button} />
+          <Button label={t('common.ok')} onPress={onClose} style={styles.button} />
         </View>
       </View>
     </Modal>

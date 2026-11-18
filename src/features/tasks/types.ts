@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 export type Importance = 'high' | 'medium' | 'low';
 
 export type TaskDraft = {
@@ -18,16 +19,28 @@ export type TaskForm = TaskDraft & { days: number[] };
 export const IMPORTANCE_ORDER: readonly Importance[] = ['high', 'medium', 'low'];
 
 export const IMPORTANCE_LABEL: Record<Importance, string> = {
-  high: '높음',
-  medium: '보통',
-  low: '낮음',
+  get high() {
+    return t('importance.high');
+  },
+  get medium() {
+    return t('importance.medium');
+  },
+  get low() {
+    return t('importance.low');
+  },
 };
 
 // 중요도를 고르면 칩 아래에 보여 주는 설명. 시간표에서 실제로 하는 일과 같아야 한다(buildSchedule 참고).
 export const IMPORTANCE_HINT: Record<Importance, string> = {
-  high: '오늘 꼭 시작해야 하는 일이에요. 가장 먼저 배치되고, 시간이 모자라도 끝까지 남아요.',
-  medium: '하면 좋은 일이에요. 높음 다음에 배치돼요.',
-  low: '못 해도 괜찮은 일이에요. 가장 나중에 배치되고, 시간이 모자라면 먼저 빠져요.',
+  get high() {
+    return t('importance.hint.high');
+  },
+  get medium() {
+    return t('importance.hint.medium');
+  },
+  get low() {
+    return t('importance.hint.low');
+  },
 };
 
 // 예상 소요 시간은 칩에서 고른다(분). 칩 값은 임의로 정했다(Estimate). 예전 슬라이더로 저장한 5분 단위 값이 있으면 그 값도 칩에 같이 보인다.

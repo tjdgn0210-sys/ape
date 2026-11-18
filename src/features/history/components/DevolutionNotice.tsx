@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+import { formatMonthDay } from '@/i18n/format';
 import { usePathname, useRouter } from 'expo-router';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
@@ -15,7 +17,7 @@ const ICON_IMAGE_SIZE = 96;
 // "2026-10-22" -> "10월 22일"
 const dayOf = (dateKey: string) => {
   const [, m = 0, d = 0] = dateKey.split('-').map(Number);
-  return `${m}월 ${d}일`;
+  return formatMonthDay(m, d);
 };
 
 // 실패가 확정되면 한 번 보여 주는 안내. 디자인에 없는 화면이라 임시로 만든 것이다.
@@ -43,10 +45,10 @@ export const DevolutionNotice = () => {
       <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
         <View style={[styles.card, { backgroundColor: colors.cardBg }]} accessibilityViewIsModal>
           <AppText variant="cardTitle" color="onCard">
-            {notice.ended ? '이번 달은 끝났어요' : '한 단계 퇴화했어요'}
+            {notice.ended ? t('notice.endedTitle') : t('notice.devolvedTitle')}
           </AppText>
           <AppText variant="subtitle" color="onCardMuted" style={styles.body}>
-            {`${dayOf(notice.dateKey)} 계획을 다 지키지 못했어요. 이번 달 ${notice.failNo}/${MAX_FAILURES}번째 실패예요.`}
+            {t('notice.devolvedBody', { date: dayOf(notice.dateKey), failNo: notice.failNo, max: MAX_FAILURES })}
           </AppText>
 
           <View style={styles.icons}>
@@ -66,18 +68,18 @@ export const DevolutionNotice = () => {
 
           {notice.ended ? (
             <AppText variant="subtitle" color="onCardMuted" style={styles.body}>
-              {`${MAX_FAILURES}번 실패해서 이번 달은 여기서 끝나요. 다음 달 1일에 다시 시작해요.`}
+              {t('notice.endedBody', { max: MAX_FAILURES })}
             </AppText>
           ) : null}
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="달력에서 보기"
+            accessibilityLabel={t('notice.viewCalendar')}
             onPress={confirm}
             style={[styles.button, { backgroundColor: colors.onCard }]}
           >
             <AppText variant="button" color="cardBg">
-              달력에서 보기
+              {t('notice.viewCalendar')}
             </AppText>
           </Pressable>
         </View>

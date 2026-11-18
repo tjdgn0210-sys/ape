@@ -1,8 +1,9 @@
+import { t, useLanguage } from '@/i18n';
 import { Redirect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, View, type TextInputInstance } from 'react-native';
 
-import { AppText, Button, Chip, Icon, Screen, TextField } from '@/components/ui';
+import { AppText, Chip, Icon, Screen, TextField } from '@/components/ui';
 import { showConfirm } from '@/features/confirm/confirmStore';
 import { suggestionsFor, type FrequentTask } from '@/features/frequent/frequent';
 import { useFrequentStore } from '@/features/frequent/frequentStore';
@@ -15,6 +16,7 @@ import { useRoutineStore } from '@/features/routines/routineStore';
 import { ALL_DAYS } from '@/features/routines/types';
 import { breakPolicyOf } from '@/features/schedule/buildSchedule';
 import { useLastPlanStore } from '@/features/schedule/lastPlanStore';
+import { useDraftStore } from '@/features/schedule/draftStore';
 import { usePrefsStore } from '@/features/schedule/prefsStore';
 import { overloadOf, timeFitOf } from '@/features/schedule/timeFit';
 import { QuickOptions } from '@/features/tasks/components/QuickOptions';
@@ -22,8 +24,10 @@ import { TaskRow } from '@/features/tasks/components/TaskRow';
 import { TaskSheet } from '@/features/tasks/components/TaskSheet';
 import { useTaskStore } from '@/features/tasks/taskStore';
 import { DEFAULT_DRAFT, DEFAULT_FORM, IMPORTANCE_ORDER, type Importance, type Task, type TaskForm } from '@/features/tasks/types';
-import { formatDuration } from '@/lib/time';
+import { dateKeyOf, formatDuration } from '@/lib/time';
 import { dueRoutineTasks } from '@/features/tasks/rollover';
+import { planningTasksOf } from '@/features/schedule/carryOver';
+import { usePlanStore } from '@/features/schedule/planStore';
 import { layout, useColors } from '@/theme';
 
 type SheetState = { open: boolean; editingId: string | null; initial: TaskForm };
@@ -36,14 +40,18 @@ const HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
 // 엔터(또는 +)로 추가하고 키보드는 그대로 남아 연달아 입력할 수 있다. [취소][추가]로 끝낼 수도 있다.
 // 목록의 할 일은 눌러 수정, 길게 눌러 삭제.
 const TasksStep = () => {
+  // 언어를 바꾸면 이 화면을 다시 그린다.
+  useLanguage();
   const router = useRouter();
   const colors = useColors();
   const gate = useFlowGate();
-  const { now, startMin, endMin, timeValid } = usePlanDraft();
+  // BUG-02: 경고 계산은 실제 저장과 같은 기준(첫 할 일은 다음 분부터)으로 한다.
+  const { now, planStartMin: startMin, endMin, planTimeValid: timeValid } = usePlanDraft();
 
   const breakMode = usePrefsStore((state) => state.breakMode);
   const manualBreakMin = usePrefsStore((state) => state.manualBreakMin);
   const style = usePrefsStore((state) => state.style);
+  const overloadAckOn = usePrefsStore((state) => state.overloadAckOn);
   const breaks = useMemo(() => breakPolicyOf({ breakMode, manualBreakMin, style }), [breakMode, manualBreakMin, style]);
 
   const tasks = useTaskStore((state) => state.tasks);
@@ -60,8 +68,12 @@ const TasksStep = () => {
   const forgetFrequent = useFrequentStore((state) => state.forget);
   const lastPlan = useLastPlanStore((state) => state.lastPlan);
 
-  const fit = useMemo(() => timeFitOf(tasks, startMin, endMin, breaks), [tasks, startMin, endMin, breaks]);
-  const overload = useMemo(() => overloadOf(tasks.length, fit.needed, fit.available), [tasks.length, fit.needed, fit.available]);
+  // 시간 계산은 3단계와 같게: 오늘 이미 제때 시작한 일은 다시 짜지 않으므로 뺀다.
+  const plan = usePlanStore((state) => state.plan);
+  const todayKey = dateKeyOf(now);
+    const planTasksNow = useMemo(() => planningTasksOf(tasks, plan, todayKey), [tasks, plan, todayKey]);
+  const fitNow = useMemo(() => timeFitOf(planTasksNow, startMin, endMin, breaks), [planTasksNow, startMin, endMin, breaks]);
+  const overloadNow = useMemo(() => overloadOf(planTasksNow.length, fitNow.needed, fitNow.available), [planTasksNow.length, fitNow.needed, fitNow.available]);
   // 오늘 요일의 반복 할 일 중 아직 목록에 없는 것(다음에 이 줄들이 회색으로 나온다)
   const dueRoutines = useMemo(() => dueRoutineTasks(routines, tasks, now.getDay()), [routines, tasks, now]);
   // 중요도 높은 순으로 위에서 아래로(같으면 입력 순). 위에 있을수록 오늘 꼭 해야 할 일이다.
@@ -71,34 +83,55 @@ const TasksStep = () => {
   );
 
   // 경고는 화면에 글로 두지 않고, [다음]을 눌렀을 때 팝업으로 알린다.
-  const goBreak = () => router.push('/break');
+  // REM-01: 여기서 [진행]으로 확인한 "빠지는 일"을 기억해 두고, 3단계에서 계획을 만들 때 같은 내용을 또 묻지 않는다.
+  const goBreak = (acknowledgedExcluded: string[] = []) => {
+    useDraftStore.getState().setAcknowledgedExcluded(acknowledgedExcluded);
+    router.push('/break');
+  };
   const pressNext = () => {
+    // 쓰다 만 글이 있으면 넘어가지 않는다(글을 잃지 않게). [다음]도 이 경우 꺼져 있다.
+    if (textRef.current.trim().length > 0) return;
+    const list = tasks;
+    const planTasks = planTasksNow;
+    const fit = fitNow;
+    const overload = overloadNow;
     if (!timeValid) {
-      showConfirm('시간을 확인해 주세요', '종료 시간은 시작 시간보다 늦어야 해요.', [{ text: '확인' }]);
+      showConfirm(t('time.checkTitle'), t('time.checkBody'), [{ text: t('common.ok') }]);
       return;
     }
-    if (tasks.length === 0) {
-      showConfirm('할 일이 없어요', '할 일을 하나 이상 적어 주세요.', [{ text: '확인' }]);
+    if (planTasks.length === 0) {
+      showConfirm(
+        t('tasks.noTasksTitle'),
+        list.length === 0 ? t('tasks.noTasksBody') : t('tasks.allStartedBody'),
+        [{ text: t('common.ok') }],
+      );
       return;
     }
     if (fit.fitCount === 0) {
-      showConfirm('이대로는 시작할 수 없어요', `쓸 수 있는 시간(${formatDuration(fit.available)})에 들어가는 할 일이 없어요. 시간을 늘리거나 할 일을 줄여 주세요.`, [{ text: '확인' }]);
+      showConfirm(t('tasks.noneFitTitle'), t('tasks.noneFitBody', { available: formatDuration(fit.available) }), [{ text: t('common.ok') }]);
       return;
     }
     if (fit.needed > fit.available) {
-      showConfirm('시간이 모자라요', `중요도가 낮은 일부터 ${fit.excludedTitles.length}개가 빠져요.\n${fit.excludedTitles.join(', ')}`, [
-        { text: '수정', style: 'cancel' },
-        { text: '진행', onPress: goBreak },
+      showConfirm(t('tasks.shortTitle'), t('tasks.shortBody', { count: fit.excludedTitles.length, titles: fit.excludedTitles.join(', ') }), [
+        { text: t('common.edit'), style: 'cancel' },
+        { text: t('common.proceed'), onPress: () => goBreak(fit.excludedTitles) },
       ]);
       return;
     }
-    if (overload !== null) {
+    // SIM-01: 과계획 안내는 하루에 한 번만. 오늘 이미 [진행]을 눌렀으면 다시 묻지 않는다.
+    if (overload !== null && overloadAckOn !== todayKey) {
       showConfirm(
-        overload.kind === 'many' ? `할 일이 ${overload.count}개예요` : `시간을 ${overload.percent}% 써요`,
-        overload.kind === 'many' ? '많이 잡으면 하나라도 놓치기 쉬워요. 오늘 꼭 할 일 3~4개만 남겨 보세요.' : '쉬는 시간이 아주 짧아져요.',
+        overload.kind === 'many' ? t('tasks.manyTitle', { count: overload.count }) : t('tasks.tightTitle', { percent: overload.percent }),
+        overload.kind === 'many' ? t('tasks.manyBody') : t('tasks.tightBody'),
         [
-          { text: '수정', style: 'cancel' },
-          { text: '진행', onPress: goBreak },
+          { text: t('common.edit'), style: 'cancel' },
+          {
+            text: t('common.proceed'),
+            onPress: () => {
+              usePrefsStore.getState().acknowledgeOverload(todayKey);
+              goBreak();
+            },
+          },
         ],
       );
       return;
@@ -108,29 +141,65 @@ const TasksStep = () => {
 
   // ── 할 일 입력
   const [text, setText] = useState('');
+  // 가장 최근 입력값. state는 다음 그리기 전까지 낡을 수 있어서(특히 한글 조합 중 [완료]) 제출할 때는 이 값과 키보드가 준 값을 쓴다.
+  const textRef = useRef('');
+  const changeText = useCallback((value: string) => {
+    textRef.current = value;
+    setText(value);
+  }, []);
+  // 방금 넣은 제목·시각: 같은 제출 이벤트가 연달아 두 번 와도 한 번만 넣는다.
+  const lastCommit = useRef({ title: '', at: 0 });
   const [importance, setImportance] = useState<Importance>(DEFAULT_DRAFT.importance);
   const [minutes, setMinutes] = useState(DEFAULT_DRAFT.minutes);
   const inputRef = useRef<TextInputInstance>(null);
   const hasText = text.trim().length > 0;
   // 글을 쓰는 동안(칸을 눌렀거나 글이 있을 때)은 아래가 [취소][확인]으로 바뀌어 [이전][다음]을 잘못 누르지 않는다.
   const [focused, setFocused] = useState(false);
-  const typing = focused || hasText;
+  // 키보드가 실제로 떠 있는지(안드로이드: [완료]·뒤로 가기로 키보드만 내려가면 입력 칸은 포커스가 남아서 focused만으로는 알 수 없다).
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardVisible(false);
+      // 키보드가 내려가면 입력 칸도 포커스를 놓아, 쓰는 중 상태가 남아 하단 버튼이 바뀐 채로 굳지 않게 한다.
+      inputRef.current?.blur();
+      setFocused(false);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const typing = focused || keyboardVisible || hasText;
+  // UX-01A: 한 번에 검은 주 버튼은 하나. 쓰는 글이 있거나 아직 할 일이 없으면 [+ 추가]가 주 버튼,
+  // 할 일이 있고 칸이 비어 있으면 [다음]이 주 버튼(그때 [+ 추가]는 테두리만). 켜짐·꺼짐 조건은 그대로다.
+  const addPrimary = hasText || tasks.length === 0;
+  const nextPrimary = !addPrimary;
   const showOptions = hasText;
   // 하루 반복: 누르기 전 회색, 누르면 검정. 켜 두고 추가하면 매일 반복 할 일로 저장된다.
   const [repeatDaily, setRepeatDaily] = useState(false);
   const resetDraft = useCallback(() => {
-    setText('');
+    changeText('');
     setImportance(DEFAULT_DRAFT.importance);
     setMinutes(DEFAULT_DRAFT.minutes);
     setRepeatDaily(false);
-  }, []);
-  const submitText = useCallback(
-    (keepKeyboard = true) => {
-      const title = text.trim();
+  }, [changeText, setImportance, setMinutes, setRepeatDaily]);
+  // 입력한 글을 목록에 넣는다. [+], 키보드 [완료], 하단 [다음]이 모두 이 함수 하나를 쓴다.
+  // raw = 지금 입력값(키보드가 준 값 또는 textRef). 넣었으면 true.
+  const commitDraft = useCallback(
+    (raw: string, keepKeyboard: boolean): boolean => {
+      const title = raw.trim();
       if (title.length === 0) {
-        if (!keepKeyboard) Keyboard.dismiss();
-        return;
+        if (!keepKeyboard) {
+          Keyboard.dismiss();
+          setFocused(false);
+        }
+        return false;
       }
+      // 같은 제목이 0.35초 안에 또 오면 중복 제출로 보고 무시한다.
+      const now = Date.now();
+      if (title === lastCommit.current.title && now - lastCommit.current.at < 350) return false;
+      lastCommit.current = { title, at: now };
       const draft = { title, importance, minutes };
       const routineId = repeatDaily ? addRoutine(draft, [...ALL_DAYS]) : undefined;
       addTask(draft, routineId);
@@ -141,16 +210,31 @@ const TasksStep = () => {
         setTimeout(() => inputRef.current?.focus(), 0);
       } else {
         Keyboard.dismiss();
+        inputRef.current?.blur();
         setFocused(false);
       }
+      return true;
     },
-    [text, importance, minutes, repeatDaily, addTask, addRoutine, recordFrequent, resetDraft],
+    [importance, minutes, repeatDaily, addTask, addRoutine, recordFrequent, resetDraft, setFocused],
+  );
+  // [+]: 넣고 키보드는 남겨 연달아 쓸 수 있다.
+  // 칸이 비어 있으면 아무것도 넣지 않고 입력 칸에 포커스만 준다(바로 다음 할 일을 쓰게).
+  const pressAdd = useCallback(() => {
+    if (!commitDraft(textRef.current, true) && textRef.current.trim().length === 0) inputRef.current?.focus();
+  }, [commitDraft]);
+  // 키보드 [완료]: 키보드가 준 최신 글(한글 조합 중인 마지막 글자 포함)을 넣고 키보드를 내린다.
+  const submitFromKeyboard = useCallback(
+    (event: { nativeEvent: { text?: string } }) => {
+      const typed = event.nativeEvent.text;
+      commitDraft(typeof typed === 'string' ? typed : textRef.current, false);
+    },
+    [commitDraft],
   );
   const cancelTyping = useCallback(() => {
     resetDraft();
     Keyboard.dismiss();
     setFocused(false);
-  }, [resetDraft]);
+  }, [resetDraft, setFocused]);
 
   // ── 할 일 고치기(시트)
   const [sheet, setSheet] = useState<SheetState>(CLOSED);
@@ -183,9 +267,9 @@ const TasksStep = () => {
   const confirmRemove = useCallback(
     (task: Task) => {
       // 반복 할 일도 똑같이 [취소][확인]만 묻는다. 지우는 건 오늘 목록의 이 할 일뿐이고, 반복 자체는 설정에서 지운다.
-      showConfirm('삭제할까요?', task.title, [
-        { text: '취소', style: 'cancel' },
-        { text: '확인', style: 'destructive', onPress: () => removeTask(task.id) },
+      showConfirm(t('tasks.deleteTitle'), task.title, [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('common.ok'), style: 'destructive', onPress: () => removeTask(task.id) },
       ]);
     },
     [removeTask],
@@ -193,9 +277,9 @@ const TasksStep = () => {
 
   // 전체 지우기: 한 번 더 확인하고 목록을 비운다(반복 할 일은 회색으로 남는다).
   const confirmClearAll = useCallback(() => {
-    showConfirm('전체 지우시겠습니까?', '오늘 할 일이 모두 지워져요.\n반복 할 일은 회색으로 남아요.', [
-      { text: '취소', style: 'cancel' },
-      { text: '확인', style: 'destructive', onPress: () => useTaskStore.getState().replaceAll([]) },
+    showConfirm(t('tasks.clearAllTitle'), t('tasks.clearAllBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('common.ok'), style: 'destructive', onPress: () => useTaskStore.getState().replaceAll([]) },
     ]);
   }, []);
 
@@ -223,9 +307,9 @@ const TasksStep = () => {
   );
   const confirmForget = useCallback(
     (item: FrequentTask) => {
-      showConfirm('자주 한 일에서 뺄까요?', item.title, [
-        { text: '취소', style: 'cancel' },
-        { text: '빼기', style: 'destructive', onPress: () => forgetFrequent(item.title) },
+      showConfirm(t('tasks.forgetTitle'), item.title, [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('tasks.forgetConfirm'), style: 'destructive', onPress: () => forgetFrequent(item.title) },
       ]);
     },
     [forgetFrequent],
@@ -235,38 +319,46 @@ const TasksStep = () => {
   if (gate.ended) return <Redirect href="/ended" />;
 
   return (
-    <Screen bottomBar={<MainTabs active="tasks" />}>
-      <StepHeader step={2} title="오늘 할 일 정하기" onBack={() => router.dismissTo('/')} />
+    // 쓰다 만 글이 있으면 뒤로 가기·하단 탭으로 나가지 못한다(글을 조용히 잃지 않게).
+    <Screen bottomBar={hasText ? null : <MainTabs active="tasks" />}>
+      <StepHeader step={2} title={t('tasks.stepTitle')} onBack={hasText ? undefined : () => router.dismissTo('/')} />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <TextField
-          value={text}
-          onChangeText={setText}
-          placeholder="할 일을 입력하세요"
-          inputRef={inputRef}
-          returnKeyType="done"
-          submitBehavior="submit"
-          blurOnSubmit={false}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onSubmitEditing={() => submitText(true)}
-          trailing={
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="할 일 추가"
-              hitSlop={HIT_SLOP}
-              onPress={() => submitText(true)}
-              disabled={!hasText}
-              style={hasText ? [styles.addButton, { backgroundColor: colors.ink }] : styles.addButton}
-            >
-              <Icon name="plus" size={12} color={hasText ? 'onInk' : 'textMuted'} />
-            </Pressable>
-          }
-        />
+        {/* 입력 칸 바로 옆에 검은 [+ 추가]: 이 화면의 주 행동. [다음]은 약한 테두리 버튼이다. */}
+        <View style={styles.inputRow}>
+          <View style={styles.inputBox}>
+            <TextField
+              value={text}
+              onChangeText={changeText}
+              placeholder={t('tasks.placeholder')}
+              inputRef={inputRef}
+              returnKeyType="done"
+              submitBehavior="blurAndSubmit"
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              onSubmitEditing={submitFromKeyboard}
+            />
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('tasks.addA11y')}
+            onPress={pressAdd}
+            style={({ pressed }) => [
+              styles.addButton,
+              addPrimary ? { backgroundColor: colors.ink } : [styles.addOutline, { borderColor: colors.lineStrong }],
+              pressed && styles.addPressed,
+            ]}
+          >
+            <Icon name="plus" size={14} color={addPrimary ? 'onInk' : 'textSecondary'} />
+            <AppText variant="button" color={addPrimary ? 'onInk' : 'textSecondary'} numberOfLines={1}>
+              {t('tasks.add')}
+            </AppText>
+          </Pressable>
+        </View>
 
         {/* 쓰는 동안에만: 중요도·걸리는 시간 */}
         {showOptions ? (
@@ -277,14 +369,14 @@ const TasksStep = () => {
         {showOptions ? (
           <Pressable
             accessibilityRole="switch"
-            accessibilityLabel="매일 반복"
+            accessibilityLabel={t('tasks.repeatDaily')}
             accessibilityState={{ checked: repeatDaily }}
             onPress={() => setRepeatDaily((value) => !value)}
             style={[styles.repeat, { backgroundColor: repeatDaily ? colors.ink : colors.surface }]}
           >
             <Icon name="repeat" size={18} color={repeatDaily ? 'onInk' : 'textTertiary'} />
             <AppText variant="body" color={repeatDaily ? 'onInk' : 'textTertiary'}>
-              매일 반복
+              {t('tasks.repeatDaily')}
             </AppText>
           </Pressable>
         ) : null}
@@ -293,12 +385,12 @@ const TasksStep = () => {
         {!typing && lastPlan !== null && tasks.length === 0 ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`지난 계획의 할 일 불러오기, ${lastPlan.tasks.length}개`}
+            accessibilityLabel={t('tasks.loadLastA11y', { count: lastPlan.tasks.length })}
             onPress={loadLastPlan}
             style={styles.loadRow}
           >
             <Icon name="repeat" size={20} color="textTertiary" />
-            <AppText variant="body" color="textSecondary">{`지난 계획 불러오기 · ${lastPlan.tasks.length}`}</AppText>
+            <AppText variant="body" color="textSecondary">{t('tasks.loadLast', { count: lastPlan.tasks.length })}</AppText>
           </Pressable>
         ) : null}
 
@@ -314,7 +406,7 @@ const TasksStep = () => {
               <Chip
                 key={item.title}
                 compact
-                label={`${item.title} ${item.minutes}분`}
+                label={t('tasks.chip', { title: item.title, duration: t('fmt.min', { n: item.minutes }) })}
                 onPress={() => addFrequent(item)}
                 onLongPress={() => confirmForget(item)}
               />
@@ -342,7 +434,7 @@ const TasksStep = () => {
                 </AppText>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${item.title} 오늘 할 일에 추가`}
+                  accessibilityLabel={t('tasks.addDueA11y', { title: item.title })}
                   hitSlop={HIT_SLOP}
                   onPress={() => addMany([item])}
                   style={[styles.dueAdd, { borderColor: colors.textMuted }]}
@@ -356,24 +448,23 @@ const TasksStep = () => {
 
         {/* 목록 맨 아래: 이전 기록까지 한꺼번에 지운다. 실수로 누르지 않게 한 번 더 묻는다. 반복 할 일은 지워도 위쪽 회색 줄로 다시 나온다. */}
         {tasks.length > 0 && !typing ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="오늘 할 일 전체 지우기" onPress={confirmClearAll} style={styles.clearAll}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('tasks.clearAllA11y')} onPress={confirmClearAll} style={styles.clearAll}>
             <Icon name="trash" size={17} color="textTertiary" />
             <AppText variant="subtitle" color="textTertiary">
-              전체 지우기
+              {t('tasks.clearAll')}
             </AppText>
           </Pressable>
         ) : null}
       </ScrollView>
 
-      {typing ? (
-        // 글을 쓰는 동안: [취소][추가]. (이전·다음은 쓰기를 마치면 다시 나온다)
-        <View style={styles.typingFooter}>
-          <Button variant="gray" label="취소" onPress={cancelTyping} style={styles.cancel} />
-          <Button label="추가" onPress={() => submitText(false)} disabled={!hasText} style={styles.confirm} />
-        </View>
-      ) : (
-        <StepFooter onPrev={() => router.dismissTo('/')} onNext={pressNext} />
-      )}
+      {/* 하단 버튼은 키보드가 떠 있어도 항상 [다음]이 보인다(Screen이 키보드 위로 올림). 쓰는 글이 있으면 왼쪽이 [취소]. */}
+      <StepFooter
+        onPrev={hasText ? cancelTyping : () => router.dismissTo('/')}
+        prevLabel={hasText ? t('common.cancel') : undefined}
+        onNext={pressNext}
+        nextVariant={nextPrimary ? 'primary' : 'outline'}
+        nextDisabled={tasks.length === 0 || hasText}
+      />
 
       <TaskSheet
         visible={sheet.open}
@@ -390,16 +481,19 @@ const TasksStep = () => {
 const styles = StyleSheet.create({
   scroll: { flex: 1, marginHorizontal: -layout.screenMargin, marginTop: 22 },
   content: { paddingHorizontal: layout.screenMargin, paddingBottom: 16 },
-  addButton: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  inputBox: { flex: 1, minWidth: 0 },
+  // 컴팩트하지만 누르기 쉽게(높이 48 ≥ 44).
+  addButton: { height: 48, paddingHorizontal: 14, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  addPressed: { transform: [{ scale: 0.97 }] },
+  // 할 일이 있고 칸이 비었을 때: [다음]이 주 버튼이라 [+ 추가]는 테두리만(크기는 그대로라 화면이 흔들리지 않는다).
+  addOutline: { backgroundColor: 'transparent', borderWidth: 1.5 },
   quick: { marginTop: 10 },
   dueList: { marginTop: 8 },
   clearAll: { marginTop: 24, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   dueRow: { height: 64, flexDirection: 'row', alignItems: 'center', gap: 10 },
   dueTitle: { flex: 1 },
   dueAdd: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  typingFooter: { flexDirection: 'row', gap: 10, paddingTop: 8 },
-  cancel: { width: 104 },
-  confirm: { flex: 1 },
   repeat: { marginTop: 12, height: 44, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   loadRow: { marginTop: 16, height: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
   suggestions: { marginTop: 14, flexGrow: 0 },

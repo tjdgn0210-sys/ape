@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type StyleProp, type ViewInstance, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { layout, useColors } from '@/theme';
@@ -12,13 +12,50 @@ type ScreenProps = {
   bottomBar?: ReactNode;
 };
 
+// 안드로이드: 키보드가 화면 아래를 얼마나 덮는지(px 단위 dp) 알려 준다.
+// 시스템이 이미 화면을 줄여 주면(adjustResize) 겹침이 0이라 아무것도 더하지 않는다(이중 여백 방지).
+// 줄여 주지 않는 기기(가장자리까지 그리는 화면 + 삼성 키보드)에서만 그 겹친 만큼 아래 여백을 늘려 하단 버튼이 키보드 위로 올라오게 한다.
+// 겹침은 키보드 윗선(screenY)과 이 화면 맨 아래 끝(창 좌표)의 차이로 잰다.
+const useKeyboardOverlap = (rootRef: RefObject<ViewInstance | null>) => {
+  const [overlap, setOverlap] = useState(0);
+  const keyboardTop = useRef<number | null>(null);
+  const measure = useCallback(() => {
+    const top = keyboardTop.current;
+    if (top === null) {
+      setOverlap(0);
+      return;
+    }
+    rootRef.current?.measureInWindow((_x, y, _w, height) => setOverlap(Math.max(0, Math.round(y + height - top))));
+  }, [rootRef]);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const show = Keyboard.addListener('keyboardDidShow', (event) => {
+      keyboardTop.current = event.endCoordinates.height > 0 ? event.endCoordinates.screenY : null;
+      measure();
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
+      keyboardTop.current = null;
+      setOverlap(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [measure]);
+  return { overlap, measure };
+};
+
 export const Screen = ({ children, scroll = false, style, bottomBar }: ScreenProps) => {
   const insets = useSafeAreaInsets();
   const colors = useColors();
+  const rootRef = useRef<ViewInstance>(null);
+  const { overlap, measure } = useKeyboardOverlap(rootRef);
+  // 키보드가 화면을 덮고 있으면 그 위로 12pt(키보드가 홈 인디케이터·내비게이션 바 영역을 덮으므로 그 여백은 뺀다).
+  const lifted = overlap > 0;
   const padding = {
     paddingTop: insets.top,
     // 디자인: 하단 버튼 아래 여백 = 홈 인디케이터 영역 + 9pt. 하단 탭이 있으면 탭 위로 12pt.
-    paddingBottom: bottomBar === undefined ? Math.max(insets.bottom + 9, 16) : 12,
+    paddingBottom: lifted ? overlap + 12 : bottomBar == null ? Math.max(insets.bottom + 9, 16) : 12,
   };
 
   const body = scroll ? (
@@ -43,11 +80,19 @@ export const Screen = ({ children, scroll = false, style, bottomBar }: ScreenPro
       content
     );
 
-  if (bottomBar === undefined) return avoid(body);
+  // 키보드가 떠 있는 동안에는 하단 탭을 숨겨 입력과 하단 버튼에 자리를 준다.
+  const inner =
+    bottomBar == null ? (
+      body
+    ) : (
+      <View style={[styles.root, { backgroundColor: colors.background }]}>
+        {body}
+        {lifted ? null : bottomBar}
+      </View>
+    );
   return avoid(
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
-      {body}
-      {bottomBar}
+    <View ref={rootRef} collapsable={false} onLayout={measure} style={styles.root}>
+      {inner}
     </View>,
   );
 };

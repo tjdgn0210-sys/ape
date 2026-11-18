@@ -1,6 +1,7 @@
-import { Redirect, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { t, useLanguage } from '@/i18n';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/ui';
 import { showConfirm } from '@/features/confirm/confirmStore';
@@ -11,6 +12,7 @@ import { useFlowGate } from '@/features/plan/useFlowGate';
 import { usePlanDraft } from '@/features/plan/usePlanDraft';
 import { TimePickerSheet } from '@/features/schedule/components/TimePickerSheet';
 import { TimeRangeCard } from '@/features/schedule/components/TimeRangeCard';
+import { refreshStaleDraft } from '@/features/schedule/draftStore';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { dateKeyOf, formatDuration, minuteOfDayOf } from '@/lib/time';
 
@@ -22,6 +24,8 @@ let launchRedirectChecked = false;
 // 1단계 — 오늘 쓸 수 있는 시간(시작·종료)만 정한다. [다음] → 2단계 할 일 → 3단계 쉬는 시간 → 계획표.
 // 누를 곳: 시작, 종료, [다음] (그리고 아래 탭).
 const TimeStep = () => {
+  // 언어를 바꾸면 이 화면을 다시 그린다.
+  useLanguage();
   const router = useRouter();
   const gate = useFlowGate();
   const { now, startMin, endMin, available, timeValid, setDraft } = usePlanDraft();
@@ -29,6 +33,17 @@ const TimeStep = () => {
   const [picker, setPicker] = useState<PickerTarget>(null);
   // 마지막으로 누른 쪽이 검은 면이 된다(처음에는 시작).
   const [active, setActive] = useState<'start' | 'end'>('start');
+
+  // BUG-01: 화면이 보일 때·앱이 다시 앞으로 나올 때, 지난 시간(종료가 이미 지났거나 날짜가 바뀜)이면 기본값으로 다시 맞춘다.
+  useFocusEffect(
+    useCallback(() => {
+      refreshStaleDraft();
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') refreshStaleDraft();
+      });
+      return () => subscription.remove();
+    }, []),
+  );
 
   // 시작은 지금보다 이를 수 없다.
   const confirmTime = (minuteOfDay: number) => {
@@ -41,7 +56,7 @@ const TimeStep = () => {
     // 지금 시각으로 맞춘 시작을 저장해 두고 넘어간다(그 사이 시작 시각이 지났으면 지금으로).
     const from = Math.max(startMin, minuteOfDayOf(new Date()));
     if (endMin <= from) {
-      showConfirm('시간을 확인해 주세요', '종료 시간은 시작 시간보다 늦어야 해요.', [{ text: '확인' }]);
+      showConfirm(t('time.checkTitle'), t('time.checkBody'), [{ text: t('common.ok') }]);
       return;
     }
     setDraft({ startMin: from, endMin });
@@ -60,7 +75,7 @@ const TimeStep = () => {
   return (
     <Screen bottomBar={<MainTabs active="tasks" />}>
       <View style={styles.body}>
-        <StepHeader step={1} title="계획을 실행 할 수 있는 시간" quiet note={timeValid ? `총 ${formatDuration(available)}` : undefined} />
+        <StepHeader step={1} title={t('time.stepTitle')} quiet note={timeValid ? t('time.total', { duration: formatDuration(available) }) : undefined} />
         <View style={styles.card}>
           <TimeRangeCard
             startMin={startMin}
@@ -83,7 +98,7 @@ const TimeStep = () => {
 
       <TimePickerSheet
         visible={picker !== null}
-        title={picker === 'end' ? '종료 시간' : '시작 시간'}
+        title={picker === 'end' ? t('time.endTitle') : t('time.startTitle')}
         value={picker === 'end' ? endMin : startMin}
         onClose={() => setPicker(null)}
         onConfirm={confirmTime}

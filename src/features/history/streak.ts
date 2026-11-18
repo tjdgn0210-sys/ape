@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { deadlineOf } from '@/features/schedule/resolveNow';
 import type { Plan } from '@/features/schedule/types';
 import { previousDayKey } from '@/lib/time';
@@ -16,10 +17,14 @@ export const todayStateOf = (plan: Plan | null, records: Records, todayKey: stri
   if (settled !== undefined) return settled.result === 'success' ? 'done' : 'failed';
   if (plan === null || plan.dateKey !== todayKey) return 'open';
 
+  // 계획을 다시 만들기 전에 놓친 일이 있으면 그날은 이미 실패다.
+  const carried = plan.carried ?? [];
+  if (carried.some((task) => !task.done)) return 'failed';
+  const carriedIds = new Set(carried.map((task) => task.taskId));
   const started = new Set(plan.completedTaskIds);
-  const tasks = plan.items.flatMap((item) => (item.kind === 'task' ? [item] : []));
+  const tasks = plan.items.flatMap((item) => (item.kind === 'task' && !carriedIds.has(item.taskId) ? [item] : []));
   if (tasks.some((item) => !started.has(item.taskId) && nowSec >= deadlineOf(item))) return 'failed';
-  return tasks.length > 0 && tasks.every((item) => started.has(item.taskId)) ? 'done' : 'open';
+  return tasks.length + carried.length > 0 && tasks.every((item) => started.has(item.taskId)) ? 'done' : 'open';
 };
 
 // 연속으로 모든 할 일을 제때 시작한 날 수(사용자 결정: 계획을 안 짠 날도 연속이 끊긴다).
@@ -56,8 +61,8 @@ export const recoveryLeftOf = (records: Records, todayKey: string, today: TodayS
 // 화면에 보이는 한 줄: "3일 연속 제때 시작 · 회복까지 1일". 둘 다 없으면 null(숨긴다).
 export const streakLabelOf = (streak: number, recoveryLeft: number | null): string | null => {
   const parts = [
-    ...(streak > 0 ? [`${streak}일 연속 제때 시작`] : []),
-    ...(recoveryLeft === null ? [] : [recoveryLeft === 0 ? '오늘 자정에 실패 1회 회복' : `회복까지 ${recoveryLeft}일`]),
+    ...(streak > 0 ? [t('streak.days', { n: streak })] : []),
+    ...(recoveryLeft === null ? [] : [recoveryLeft === 0 ? t('streak.recoverTonight') : t('streak.recoverIn', { n: recoveryLeft })]),
   ];
   return parts.length === 0 ? null : parts.join(' · ');
 };

@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -10,14 +11,29 @@ export type FontSizeName = 'small' | 'normal' | 'large' | 'xlarge';
 export const FONT_SCALE: Record<FontSizeName, number> = { small: 0.9, normal: 1, large: 1.12, xlarge: 1.25 };
 export const FONT_SIZE_ORDER: readonly FontSizeName[] = ['small', 'normal', 'large', 'xlarge'];
 export const FONT_SIZE_LABEL: Record<FontSizeName, string> = {
-  small: '작게',
-  normal: '보통',
-  large: '크게',
-  xlarge: '아주 크게',
+  get small() {
+    return t('fontSize.small');
+  },
+  get normal() {
+    return t('fontSize.normal');
+  },
+  get large() {
+    return t('fontSize.large');
+  },
+  get xlarge() {
+    return t('fontSize.xlarge');
+  },
 };
 
 export const THEME_ORDER: readonly ThemeName[] = ['light', 'dark'];
-export const THEME_LABEL: Record<ThemeName, string> = { light: '화이트', dark: '다크' };
+export const THEME_LABEL: Record<ThemeName, string> = {
+  get light() {
+    return t('theme.light');
+  },
+  get dark() {
+    return t('theme.dark');
+  },
+};
 
 type SettingsState = {
   theme: ThemeName;

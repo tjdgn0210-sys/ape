@@ -1,3 +1,4 @@
+import { t, type MessageKey } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,9 +32,9 @@ const TimeSlide = () => {
     <View style={styles.timeMock}>
       <View style={[styles.timeHalf, { backgroundColor: colors.ink }]}>
         <AppText variant="subtitle" color="textMuted">
-          시작
+          {t('common.start')}
         </AppText>
-        <View style={styles.timeRow}>
+        <View style={[styles.timeRow, start.periodAfter && styles.timeRowReverse]}>
           <AppText variant="label" color="onInk">
             {start.period}
           </AppText>
@@ -44,9 +45,9 @@ const TimeSlide = () => {
       </View>
       <View style={[styles.timeHalf, { backgroundColor: colors.surface }]}>
         <AppText variant="subtitle" color="textTertiary">
-          종료
+          {t('common.end')}
         </AppText>
-        <View style={styles.timeRow}>
+        <View style={[styles.timeRow, start.periodAfter && styles.timeRowReverse]}>
           <AppText variant="label" color="textSecondary">
             {end.period}
           </AppText>
@@ -67,7 +68,7 @@ const TaskSlide = () => {
   return (
     <View style={styles.stack}>
       <TextField
-        value="공부"
+        value={t('tut.sampleTask')}
         editable={false}
         pointerEvents="none"
         trailing={
@@ -89,8 +90,8 @@ const BreakSlide = () => {
     <View style={styles.stack}>
       <SegmentedControl
         options={[
-          { value: 'auto', label: '자동(추천)' },
-          { value: 'manual', label: '직접' },
+          { value: 'auto', label: t('breakMode.auto') },
+          { value: 'manual', label: t('breakMode.manual') },
         ]}
         value={mode}
         onChange={setMode}
@@ -98,15 +99,15 @@ const BreakSlide = () => {
       <SegmentedControl
         size="small"
         options={[
-          { value: 'focus', label: '빠르게' },
-          { value: 'balanced', label: '보통' },
-          { value: 'relaxed', label: '여유' },
+          { value: 'focus', label: t('style.focus') },
+          { value: 'balanced', label: t('style.balanced') },
+          { value: 'relaxed', label: t('style.relaxed') },
         ]}
         value={style}
         onChange={setStyle}
       />
       <AppText variant="subtitle" color="textSecondary" style={styles.centerText}>
-        총 쉬는 시간 {style === 'focus' ? 15 : style === 'balanced' ? 25 : 40}분
+        {t('break.total', { duration: t('fmt.min', { n: style === 'focus' ? 15 : style === 'balanced' ? 25 : 40 }) })}
       </AppText>
     </View>
   );
@@ -153,16 +154,16 @@ const StartSlide = () => {
         />
       </View>
       <AppText variant="cardTitle" color="onCard" numberOfLines={1}>
-        공부
+        {t('tut.sampleTask')}
       </AppText>
       <Animated.View style={[styles.startHint, { opacity: pulse }]}>
         <AppText variant="subtitle" color="onCardMuted" style={styles.centerText}>
-          {'아무 곳이나 누르면\n일정이 시작돼요'}
+          {t('card.tapHint')}
         </AppText>
       </Animated.View>
       <View style={styles.startBottom}>
         <AppText variant="caption" color="onCardMuted" numberOfLines={1} style={styles.startLabel}>
-          시작 마감까지
+          {t('card.untilDeadline')}
         </AppText>
         <AppText variant="numberMedium" color="onCard">
           05:00
@@ -211,14 +212,14 @@ const RecoverSlide = () => {
   );
 };
 
-type Slide = { Illustration: () => React.JSX.Element; title: string; desc: string };
+type Slide = { Illustration: () => React.JSX.Element; title: MessageKey; desc: MessageKey };
 const SLIDES: Slide[] = [
-  { Illustration: TimeSlide, title: '계획을 실행할 수 있는 시간', desc: '오늘 쓸 수 있는 시작과 종료 시각을 정해요.' },
-  { Illustration: TaskSlide, title: '진짜 할 수 있는 일만', desc: '할 일을 적고 중요도와 걸리는 시간을 골라요.' },
-  { Illustration: BreakSlide, title: '쉬는 시간 정하기', desc: '할 일 사이의 쉬는 시간을 정해요.' },
-  { Illustration: StartSlide, title: '시간이 되면 카드를 눌러요', desc: '시작 시각부터 5분 안에 누르면 성공이에요.' },
-  { Illustration: DevolveSlide, title: '못 하면 한 단계씩 퇴화', desc: '한 달에 5번 실패하면 그 달은 끝나요.' },
-  { Illustration: RecoverSlide, title: '3일 연속 성공하면 회복', desc: '이번 달 실패 1번이 지워져요.' },
+  { Illustration: TimeSlide, title: 'tut.slide1.title', desc: 'tut.slide1.desc' },
+  { Illustration: TaskSlide, title: 'tut.slide2.title', desc: 'tut.slide2.desc' },
+  { Illustration: BreakSlide, title: 'tut.slide3.title', desc: 'tut.slide3.desc' },
+  { Illustration: StartSlide, title: 'tut.slide4.title', desc: 'tut.slide4.desc' },
+  { Illustration: DevolveSlide, title: 'tut.slide5.title', desc: 'tut.slide5.desc' },
+  { Illustration: RecoverSlide, title: 'tut.slide6.title', desc: 'tut.slide6.desc' },
 ];
 const SLIDE_COUNT = SLIDES.length;
 
@@ -255,7 +256,9 @@ export const TutorialHost = () => {
 
   if (!shown) return null;
 
-  const { Illustration, title, desc } = SLIDES[index] ?? SLIDES[0]!;
+  const { Illustration, title: titleKey, desc: descKey } = SLIDES[index] ?? SLIDES[0]!;
+  const title = t(titleKey);
+  const desc = t(descKey);
   const last = index === SLIDE_COUNT - 1;
   const finish = () => {
     if (closing.current) return;
@@ -285,9 +288,9 @@ export const TutorialHost = () => {
               <View key={dot} style={[styles.progressDot, { backgroundColor: dot <= index ? colors.ink : colors.line }]} />
             ))}
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="건너뛰기" hitSlop={12} onPress={finish} style={styles.skip}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('tut.skip')} hitSlop={12} onPress={finish} style={styles.skip}>
             <AppText variant="label" color="textTertiary">
-              건너뛰기
+              {t('tut.skip')}
             </AppText>
           </Pressable>
         </View>
@@ -308,9 +311,9 @@ export const TutorialHost = () => {
         </ScrollView>
 
         <View style={styles.controls}>
-          {index > 0 ? <Button variant="gray" label="이전" onPress={() => setIndex((prev) => Math.max(0, prev - 1))} style={styles.prev} /> : null}
+          {index > 0 ? <Button variant="gray" label={t('common.prev')} onPress={() => setIndex((prev) => Math.max(0, prev - 1))} style={styles.prev} /> : null}
           <Button
-            label={last ? '시작하기' : '다음'}
+            label={last ? t('tut.begin') : t('common.next')}
             onPress={last ? finish : () => setIndex((prev) => Math.min(SLIDE_COUNT - 1, prev + 1))}
             style={styles.nextButton}
           />
@@ -341,6 +344,8 @@ const styles = StyleSheet.create({
   timeMock: { height: 140, flexDirection: 'row', borderRadius: 24, overflow: 'hidden' },
   timeHalf: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   timeRow: { marginTop: 4, flexDirection: 'row', alignItems: 'baseline', gap: 3 },
+  // 영어("10:00 AM")는 오전/오후가 시각 뒤에 온다.
+  timeRowReverse: { flexDirection: 'row-reverse' },
   timeNumber: { fontSize: 30, lineHeight: 38 },
 
   // 4. 시작

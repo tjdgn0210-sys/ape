@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 
@@ -56,7 +57,7 @@ export const DurationPicker = ({ minutes, onChange }: DurationPickerProps) => {
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={direction < 0 ? '5분 줄이기' : '5분 늘리기'}
+        accessibilityLabel={direction < 0 ? t('duration.minus') : t('duration.plus')}
         disabled={disabled}
         hitSlop={HIT_SLOP}
         onPress={() => step(direction)}
@@ -89,18 +90,18 @@ export const DurationPicker = ({ minutes, onChange }: DurationPickerProps) => {
                 returnKeyType="done"
                 selectTextOnFocus
                 maxFontSizeMultiplier={1.2}
-                accessibilityLabel="예상 소요 시간(분) 직접 입력"
+                accessibilityLabel={t('duration.inputA11y')}
                 style={[styles.input, scaledTypography('heading', scale), { color: colors.ink, borderBottomColor: colors.ink }]}
               />
               <AppText variant="heading" color="textTertiary">
-                분
+                {t('duration.unit')}
               </AppText>
             </View>
           </View>
         ) : (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`예상 소요 시간 ${formatDuration(minutes)}, 눌러서 직접 입력`}
+            accessibilityLabel={t('duration.a11y', { duration: formatDuration(minutes) })}
             onPress={() => setTyping(true)}
             style={styles.center}
           >
@@ -108,7 +109,7 @@ export const DurationPicker = ({ minutes, onChange }: DurationPickerProps) => {
               {formatDuration(minutes)}
             </AppText>
             <AppText variant="caption" color="textTertiary" style={styles.tapHint}>
-              눌러서 직접 입력
+              {t('duration.tapToEdit')}
             </AppText>
           </Pressable>
         )}

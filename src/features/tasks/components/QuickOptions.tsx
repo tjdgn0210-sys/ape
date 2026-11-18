@@ -1,5 +1,6 @@
+import { t } from '@/i18n';
 import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AppText, Icon, SegmentedControl } from '@/components/ui';
 import { formatDuration } from '@/lib/time';
@@ -15,11 +16,13 @@ export const MINUTE_STEP = 5;
 export const MINUTE_MIN = 5;
 export const MINUTE_MAX = 480;
 
-const IMPORTANCE_OPTIONS = IMPORTANCE_ORDER.map((level) => ({
-  value: level,
-  label: IMPORTANCE_LABEL[level],
-  accessibilityLabel: `중요도 ${IMPORTANCE_LABEL[level]}`,
-}));
+// 언어가 바뀌면 다시 만들어야 해서 함수로 둔다.
+const importanceOptions = () =>
+  IMPORTANCE_ORDER.map((level) => ({
+    value: level,
+    label: IMPORTANCE_LABEL[level],
+    accessibilityLabel: t('importance.a11y', { level: IMPORTANCE_LABEL[level] }),
+  }));
 
 type QuickOptionsProps = {
   importance: Importance;
@@ -54,7 +57,7 @@ const StepButton = ({ kind, disabled, onStep }: { kind: 'minus' | 'plus'; disabl
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={kind === 'minus' ? '5분 줄이기' : '5분 늘리기'}
+      accessibilityLabel={kind === 'minus' ? t('duration.minus') : t('duration.plus')}
       disabled={disabled}
       onPress={() => stepRef.current()}
       onLongPress={startRepeat}
@@ -72,20 +75,23 @@ export const QuickOptions = ({ importance, minutes, onImportance, onMinutes }: Q
   const latest = useRef(minutes);
   latest.current = minutes;
   const stepBy = (delta: number) => onMinutes(Math.min(MINUTE_MAX, Math.max(MINUTE_MIN, latest.current + delta)));
+  // 좁은 폰(<360pt)에서는 왼쪽 이름 칸을 줄여 선택지(영어 "Normal" 등)가 잘리지 않게 한다. 이름이 길면 두 줄로 내려간다.
+  const { width } = useWindowDimensions();
+  const labelStyle = width < 360 ? styles.labelNarrow : styles.label;
 
   return (
     <View style={styles.root}>
       <View style={styles.row}>
-        <AppText variant="caption" color="textSecondary" style={styles.label}>
-          중요도
+        <AppText variant="caption" color="textSecondary" style={labelStyle}>
+          {t('quick.importance')}
         </AppText>
         <View style={styles.control}>
-          <SegmentedControl options={IMPORTANCE_OPTIONS} value={importance} onChange={onImportance} size="small" />
+          <SegmentedControl options={importanceOptions()} value={importance} onChange={onImportance} size="small" mark="underline" />
         </View>
       </View>
       <View style={styles.row}>
-        <AppText variant="caption" color="textSecondary" style={styles.label}>
-          걸리는 시간
+        <AppText variant="caption" color="textSecondary" style={labelStyle}>
+          {t('quick.duration')}
         </AppText>
         <View style={[styles.control, styles.stepper]}>
           <StepButton kind="minus" disabled={minutes <= MINUTE_MIN} onStep={() => stepBy(-MINUTE_STEP)} />
@@ -103,6 +109,7 @@ const styles = StyleSheet.create({
   root: { gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
   label: { width: 72 },
+  labelNarrow: { width: 52 },
   control: { flex: 1 },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   value: { flex: 1, textAlign: 'center' },

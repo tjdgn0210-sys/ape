@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
@@ -58,7 +59,7 @@ export const BottomSheet = ({ visible, onClose, children }: BottomSheetProps) =>
       <KeyboardAvoidingView behavior="padding" style={styles.root}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay, opacity: progress }]}>
           <Pressable
-            accessibilityLabel="닫기"
+            accessibilityLabel={t('common.close')}
             accessibilityRole="button"
             style={StyleSheet.absoluteFill}
             onPress={onClose}

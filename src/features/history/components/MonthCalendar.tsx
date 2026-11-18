@@ -1,5 +1,7 @@
+import { t } from '@/i18n';
+import { formatMonthDay, formatMonthYear, weekdayShort } from '@/i18n/format';
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import { AppText, Icon } from '@/components/ui';
@@ -13,7 +15,8 @@ import type { Records } from '../types';
 import { StageIcon } from './StageIcon';
 
 
-const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'] as const;
+// 월요일부터(Date.getDay(): 0=일)
+const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 // 칸은 달력 폭을 7등분한다(사용자 요청: 양옆으로 넓게). 날짜는 지름 36 원 안에 둔다.
 const CELL_HEIGHT = 46;
 const DAY_CIRCLE = 36;
@@ -142,15 +145,15 @@ const DayCell = ({ day, month, dateKey, selected, records, pending, skipped, sla
   const hasApe = kind === 'fail' || kind === 'forgiven' || kind === 'pending';
   const status =
     kind === 'success'
-      ? ' 모두 제때 시작'
+      ? t('cal.status.allDone')
       : kind === 'fail'
-        ? ' 못 지킴'
+        ? t('cal.status.failed')
         : kind === 'forgiven'
-          ? ' 못 지켰지만 연속 성공으로 회복됨'
+          ? t('cal.status.forgiven')
           : kind === 'pending'
-            ? ' 자정에 실패로 확정될 예정'
+            ? t('cal.status.pending')
             : skipped
-              ? ' 계획 없음'
+              ? t('cal.status.skipped')
               : '';
 
   // 완료한 날 = 숫자를 초록 원으로 감싼다. 고른 날 = 검은 원(완료·실패한 날은 검은 테두리).
@@ -162,7 +165,7 @@ const DayCell = ({ day, month, dateKey, selected, records, pending, skipped, sla
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${month}월 ${day}일${status}`}
+      accessibilityLabel={t('cal.dayA11y', { date: formatMonthDay(month, day), status })}
       accessibilityState={{ selected }}
       onPress={() => onSelect(dateKey)}
       style={styles.cell}
@@ -225,6 +228,9 @@ export const MonthCalendar = ({
   const monthPrefix = dateKeyFor(year, month, 1).slice(0, 8);
   const slamActive = slamKey !== null && slamKey.startsWith(monthPrefix) && records[slamKey]?.result === 'fail';
   const slam = useSlam(slamActive, onSlamEnd);
+  // UX-02: 좁은 폰(<360pt)에서는 달 제목을 한 단계 작게. 그래도 길면 말줄임 대신 줄바꿈해서 달·연도가 항상 다 보인다.
+  const { width } = useWindowDimensions();
+  const titleVariant = width < 360 ? 'label' : 'heading';
 
   return (
     <View>
@@ -232,31 +238,33 @@ export const MonthCalendar = ({
         {/* 제목을 누르면 년·월·일을 스크롤로 골라 바로 이동한다. 오른쪽 작은 ▾는 눌러지는 칸이라는 표시. */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${year}년 ${month}월, 눌러서 날짜 선택`}
+          accessibilityLabel={t('cal.headerA11y', { monthYear: formatMonthYear(year, month) })}
           onPress={onPressTitle}
           style={styles.titlePress}
         >
-          <AppText variant="heading">{`${year}년 ${month}월`}</AppText>
+          <AppText variant={titleVariant} style={styles.monthTitle}>
+            {formatMonthYear(year, month)}
+          </AppText>
           <View style={styles.down}>
             <Icon name="chevronRight" size={11} color="textTertiary" />
           </View>
         </Pressable>
         <View style={styles.arrows}>
-          <Pressable accessibilityRole="button" accessibilityLabel="이전 달" hitSlop={4} onPress={onPrevMonth} style={styles.arrowButton}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('cal.prevMonth')} hitSlop={4} onPress={onPrevMonth} style={styles.arrowButton}>
             <View style={styles.flip}>
               <Icon name="chevronRight" size={18} color="ink" />
             </View>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="다음 달" hitSlop={4} onPress={onNextMonth} style={styles.arrowButton}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('cal.nextMonth')} hitSlop={4} onPress={onNextMonth} style={styles.arrowButton}>
             <Icon name="chevronRight" size={18} color="ink" />
           </Pressable>
         </View>
       </View>
 
       <View style={styles.weekdays}>
-        {WEEKDAYS.map((weekday) => (
-          <AppText key={weekday} variant="caption" color="textHint" style={styles.weekday}>
-            {weekday}
+        {WEEKDAY_ORDER.map((weekday) => (
+          <AppText key={weekday} variant="caption" color="textSecondary" style={styles.weekday}>
+            {weekdayShort(weekday)}
           </AppText>
         ))}
       </View>
@@ -290,11 +298,13 @@ export const MonthCalendar = ({
 };
 
 const styles = StyleSheet.create({
-  monthRow: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  titlePress: { height: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 8 },
+  monthRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // 영어 달 이름("September 2026")처럼 제목이 길어도 좌우 화살표가 화면 밖으로 밀리지 않게 제목 쪽이 줄어든다.
+  titlePress: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 8, flexShrink: 1 },
+  monthTitle: { flexShrink: 1 },
   down: { transform: [{ rotate: '90deg' }] },
   arrowButton: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
-  arrows: { flexDirection: 'row', alignItems: 'center', marginRight: -10 },
+  arrows: { flexDirection: 'row', alignItems: 'center', marginRight: -10, flexShrink: 0 },
   flip: { transform: [{ scaleX: -1 }] },
   // 요일·날짜 칸은 달력 폭을 7등분해서 양옆 끝까지 쓴다(사용자 요청: 오른쪽 여백이 너무 큼).
   weekdays: { flexDirection: 'row', marginTop: 17 },

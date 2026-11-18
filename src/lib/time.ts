@@ -1,3 +1,6 @@
+import { currentLanguage, t } from '@/i18n';
+import { weekdayShort } from '@/i18n/format';
+
 // 시각은 "하루 중 몇 분째인가"(0~1440)로 다룬다. 14:00 = 840.
 export const MINUTES_PER_DAY = 24 * 60;
 
@@ -10,15 +13,16 @@ export const formatClock = (minuteOfDay: number) =>
 export const formatClock12 = (minuteOfDay: number) => {
   const hour24 = Math.floor(minuteOfDay / 60) % 24;
   const hour = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return { period: hour24 >= 12 ? '오후' : '오전', text: `${hour}:${pad2(minuteOfDay % 60)}` };
+  // 영어는 "2:30 PM"처럼 오전/오후를 시각 뒤에 쓴다(periodAfter).
+  return { period: hour24 >= 12 ? t('fmt.pm') : t('fmt.am'), text: `${hour}:${pad2(minuteOfDay % 60)}`, periodAfter: currentLanguage() === 'en' };
 };
 
 // 90 -> "1시간 30분", 120 -> "2시간", 45 -> "45분"
 export const formatDuration = (minutes: number) => {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  if (hours === 0) return `${rest}분`;
-  return rest === 0 ? `${hours}시간` : `${hours}시간 ${rest}분`;
+  if (hours === 0) return t('fmt.min', { n: rest });
+  return rest === 0 ? t('fmt.hour', { h: hours }) : t('fmt.hourMin', { h: hours, m: rest });
 };
 
 export const minuteOfDayOf = (date: Date) => date.getHours() * 60 + date.getMinutes();
@@ -46,7 +50,6 @@ export const formatTimer = (totalSeconds: number) => {
 
 export const secondOfDayOf = (date: Date) => date.getHours() * 3600 + date.getMinutes() * 60 + date.getSeconds();
 
-const WEEKDAY_KO = ['일', '월', '화', '수', '목', '금', '토'] as const;
 
 // 디자인 표기: "2026-10-23-(금)"
-export const formatDateLabel = (date: Date) => `${dateKeyOf(date)}-(${WEEKDAY_KO[date.getDay()]})`;
+export const formatDateLabel = (date: Date) => t('fmt.dateLabel', { date: dateKeyOf(date), weekday: weekdayShort(date.getDay()) });

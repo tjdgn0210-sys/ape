@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -21,7 +22,8 @@ type AppHeaderProps = {
 };
 
 // 터치 영역은 44pt를 확보하되, 보이는 아이콘은 디자인(약 20pt) 그대로 둔다.
-const HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
+// UX-08: 보이는 아이콘(20pt)은 그대로, 누르는 칸은 48×48(안드로이드 권장 48dp, iOS 44pt 이상).
+const HIT_SLOP = { top: 14, bottom: 14, left: 14, right: 14 } as const;
 
 export const AppHeader = ({ onPressCalendar, onPressSettings }: AppHeaderProps) => {
   const router = useRouter();
@@ -32,14 +34,14 @@ export const AppHeader = ({ onPressCalendar, onPressSettings }: AppHeaderProps) 
       <View style={styles.brand}>
         {/* 앱 이름은 화면 제목보다 작고 회색으로: 눈에 띄는 건 화면의 제목이어야 한다(리디자인). */}
         <AppText variant="body" color="textTertiary">
-          못지키면 유인원
+          {t('app.name')}
         </AppText>
         <View style={styles.logo}>
           <StageIcon stage={LOGO_STAGE} tint="ink" imageSize={imageSizeForInkHeight(LOGO_STAGE, LOGO_INK_HEIGHT * fontScale)} />
         </View>
       </View>
       <View style={styles.actions}>
-        <Pressable accessibilityRole="button" accessibilityLabel="설정" hitSlop={HIT_SLOP} onPress={onPressSettings ?? (() => router.push('/settings'))}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('common.settings')} hitSlop={HIT_SLOP} onPress={onPressSettings ?? (() => router.push('/settings'))}>
           <Icon name="gear" size={20} color="ink" />
         </Pressable>
       </View>

@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Icon } from '@/components/ui';
@@ -24,18 +25,18 @@ export const TimeFitNotice = ({ available, needed, fitCount, excludedTitles }: T
       accessibilityRole="alert"
       accessibilityLabel={
         blocked
-          ? `이대로는 시작할 수 없어요. 쓸 수 있는 시간 ${formatDuration(available)}, 필요한 시간 ${formatDuration(needed)}`
-          : `시간이 모자라요. 중요도가 낮은 일부터 빠져요: ${excludedTitles.join(', ')}`
+          ? t('fit.blockedA11y', { available: formatDuration(available), needed: formatDuration(needed) })
+          : t('fit.shortA11y', { titles: excludedTitles.join(', ') })
       }
       style={styles.box}
     >
       <Icon name="warning" size={20} color={tone} />
       <View style={styles.text}>
         <AppText variant="body" color={tone}>
-          {blocked ? '이대로는 시작할 수 없어요' : `${excludedTitles.length}개는 빠져요`}
+          {blocked ? t('fit.blocked') : t('fit.excludedCount', { count: excludedTitles.length })}
         </AppText>
         <AppText variant="caption" color="textTertiary">
-          {`필요 ${formatDuration(needed)} · 가능 ${formatDuration(available)}`}
+          {t('fit.needAvail', { needed: formatDuration(needed), available: formatDuration(available) })}
         </AppText>
       </View>
     </View>

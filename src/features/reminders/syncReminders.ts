@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
@@ -16,6 +17,8 @@ import {
 } from './reminders';
 
 const CHANNEL_ID = 'reminders';
+// iOS가 한 앱에 미리 예약해 둘 수 있는 알림 수
+const IOS_PENDING_LIMIT = 64;
 
 // 앱이 켜져 있을 때도 알림이 화면에 보이게 한다.
 if (Platform.OS !== 'web') {
@@ -37,7 +40,7 @@ const ensureChannel = async () => {
   try {
     // 안드로이드 13 이상은 채널이 있어야 권한 창이 뜬다.
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: '일정 알림',
+      name: t('notif.channel'),
       importance: Notifications.AndroidImportance.HIGH,
     });
     channelReady = true;
@@ -61,7 +64,7 @@ const ensurePermission = async () => {
 const ensureStartCategory = async () => {
   try {
     await Notifications.setNotificationCategoryAsync(START_CATEGORY_ID, [
-      { identifier: START_ACTION_ID, buttonTitle: '시작', options: { opensAppToForeground: true } },
+      { identifier: START_ACTION_ID, buttonTitle: t('notif.startButton'), options: { opensAppToForeground: true } },
     ]);
   } catch (error) {
     // 버튼 없이도 알림은 간다.
@@ -73,10 +76,10 @@ const ensureStartCategory = async () => {
 export type MorningSetting = { enabled: boolean; minute: number; endedMonthKey: string | null; eveningEnabled: boolean; eveningMinute: number };
 
 const contentOf = (reminder: Reminder) => {
-  if (reminder.kind === 'lead') return { title: `${REMINDER_LEAD_MIN}분 뒤 시작해요`, body: `${formatClock(reminder.startMin)} ${reminder.title}` };
-  if (reminder.kind === 'start') return { title: '지금 시작하세요', body: `${reminder.title} · ${REMINDER_LEAD_MIN}분 안에 시작을 눌러야 해요` };
-  if (reminder.kind === 'warn') return { title: `${WARN_BEFORE_DEADLINE_MIN}분 남았어요`, body: `${reminder.title} · 지금 시작을 누르면 아직 성공이에요` };
-  return { title: '시작을 놓쳤어요', body: `${reminder.title} · 오늘은 실패로 기록돼요` };
+  if (reminder.kind === 'lead') return { title: t('notif.leadTitle', { n: REMINDER_LEAD_MIN }), body: t('notif.leadBody', { time: formatClock(reminder.startMin), title: reminder.title }) };
+  if (reminder.kind === 'start') return { title: t('notif.startTitle'), body: t('notif.startBody', { title: reminder.title, n: REMINDER_LEAD_MIN }) };
+  if (reminder.kind === 'warn') return { title: t('notif.warnTitle', { n: WARN_BEFORE_DEADLINE_MIN }), body: t('notif.warnBody', { title: reminder.title }) };
+  return { title: t('notif.missTitle'), body: t('notif.missBody', { title: reminder.title }) };
 };
 
 const sync = async (plan: Plan | null, morning: MorningSetting, now: Date) => {
@@ -101,54 +104,51 @@ const sync = async (plan: Plan | null, morning: MorningSetting, now: Date) => {
   if (reminders.length + mornings.length + evenings.length === 0 || !(await ensurePermission())) return;
   await ensureStartCategory();
 
-  await Promise.all([
-    ...mornings.map((reminder) =>
-      Notifications.scheduleNotificationAsync({
-        identifier: reminder.id,
-        content: {
-          title: '오늘 계획 짜세요',
-          body: '쓸 수 있는 시간과 할 일만 고르면 시간표는 자동으로 만들어져요.',
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: reminder.fireAt,
-          ...(channelReady ? { channelId: CHANNEL_ID } : {}),
-        },
-      }),
-    ),
+  const trigger = (date: Date): Notifications.DateTriggerInput => ({
+    type: Notifications.SchedulableTriggerInputTypes.DATE,
+    date,
+    ...(channelReady ? { channelId: CHANNEL_ID } : {}),
+  });
+  const requests: Notifications.NotificationRequestInput[] = [
+    ...mornings.map((reminder) => ({
+      identifier: reminder.id,
+      content: {
+        title: t('notif.morningTitle'),
+        body: t('notif.morningBody'),
+      },
+      trigger: trigger(reminder.fireAt),
+    })),
     // 계획을 안 짠 날 저녁: 자정 전에 하나만 시작해도 오늘 연속 기록이 이어진다.
-    ...evenings.map((reminder) =>
-      Notifications.scheduleNotificationAsync({
-        identifier: reminder.id,
-        content: {
-          title: '오늘 계획이 아직 없어요',
-          body: '자정 전에 할 일 하나만 정하고 시작해도 연속 기록이 이어져요.',
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: reminder.fireAt,
-          ...(channelReady ? { channelId: CHANNEL_ID } : {}),
-        },
-      }),
-    ),
-    ...reminders.map((reminder) =>
-      Notifications.scheduleNotificationAsync({
-        identifier: reminder.id,
-        content: {
-          ...contentOf(reminder),
-          // 알림을 누르면 계획표 화면으로 간다(useNotificationOpen). 시작 시한이 5분뿐이라 바로 [시작]을 누를 수 있게.
-          // 시작 시각·마감 2분 전 알림에는 알림 안에 [시작] 버튼도 붙는다(5분 전·놓침 알림은 누를 수 있는 때가 아니라서 없다).
-          data: { screen: 'schedule', taskId: reminder.taskId },
-          ...(reminder.kind === 'start' || reminder.kind === 'warn' ? { categoryIdentifier: START_CATEGORY_ID } : {}),
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: reminder.fireAt,
-          ...(channelReady ? { channelId: CHANNEL_ID } : {}),
-        },
-      }),
-    ),
-  ]);
+    ...evenings.map((reminder) => ({
+      identifier: reminder.id,
+      content: {
+        title: t('notif.eveningTitle'),
+        body: t('notif.eveningBody'),
+      },
+      trigger: trigger(reminder.fireAt),
+    })),
+    ...reminders.map((reminder) => ({
+      identifier: reminder.id,
+      content: {
+        ...contentOf(reminder),
+        // 알림을 누르면 계획표 화면으로 간다(useNotificationOpen). 시작 시한이 5분뿐이라 바로 [시작]을 누를 수 있게.
+        // 시작 시각·마감 2분 전 알림에는 알림 안에 [시작] 버튼도 붙는다(5분 전·놓침 알림은 누를 수 있는 때가 아니라서 없다).
+        data: { screen: 'schedule', taskId: reminder.taskId },
+        ...(reminder.kind === 'start' || reminder.kind === 'warn' ? { categoryIdentifier: START_CATEGORY_ID } : {}),
+      },
+      trigger: trigger(reminder.fireAt),
+    })),
+  ];
+  // 가까운 알림부터 예약한다. iOS는 예약 알림을 64개까지만 받아서, 넘치면 먼 날의 아침·저녁 알림부터 빠지게 한다
+  // (예전엔 7일치 아침·저녁 알림이 먼저 자리를 차지해 오늘 뒤쪽 일정 알림이 빠질 수 있었다).
+  const ordered = [...requests].sort((x, y) => dateOf(x) - dateOf(y));
+  const limited = Platform.OS === 'ios' ? ordered.slice(0, IOS_PENDING_LIMIT) : ordered;
+  await Promise.all(limited.map((request) => Notifications.scheduleNotificationAsync(request)));
+};
+
+const dateOf = (request: Notifications.NotificationRequestInput) => {
+  const trigger = request.trigger as { date?: Date } | null;
+  return trigger?.date instanceof Date ? trigger.date.getTime() : Number.MAX_SAFE_INTEGER;
 };
 
 // 연달아 호출돼도 한 번에 하나씩, 마지막 호출의 결과가 남도록 순서대로 처리한다.

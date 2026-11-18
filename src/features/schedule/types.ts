@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { Importance } from '@/features/tasks/types';
 
 export type BreakMode = 'auto' | 'manual';
@@ -44,6 +45,18 @@ export type Plan = {
   startedAt?: Record<string, number>;
   // 5분이 지난 뒤 [늦었어도 시작]을 누른 시각(하루 중 초). 성공으로 치지 않고(실패 그대로) 기록만 남긴다.
   lateStartedAt?: Record<string, number>;
+  // 오늘 계획을 다시 만들기 전에 이미 결과가 정해진 할 일(제때 시작함 또는 시작을 놓침).
+  // 계획을 바꿔도 놓친 일은 실패로, 시작한 일은 성공으로 남는다(계획을 바꿔서 실패를 피하지 못하게).
+  carried?: CarriedTask[];
+};
+
+export type CarriedTask = {
+  taskId: string;
+  title: string;
+  minutes: number;
+  // true = 제때 시작함, false = 시작을 놓침
+  done: boolean;
+  late?: boolean;
 };
 
 // 일정 시작 시각부터 이만큼(초) 안에 [시작]을 눌러야 성공이다. 지나면 그 할 일은 실패(사용자 요청: 5분).
@@ -51,20 +64,36 @@ export const START_GRACE_SEC = 5 * 60;
 
 export const STYLE_LABEL: Record<ScheduleStyle, string> = {
   // 사용자 요청: 3단계에서 "빠르게 / 보통 / 여유"로 고른다(예전 이름 집중·균형).
-  focus: '빠르게',
-  balanced: '보통',
-  relaxed: '여유',
+  get focus() {
+    return t('style.focus');
+  },
+  get balanced() {
+    return t('style.balanced');
+  },
+  get relaxed() {
+    return t('style.relaxed');
+  },
 };
 
 export const BREAK_MODE_HINT: Record<BreakMode, string> = {
-  auto: '일정 양에 맞춰 사이마다 알아서 정해요. 앞 일이 길수록 길게, 시간이 빠듯하면 짧게(최소 5분) 잡고, 일정 스타일이 반영돼요.',
-  manual: '모든 일 사이에 같은 길이로 넣어요. −, + 버튼으로 0~60분까지 5분 단위로 정해요. 일정 스타일은 반영되지 않아요.',
+  get auto() {
+    return t('breakMode.hint.auto');
+  },
+  get manual() {
+    return t('breakMode.hint.manual');
+  },
 };
 
 export const STYLE_HINT: Record<ScheduleStyle, string> = {
-  focus: '쉬는 시간을 짧게 잡고 일찍 끝내요',
-  balanced: '남는 시간을 적당히 나눠 쉬어요',
-  relaxed: '정한 종료 시각까지 넉넉히 쉬어요',
+  get focus() {
+    return t('style.hint.focus');
+  },
+  get balanced() {
+    return t('style.hint.balanced');
+  },
+  get relaxed() {
+    return t('style.hint.relaxed');
+  },
 };
 
 export const STYLE_ORDER: readonly ScheduleStyle[] = ['focus', 'balanced', 'relaxed'];

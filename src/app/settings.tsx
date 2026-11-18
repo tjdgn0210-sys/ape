@@ -1,10 +1,11 @@
+import { LANGUAGES, LANGUAGE_NAME, t, useLanguage, useLanguageStore } from '@/i18n';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { showConfirm } from '@/features/confirm/confirmStore';
 import { resetAll } from '@/features/settings/resetAll';
-import { AppText, Button, Icon, Screen, SegmentedControl, Slider } from '@/components/ui';
+import { AppText, BottomSheet, Button, Icon, Screen, SegmentedControl, Slider } from '@/components/ui';
 import { TimePickerSheet } from '@/features/schedule/components/TimePickerSheet';
 import { useFrequentStore } from '@/features/frequent/frequentStore';
 import { useRoutineStore } from '@/features/routines/routineStore';
@@ -22,13 +23,24 @@ import {
 } from '@/features/settings/settingsStore';
 import { layout } from '@/theme';
 
-const HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
-const ON_OFF = [
-  { value: 'on', label: '켜기' },
-  { value: 'off', label: '끄기' },
-] as const;
+// UX-08: 보이는 모양은 그대로 두고 누르는 칸만 48pt 이상으로 넓힌다(이웃한 누를 곳과 겹치지 않는 범위).
+const BACK_HIT_SLOP = { top: 18, bottom: 18, left: 21, right: 21 } as const; // 화살표 7×12 → 49×48
+const ROW_HIT_SLOP = { top: 9, bottom: 9 } as const; // 알림 시간 줄 30 → 48(위아래 이웃과 간격 14pt 안)
+const ADD_HIT_SLOP = { top: 14, bottom: 14, left: 12, right: 12 } as const; // [+ 추가] 20 → 48
+const TRASH_HIT_SLOP = { top: 4, bottom: 4, left: 4, right: 4 } as const; // 휴지통 40 → 48
+const HELP_HIT_SLOP = { top: 7, bottom: 7 } as const; // 튜토리얼 줄 34 → 48
+// 언어가 바뀌면 다시 만들어야 해서 함수로 둔다.
+const onOff = () =>
+  [
+    { value: 'on', label: t('common.on') },
+    { value: 'off', label: t('common.off') },
+  ] as const;
 
 const SettingsScreen = () => {
+  // 언어를 바꾸면 이 화면을 다시 그린다.
+  const language = useLanguage();
+  const setLanguage = useLanguageStore((state) => state.setLanguage);
+  const [pickingLanguage, setPickingLanguage] = useState(false);
   const router = useRouter();
   const theme = useSettingsStore((state) => state.theme);
   const fontSize = useSettingsStore((state) => state.fontSize);
@@ -77,24 +89,24 @@ const SettingsScreen = () => {
   };
 
   const confirmRemoveRoutine = (id: string, title: string) =>
-    showConfirm('반복을 지울까요?', `${title}\n목록에 있는 오늘 할 일은 그대로 남아요.`, [
-      { text: '취소', style: 'cancel' },
-      { text: '지우기', style: 'destructive', onPress: () => removeRoutine(id) },
+    showConfirm(t('settings.deleteRoutineTitle'), t('settings.deleteRoutineBody', { title }), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('settings.deleteRoutineConfirm'), style: 'destructive', onPress: () => removeRoutine(id) },
     ]);
 
   // 앱 전체 초기화. 빨간 버튼 → 다시 묻는 확인창(빨간 [초기화]) → 처음 화면으로.
   // 자주 한 일(바로가기 칩) 기록만 지운다. 할 일·반복·달력 기록은 그대로다.
   const confirmClearFrequent = () =>
-    showConfirm('자주 한 일을 모두 초기화할까요?', '바로가기로 뜨던 할 일 기록만 지워져요.', [
-      { text: '취소', style: 'cancel' },
-      { text: '확인', style: 'destructive', onPress: clearFrequent },
+    showConfirm(t('settings.clearFrequentTitle'), t('settings.clearFrequentBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('common.ok'), style: 'destructive', onPress: clearFrequent },
     ]);
 
   const confirmReset = () =>
-    showConfirm('앱을 초기화할까요?', '할 일, 계획표, 달력 기록, 반복 할 일, 설정이 모두 지워지고 처음 상태로 돌아가요. 되돌릴 수 없어요.', [
-      { text: '취소', style: 'cancel' },
+    showConfirm(t('settings.resetTitle'), t('settings.resetBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: '초기화',
+        text: t('settings.reset'),
         style: 'destructive',
         onPress: () => {
           resetAll();
@@ -106,16 +118,32 @@ const SettingsScreen = () => {
   return (
     <Screen scroll>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="뒤로" hitSlop={HIT_SLOP} onPress={() => router.back()}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} hitSlop={BACK_HIT_SLOP} onPress={() => router.back()}>
           <View style={styles.back}>
             <Icon name="chevronRight" size={12} color="ink" />
           </View>
         </Pressable>
-        <AppText variant="title">설정</AppText>
+        <AppText variant="title">{t('settings.title')}</AppText>
       </View>
 
+      {/* 언어: 누르면 네 언어가 아래에서 올라오고, 고르면 바로 바뀌고 저장된 뒤 닫힌다(확인 버튼 없음). */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('settings.languageA11y', { language: LANGUAGE_NAME[language] })}
+        onPress={() => setPickingLanguage(true)}
+        style={styles.languageRow}
+      >
+        <AppText variant="subtitle" color="textTertiary">
+          {t('settings.language')}
+        </AppText>
+        <View style={styles.languageValue}>
+          <AppText variant="body">{LANGUAGE_NAME[language]}</AppText>
+          <Icon name="chevronRight" size={11} color="textTertiary" />
+        </View>
+      </Pressable>
+
       <AppText variant="subtitle" color="textTertiary" style={styles.sectionLabel}>
-        화면 모드
+        {t('settings.theme')}
       </AppText>
       <View style={styles.segment}>
         <SegmentedControl
@@ -129,14 +157,14 @@ const SettingsScreen = () => {
 
       <View style={styles.sizeHead}>
         <AppText variant="subtitle" color="textTertiary">
-          글자 크기
+          {t('settings.fontSize')}
         </AppText>
         <AppText variant="body">{FONT_SIZE_LABEL[fontSize]}</AppText>
       </View>
       {/* 가로 바를 밀어 조절: 작게 ~ 아주 크게 네 칸에 붙는다. */}
       <View style={styles.sizeBar}>
         <AppText variant="caption" color="textTertiary">
-          가
+          {t('settings.fontSample')}
         </AppText>
         <View style={styles.sizeSlider}>
           <Slider
@@ -148,77 +176,79 @@ const SettingsScreen = () => {
               const next = FONT_SIZE_ORDER[index];
               if (next !== undefined && next !== fontSize) setFontSize(next);
             }}
-            accessibilityLabel="글자 크기"
+            accessibilityLabel={t('settings.fontSize')}
           />
         </View>
         <AppText variant="title" color="textTertiary">
-          가
+          {t('settings.fontSample')}
         </AppText>
       </View>
 
       <AppText variant="subtitle" color="textTertiary" style={styles.sectionLabel}>
-        아침 계획 알림
+        {t('settings.morning')}
       </AppText>
       <View style={styles.segment}>
-        <SegmentedControl boxed size="small" options={ON_OFF} value={morningEnabled ? 'on' : 'off'} onChange={(value) => setMorningEnabled(value === 'on')} />
+        <SegmentedControl boxed size="small" options={onOff()} value={morningEnabled ? 'on' : 'off'} onChange={(value) => setMorningEnabled(value === 'on')} />
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`알림 시간 ${formatClock(morningMinute)}`}
+        accessibilityLabel={t('settings.notifTimeA11y', { time: formatClock(morningMinute) })}
         disabled={!morningEnabled}
+        hitSlop={ROW_HIT_SLOP}
         onPress={() => setPickingTime(true)}
         style={[styles.timeRow, !morningEnabled && styles.dim]}
       >
-        <AppText variant="body">알림 시간</AppText>
+        <AppText variant="body">{t('settings.notifTime')}</AppText>
         <AppText variant="title">{formatClock(morningMinute)}</AppText>
       </Pressable>
       <AppText variant="subtitle" color="textSecondary" style={styles.rowHint}>
-        계획을 아직 안 만든 날에만 알려 줘요.
+        {t('settings.morningHint')}
       </AppText>
 
       <AppText variant="subtitle" color="textTertiary" style={styles.sectionLabel}>
-        저녁 알림
+        {t('settings.evening')}
       </AppText>
       <View style={styles.segment}>
-        <SegmentedControl boxed size="small" options={ON_OFF} value={eveningEnabled ? 'on' : 'off'} onChange={(value) => setEveningEnabled(value === 'on')} />
+        <SegmentedControl boxed size="small" options={onOff()} value={eveningEnabled ? 'on' : 'off'} onChange={(value) => setEveningEnabled(value === 'on')} />
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`저녁 알림 시간 ${formatClock(eveningMinute)}`}
+        accessibilityLabel={t('settings.eveningTimeA11y', { time: formatClock(eveningMinute) })}
         disabled={!eveningEnabled}
+        hitSlop={ROW_HIT_SLOP}
         onPress={() => setPickingEvening(true)}
         style={[styles.timeRow, !eveningEnabled && styles.dim]}
       >
-        <AppText variant="body">알림 시간</AppText>
+        <AppText variant="body">{t('settings.notifTime')}</AppText>
         <AppText variant="title">{formatClock(eveningMinute)}</AppText>
       </Pressable>
       <AppText variant="subtitle" color="textSecondary" style={styles.rowHint}>
-        계획을 안 만든 날 정한 시각에 한 번 알려 줘요.
+        {t('settings.eveningHint')}
       </AppText>
 
       <View style={styles.sectionHead}>
-        <AppText variant="subtitle" color="textTertiary">반복 할 일</AppText>
+        <AppText variant="subtitle" color="textTertiary">{t('settings.routines')}</AppText>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="반복 할 일 추가"
-          hitSlop={HIT_SLOP}
+          accessibilityLabel={t('settings.addRoutineA11y')}
+          hitSlop={ADD_HIT_SLOP}
           onPress={openNewRoutine}
           style={styles.addButton}
         >
           <Icon name="plus" size={11} color="ink" />
-          <AppText variant="subtitle">추가</AppText>
+          <AppText variant="subtitle">{t('common.add')}</AppText>
         </Pressable>
       </View>
       {routines.length === 0 ? (
         <AppText variant="subtitle" color="textSecondary">
-          정한 요일마다 할 일에 저절로 들어가요.
+          {t('settings.routinesEmpty')}
         </AppText>
       ) : (
         routines.map((routine) => (
           <View key={routine.id} style={styles.routineRow}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${routine.title} 반복 고치기`}
+              accessibilityLabel={t('settings.editRoutineA11y', { title: routine.title })}
               onPress={() => openRoutine(routine)}
               style={styles.routineBody}
             >
@@ -226,13 +256,13 @@ const SettingsScreen = () => {
                 {routine.title}
               </AppText>
               <AppText variant="subtitle" color="textSecondary">
-                {`${describeDays(routine.days)} · ${routine.minutes}분`}
+                {t('settings.routineMeta', { days: describeDays(routine.days), duration: t('fmt.min', { n: routine.minutes }) })}
               </AppText>
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${routine.title} 반복 지우기`}
-              hitSlop={HIT_SLOP}
+              accessibilityLabel={t('settings.deleteRoutineA11y', { title: routine.title })}
+              hitSlop={TRASH_HIT_SLOP}
               onPress={() => confirmRemoveRoutine(routine.id, routine.title)}
               style={styles.trash}
             >
@@ -273,36 +303,37 @@ const SettingsScreen = () => {
       {/* 튜토리얼 다시 보기: 물음표 아이콘 하나(처음 쓰는 사용자에게만 자동으로 뜬다) */}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="튜토리얼 다시 보기"
+        accessibilityLabel={t('settings.tutorialA11y')}
         onPress={() => {
           setTutorialSeen(false);
           router.back();
         }}
+        hitSlop={HELP_HIT_SLOP}
         style={styles.helpRow}
       >
         <Icon name="help" size={22} color="ink" />
-        <AppText variant="body">튜토리얼</AppText>
+        <AppText variant="body">{t('settings.tutorial')}</AppText>
       </Pressable>
 
       <AppText variant="subtitle" color="textTertiary" style={styles.sectionLabel}>
-        자주 한 일
+        {t('settings.frequent')}
       </AppText>
       <AppText variant="subtitle" color="textSecondary">
-        {frequentCount > 0 ? `할 일 화면에 바로가기로 뜨는 ${frequentCount}개를 기억하고 있어요.` : '기억하고 있는 자주 한 일이 없어요.'}
+        {frequentCount > 0 ? t('settings.frequentCount', { count: frequentCount }) : t('settings.frequentNone')}
       </AppText>
-      <Button label="자주 한 일 모두 초기화" variant="gray" disabled={frequentCount === 0} onPress={confirmClearFrequent} style={styles.clearFrequent} />
+      <Button label={t('settings.clearFrequent')} variant="gray" disabled={frequentCount === 0} onPress={confirmClearFrequent} style={styles.clearFrequent} />
 
       <AppText variant="subtitle" color="textTertiary" style={styles.sectionLabel}>
-        초기화
+        {t('settings.reset')}
       </AppText>
       <AppText variant="subtitle" color="textSecondary">
-        모든 기록과 설정을 지우고 처음 상태로 돌아가요.
+        {t('settings.resetHint')}
       </AppText>
-      <Button label="초기화" variant="danger" onPress={confirmReset} style={styles.reset} />
+      <Button label={t('settings.reset')} variant="danger" onPress={confirmReset} style={styles.reset} />
 
       <TimePickerSheet
         visible={pickingTime}
-        title="알림 시간"
+        title={t('settings.notifTime')}
         value={morningMinute}
         onClose={() => setPickingTime(false)}
         onConfirm={(minute) => {
@@ -312,7 +343,7 @@ const SettingsScreen = () => {
       />
       <TimePickerSheet
         visible={pickingEvening}
-        title="저녁 알림 시간"
+        title={t('settings.eveningTimeTitle')}
         value={eveningMinute}
         onClose={() => setPickingEvening(false)}
         onConfirm={(minute) => {
@@ -320,6 +351,32 @@ const SettingsScreen = () => {
           setPickingEvening(false);
         }}
       />
+      <BottomSheet visible={pickingLanguage} onClose={() => setPickingLanguage(false)}>
+        <AppText variant="body" color="textTertiary" style={styles.languageTitle}>
+          {t('settings.language')}
+        </AppText>
+        {LANGUAGES.map((option) => {
+          const selected = option === language;
+          return (
+            <Pressable
+              key={option}
+              accessibilityRole="radio"
+              accessibilityLabel={LANGUAGE_NAME[option]}
+              accessibilityState={{ selected }}
+              onPress={() => {
+                // 고르는 즉시 적용·저장하고 시트를 닫는다. 다른 설정은 건드리지 않는다.
+                setLanguage(option);
+                setPickingLanguage(false);
+              }}
+              style={styles.languageOption}
+            >
+              <AppText variant="title" color={selected ? 'ink' : 'textMuted'}>
+                {LANGUAGE_NAME[option]}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </BottomSheet>
     </Screen>
   );
 };
@@ -345,6 +402,10 @@ const styles = StyleSheet.create({
   // 휴지통: 보이는 크기 22pt, 누르는 칸 40pt
   trash: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
   reset: { marginTop: 14, marginBottom: 12 },
+  languageRow: { marginTop: 20, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  languageValue: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  languageTitle: { marginBottom: 8 },
+  languageOption: { minHeight: 56, justifyContent: 'center' },
 });
 
 export default SettingsScreen;

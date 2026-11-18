@@ -1,3 +1,4 @@
+import { t, useLanguage, useLanguageStore } from '@/i18n';
 import { IBMPlexSansKR_700Bold } from '@expo-google-fonts/ibm-plex-sans-kr';
 import { useFonts } from 'expo-font';
 import { Stack, useRouter } from 'expo-router';
@@ -41,9 +42,9 @@ const useExitConfirm = () => {
       // 다른 확인창이 떠 있으면 그 창이 먼저 닫히게 둔다.
       if (useConfirmStore.getState().request !== null) return false;
       if (router.canGoBack()) return false;
-      showConfirm('종료하시겠습니까?', undefined, [
-        { text: '취소', style: 'cancel' },
-        { text: '확인', style: 'destructive', onPress: () => BackHandler.exitApp() },
+      showConfirm(t('exit.title'), undefined, [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('common.ok'), style: 'destructive', onPress: () => BackHandler.exitApp() },
       ]);
       return true;
     });
@@ -54,10 +55,13 @@ const useExitConfirm = () => {
 const RootLayout = () => {
   const [fontsLoaded, fontError] = useFonts({ IBMPlexSansKR_700Bold });
   const settingsHydrated = useHydrated(useSettingsStore);
+  // 저장된 언어를 읽기 전에 그리면 잠깐 다른 언어가 보인다. 언어가 바뀌면 루트(확인창·튜토리얼·안내창)도 다시 그린다.
+  const languageHydrated = useHydrated(useLanguageStore);
+  useLanguage();
   const theme = useSettingsStore((state) => state.theme);
   const colors = useColors();
   // 저장된 화면 모드를 읽기 전에 그리면 다크 모드 사용자에게 흰 화면이 번쩍 보인다.
-  const ready = (fontsLoaded || fontError !== null) && settingsHydrated;
+  const ready = (fontsLoaded || fontError !== null) && settingsHydrated && languageHydrated;
 
   // 날짜가 바뀐 뒤 남은 지난 계획표를 기록으로 확정한다(실패 판정).
   useSettlement();

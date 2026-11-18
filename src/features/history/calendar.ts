@@ -19,11 +19,5 @@ export const shiftMonth = (year: number, month: number, delta: number) => {
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
 };
 
-const WEEKDAY_LONG = ['일', '월', '화', '수', '목', '금', '토'] as const;
-
-// "2026-10-23" -> "10월 23일 금요일"
-export const formatDayTitle = (dateKey: string) => {
-  const [y = 0, m = 0, d = 0] = dateKey.split('-').map(Number);
-  const weekday = WEEKDAY_LONG[new Date(y, m - 1, d).getDay()] ?? '';
-  return `${m}월 ${d}일 ${weekday}요일`;
-};
+// "2026-10-23" -> "10월 23일 금요일"(지금 언어로)
+export { formatDayTitle } from '@/i18n/format';

@@ -12,5 +12,21 @@ export const usePlanDraft = () => {
   const setDraft = useDraftStore((state) => state.setDraft);
   const startMin = Math.max(draftStart, nowMin);
   const available = endMin - startMin;
-  return { now, nowMin, draftStart, startMin, endMin, available, timeValid: available > 0, setDraft };
+  // BUG-02: 계획을 실제로 저장할 때는 첫 할 일을 "다음 분"부터 시작한다(break.tsx의 startPlan). 2단계의 경고와
+  // 3단계의 미리보기도 같은 기준으로 계산해야 "2단계에서는 다 들어간다더니 저장하니 하나 빠짐" 같은 차이가 없다.
+  const planStartMin = Math.max(draftStart, nowMin + 1);
+  const planAvailable = endMin - planStartMin;
+  return {
+    now,
+    nowMin,
+    draftStart,
+    startMin,
+    endMin,
+    available,
+    timeValid: available > 0,
+    planStartMin,
+    planAvailable,
+    planTimeValid: planAvailable > 0,
+    setDraft,
+  };
 };

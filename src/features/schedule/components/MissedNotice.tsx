@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { AppText } from '@/components/ui';
 import { MAX_FAILURES } from '@/features/history/evolution';
 
@@ -13,6 +14,6 @@ type MissedNoticeProps = {
 // 시작 시각부터 5분 안에 [시작]을 못 누른 할 일이 있을 때: 말은 이 한 줄만 보인다(사용자 요청: 글씨 줄이기).
 export const MissedNotice = ({ failNo }: MissedNoticeProps) => (
   <AppText variant="itemTitle" color={failNo >= MAX_FAILURES ? 'danger' : 'ink'}>
-    오늘은 실패로 기록돼요
+    {t('missed.title')}
   </AppText>
 );

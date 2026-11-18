@@ -36,9 +36,14 @@ export const stageIndexFor = (failures: number) => Math.min(Math.max(failures, 0
 
 export const isEnded = (failures: number) => failures >= MAX_FAILURES;
 
-export const tasksOfPlan = (plan: Plan): DayTask[] =>
-  plan.items.flatMap((item) =>
-    item.kind === 'task'
+// 그날의 할 일 결과. 계획을 다시 만들기 전에 정해진 결과(plan.carried)가 먼저 오고, 같은 할 일이 새 계획에 또 있으면
+// 먼저 정해진 결과를 쓴다(놓친 일을 다시 넣어 시작해도 그날 실패는 그대로).
+export const tasksOfPlan = (plan: Plan): DayTask[] => {
+  const carried = plan.carried ?? [];
+  const carriedIds = new Set(carried.map((task) => task.taskId));
+  const fromCarried = carried.map(({ title, minutes, done, late }): DayTask => ({ title, minutes, done, ...(late ? { late: true } : {}) }));
+  const fromItems = plan.items.flatMap((item): DayTask[] =>
+    item.kind === 'task' && !carriedIds.has(item.taskId)
       ? [
           {
             title: item.title,
@@ -49,6 +54,14 @@ export const tasksOfPlan = (plan: Plan): DayTask[] =>
         ]
       : [],
   );
+  return [...fromCarried, ...fromItems];
+};
+
+// 지난 날 계획을 정리할 때 목록에서 지울 할 일 = 그날 제때 시작한 일(넘겨받은 것 포함).
+export const startedIdsOf = (plan: Plan): string[] => [
+  ...plan.completedTaskIds,
+  ...(plan.carried ?? []).filter((task) => task.done).map((task) => task.taskId),
+];
 
 export const isAllDone = (tasks: readonly DayTask[]) => tasks.length > 0 && tasks.every((task) => task.done);
 

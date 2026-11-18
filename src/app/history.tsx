@@ -1,3 +1,4 @@
+import { t, useLanguage } from '@/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +25,8 @@ const monthOf = (dateKey: string) => {
 };
 
 const HistoryScreen = () => {
+  // 언어를 바꾸면 이 화면을 다시 그린다.
+  useLanguage();
   const insets = useSafeAreaInsets();
   const colors = useColors();
   const records = useHistoryStore((state) => state.records);
@@ -118,7 +121,7 @@ const HistoryScreen = () => {
           showsVerticalScrollIndicator={false}
         >
         <View style={styles.titleRow}>
-          <AppText variant="headline">달력</AppText>
+          <AppText variant="headline">{t('history.title')}</AppText>
           {/* 연속으로 제때 시작한 날(사용자 요청: 긍정 피드백). 0일이면 숨긴다. */}
           {streakLabel !== null ? (
             <AppText variant="caption" color="textSecondary" style={styles.streakLabel}>

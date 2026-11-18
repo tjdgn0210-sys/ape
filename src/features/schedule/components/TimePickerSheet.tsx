@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -16,9 +17,10 @@ type TimePickerSheetProps = {
 };
 
 // 끝없이 돌아가는 휠 세 개: [오전/오후] [시 1~12] [분 00~59]. 위아래로 밀어 고르고 [확인].
-const PERIODS: readonly WheelItem[] = [
-  { key: 0, label: '오전' },
-  { key: 1, label: '오후' },
+// 언어가 바뀌면 다시 만들어야 해서 함수로 둔다.
+const periods = (): readonly WheelItem[] => [
+  { key: 0, label: t('fmt.am') },
+  { key: 1, label: t('fmt.pm') },
 ];
 const HOURS: readonly WheelItem[] = Array.from({ length: 12 }, (_, i) => ({ key: i + 1, label: String(i + 1) }));
 const MINUTES: readonly WheelItem[] = Array.from({ length: 60 }, (_, i) => ({ key: i, label: String(i).padStart(2, '0') }));
@@ -52,15 +54,15 @@ export const TimePickerSheet = ({ visible, title, value, onClose, onConfirm }: T
           {title}
         </AppText>
         <AppText variant="numberMedium" accessibilityLiveRegion="polite">
-          {`${clock.period} ${clock.text}`}
+          {clock.periodAfter ? `${clock.text} ${clock.period}` : `${clock.period} ${clock.text}`}
         </AppText>
       </View>
       <View style={styles.wheels} key={openCount}>
-        <WheelColumn items={PERIODS} value={parts.period} loop={false} width={96} accessibilityLabel="오전 오후" onChange={(period) => setParts((p) => ({ ...p, period }))} />
-        <WheelColumn items={HOURS} value={parts.hour} width={96} accessibilityLabel="시" onChange={(hour) => setParts((p) => ({ ...p, hour }))} />
-        <WheelColumn items={MINUTES} value={parts.minute} width={96} accessibilityLabel="분" onChange={(minute) => setParts((p) => ({ ...p, minute }))} />
+        <WheelColumn items={periods()} value={parts.period} loop={false} width={96} accessibilityLabel={t('time.periodA11y')} onChange={(period) => setParts((p) => ({ ...p, period }))} />
+        <WheelColumn items={HOURS} value={parts.hour} width={96} accessibilityLabel={t('time.hourA11y')} onChange={(hour) => setParts((p) => ({ ...p, hour }))} />
+        <WheelColumn items={MINUTES} value={parts.minute} width={96} accessibilityLabel={t('time.minuteA11y')} onChange={(minute) => setParts((p) => ({ ...p, minute }))} />
       </View>
-      <Button label="확인" onPress={confirm} />
+      <Button label={t('common.ok')} onPress={confirm} />
     </BottomSheet>
   );
 };

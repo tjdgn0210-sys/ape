@@ -36,6 +36,7 @@ const FlyingApe = ({ fly }: { fly: Fly }) => {
 
   const translateX = t.interpolate({ inputRange: flight.times, outputRange: flight.xs });
   const translateY = t.interpolate({ inputRange: flight.times, outputRange: flight.ys });
+  const opacity = flight.fadeOut ? t.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 1, 0] }) : 1;
   const rotate = t.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${flight.spinDeg}deg`] });
   // 크기는 그대로(커지지 않는다, 사용자 요청). 테두리(스트로크)도 없다.
   const height = (fly.width * 700) / 740;
@@ -43,7 +44,7 @@ const FlyingApe = ({ fly }: { fly: Fly }) => {
   return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.fly, { left: fly.x, top: fly.y, width: fly.width, height, transform: [{ translateX }, { translateY }, { rotate }] }]}
+      style={[styles.fly, { left: fly.x, top: fly.y, width: fly.width, height, opacity, transform: [{ translateX }, { translateY }, { rotate }] }]}
     >
       <RunningApe effort={0} moving={false} color={colors.ink} width={fly.width} />
     </Animated.View>

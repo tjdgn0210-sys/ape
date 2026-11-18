@@ -1,3 +1,4 @@
+import { t, type MessageKey } from '@/i18n';
 import type { ImageSourcePropType } from 'react-native';
 
 // 아이콘 PNG는 여백이 커서, 실제로 그려진 부분(ink)의 위치와 크기를 픽셀 단위로 적어 둔다(알파 128 기준).
@@ -10,7 +11,9 @@ export type Stage = {
 };
 
 const HUMAN: Stage = {
-  label: '현대인',
+  get label() {
+    return t('stage.0');
+  },
   source: require('../../../assets/icons/stage-1-human.png'),
   ink: { left: 339, top: 65, width: 657, height: 1109 },
 };
@@ -19,7 +22,9 @@ const HUMAN: Stage = {
 // 실패 횟수로 정해지는 단계가 아니라서 번호는 -1(STAGES 밖)이다. 그림은 scripts/make-alpha-icon.mjs가 현대인 실루엣에서 만든다.
 export const ALPHA_STAGE = -1;
 const ALPHA: Stage = {
-  label: '알파메일',
+  get label() {
+    return t('stage.alpha');
+  },
   source: require('../../../assets/icons/stage-0-alpha.png'),
   ink: { left: 292, top: 46, width: 668, height: 1182 },
 };
@@ -28,22 +33,30 @@ const ALPHA: Stage = {
 export const STAGES: readonly Stage[] = [
   HUMAN,
   {
-    label: '창 든 원시인',
+    get label() {
+      return t('stage.1');
+    },
     source: require('../../../assets/icons/stage-2-hunter.png'),
     ink: { left: 328, top: 71, width: 645, height: 1103 },
   },
   {
-    label: '호미닌',
+    get label() {
+      return t('stage.2');
+    },
     source: require('../../../assets/icons/stage-3-hominid.png'),
     ink: { left: 332, top: 170, width: 636, height: 929 },
   },
   {
-    label: '원인',
+    get label() {
+      return t('stage.3');
+    },
     source: require('../../../assets/icons/stage-4-ape.png'),
     ink: { left: 281, top: 197, width: 702, height: 862 },
   },
   {
-    label: '유인원',
+    get label() {
+      return t('stage.4');
+    },
     source: require('../../../assets/icons/stage-5-crouching-ape.png'),
     ink: { left: 282, top: 328, width: 691, height: 650 },
   },
@@ -64,23 +77,15 @@ export const imageSizeForInkWidth = (index: number, inkWidth: number) =>
   (inkWidth * STAGE_IMAGE_PX) / stageAt(index).ink.width;
 
 // 달력의 단계 그림을 누르면 보여 주는 설명(사용자 요청, 문구는 임의로 지은 것).
-export const STAGE_DESCRIPTION: readonly string[] = [
-  '계획을 끝까지 지키는 지금의 나. 이번 달 한 번도 퇴화하지 않았어요. 이 모습 그대로 한 달을 버텨 보세요.',
-  '계획을 한 번 못 지켰어요. 아직 두 발로 서 있지만 손에 든 건 창 하나뿐. 지금부터 지키면 더 내려가지 않아요.',
-  '두 번 못 지켰어요. 허리가 조금씩 굽고 말수가 줄었어요. 남은 기회는 세 번.',
-  '세 번 못 지켰어요. 이제 말보다 몸짓이 편해졌어요. 두 번 더 못 지키면 이번 달은 끝나요.',
-  '네 번 못 지켰어요. 네 발로 걷는 진짜 유인원이 됐어요. 한 번만 더 못 지키면 이번 달은 여기서 끝나요.',
-];
-
-export const ALPHA_DESCRIPTION =
-  '한 달 내내 하루도 빠짐없이 모든 일을 제때 시작한 사람만 만나는 모습. 현대인을 넘어선 왕, 알파메일이에요.';
+// 문구는 i18n의 stage.desc.0~4, stage.desc.alpha
 
 // 단계 설명(알파메일 포함)
-export const stageDescription = (index: number) => (index === ALPHA_STAGE ? ALPHA_DESCRIPTION : (STAGE_DESCRIPTION[index] ?? ''));
+export const stageDescription = (index: number) =>
+  index === ALPHA_STAGE ? t('stage.desc.alpha') : index >= 0 && index < STAGES.length ? t(`stage.desc.${index}` as MessageKey) : '';
 
 // 그 단계가 되는 조건 안내
 export const stageCondition = (index: number) =>
-  index === ALPHA_STAGE ? '한 달 전부 성공' : index === 0 ? '못 지킨 날 0번' : `못 지킨 날 ${index}번`;
+  index === ALPHA_STAGE ? t('stage.cond.alpha') : t('stage.cond.n', { n: index });
 
 // 단계 이름 앞 번호 안내: 알파메일은 숨겨진 단계라 번호 대신 "이스터에그"
-export const stageOrdinal = (index: number) => (index === ALPHA_STAGE ? '이스터에그' : `${index + 1}단계`);
+export const stageOrdinal = (index: number) => (index === ALPHA_STAGE ? t('stage.ordinal.alpha') : t('stage.ordinal', { n: index + 1 }));

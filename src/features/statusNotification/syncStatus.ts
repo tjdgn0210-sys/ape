@@ -1,10 +1,11 @@
+import { currentLanguage, t, type Language } from '@/i18n';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import { askExactAlarmOnce } from './exactAlarm';
 import type { StatusSegment } from './segments';
 
-// 안드로이드 상단바·잠금화면에 "지금 일정 + 남은 시간(거꾸로 가는 시계) + 다음 일정"을 계속 띄운다.
+// 안드로이드 상단바·잠금화면에 "지금 상태 + 남은 시간(거꾸로 가는 시계) + 휴식 길이"만 계속 띄운다.
 // @notifee/react-native를 쓴다(거꾸로 가는 시계·자동으로 사라지는 시간·정확한 예약이 expo-notifications에는 없음).
 // Expo Go에는 이 라이브러리가 없어서 아무 일도 하지 않는다(개발 빌드에서만 동작).
 const CHANNEL_ID = 'plan-status';
@@ -26,7 +27,8 @@ const loadNotifee = (): Notifee | null => {
   return cached;
 };
 
-let channelReady = false;
+// 채널을 만든(이름을 붙인) 언어. 언어가 바뀌면 같은 id로 다시 만들어 채널 이름만 바꾼다.
+let channelLanguage: Language | null = null;
 
 export const syncStatusNotification = async (segments: readonly StatusSegment[]) => {
   const module = loadNotifee();
@@ -35,27 +37,28 @@ export const syncStatusNotification = async (segments: readonly StatusSegment[])
   const { AndroidImportance, AndroidVisibility, AndroidCategory, TriggerType } = module;
 
   try {
-    // 예전 예약·표시를 모두 지우고 다시 건다(계획·완료 표시가 바뀔 때마다).
+    // 예전 예약을 모두 지우고 다시 건다(계획·완료 표시가 바뀔 때마다).
+    // 지금 보이는 알림(첫 구간, 고정 id)은 지우지 않고 같은 id로 내용만 갱신한다(깜빡임·중복 방지). 나머지 표시만 지운다.
     const triggerIds = (await notifee.getTriggerNotificationIds()).filter((id) => id.startsWith(ID_PREFIX));
     const shown = (await notifee.getDisplayedNotifications())
       .map((item) => item.id ?? item.notification.id ?? '')
       .filter((id) => id.startsWith(ID_PREFIX));
     await notifee.cancelTriggerNotifications(triggerIds);
-    await notifee.cancelDisplayedNotifications(shown);
+    await notifee.cancelDisplayedNotifications(shown.filter((id) => id !== `${ID_PREFIX}0` || segments.length === 0));
     if (segments.length === 0) return;
 
     await notifee.requestPermission();
     void askExactAlarmOnce(module);
-    if (!channelReady) {
+    if (channelLanguage !== currentLanguage()) {
       await notifee.createChannel({
         id: CHANNEL_ID,
-        name: '진행 중인 계획',
-        description: '지금 일정과 남은 시간, 다음 일정을 상단바에 계속 보여 줘요',
+        name: t('status.channelName'),
+        description: t('status.channelDesc'),
         importance: AndroidImportance.LOW, // 소리·진동 없이 조용히 떠 있게
         visibility: AndroidVisibility.PUBLIC, // 잠금화면에도 내용을 보여 준다
         vibration: false,
       });
-      channelReady = true;
+      channelLanguage = currentLanguage();
     }
 
     const nowMs = Date.now();
@@ -63,7 +66,7 @@ export const syncStatusNotification = async (segments: readonly StatusSegment[])
       const notification = {
         id: `${ID_PREFIX}${index}`,
         title: segment.title,
-        body: segment.body,
+        body: segment.body ?? undefined,
         android: {
           channelId: CHANNEL_ID,
           ongoing: true, // 밀어서 지울 수 없게(계획이 진행 중인 동안)
@@ -71,6 +74,7 @@ export const syncStatusNotification = async (segments: readonly StatusSegment[])
           autoCancel: false,
           category: AndroidCategory.PROGRESS,
           visibility: AndroidVisibility.PUBLIC,
+          color: '#111111', // 흑백 톤(작은 아이콘·앱 이름 색)
           showChronometer: true,
           chronometerDirection: 'down' as const,
           timestamp: segment.endAtMs, // 이 시각까지 남은 시간이 저절로 줄어든다
