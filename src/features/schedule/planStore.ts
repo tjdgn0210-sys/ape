@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { cutAndPullForward } from './retime';
+import { cutAndPullForward, pushBackToStart } from './retime';
 import { START_GRACE_SEC, type Plan } from './types';
 
 type PlanState = {
@@ -10,7 +10,7 @@ type PlanState = {
   setPlan: (plan: Plan) => void;
   clearPlan: () => void;
   // [시작] 버튼(사용자 요청: 시작만 돕는 앱): 일정 시작 시각부터 5분 안에 누르면 성공으로 기록한다.
-  // 5분이 지났거나 이미 기록된 할 일이면 아무것도 하지 않는다.
+  // 누른 분부터 정한 길이 그대로 진행되도록 그 할 일과 뒤 일정을 민다. 5분이 지났거나 이미 기록된 할 일이면 아무것도 하지 않는다.
   start: (taskId: string, atSec: number) => void;
   // 시작 시각 전에 미리 시작한다(첫 일정이 아직 안 됐을 때 [지금 시작]): 일정 전체를 지금으로 당기고 그 할 일을 시작한 것으로 기록한다.
   startNow: (atSec: number) => void;
@@ -31,11 +31,15 @@ export const usePlanStore = create<PlanState>()(
       start: (taskId, atSec) =>
         set((state) => {
           if (state.plan === null || state.plan.completedTaskIds.includes(taskId)) return state;
-          const item = state.plan.items.find((candidate) => candidate.kind === 'task' && candidate.taskId === taskId);
+          const index = state.plan.items.findIndex((candidate) => candidate.kind === 'task' && candidate.taskId === taskId);
+          const item = state.plan.items[index];
           if (item === undefined || atSec >= item.startMin * 60 + START_GRACE_SEC) return state;
+          // 5분 시작 기회는 일정 시간에서 빠지지 않는다: 누른 분부터 정한 길이 그대로 시작하고 뒤 일정도 같이 민다.
+          const items = pushBackToStart(state.plan.items, index, Math.floor(atSec / 60));
           return {
             plan: {
               ...state.plan,
+              items,
               completedTaskIds: [...state.plan.completedTaskIds, taskId],
               startedAt: { ...(state.plan.startedAt ?? {}), [taskId]: atSec },
             },

@@ -31,6 +31,12 @@ const TimeStep = () => {
   const { now, startMin, endMin, available, timeValid, setDraft } = usePlanDraft();
   const hasTodayPlan = usePlanStore((state) => state.plan?.dateKey) === dateKeyOf(now);
   const [picker, setPicker] = useState<PickerTarget>(null);
+  // 시트가 닫히며 내려가는 동안에도 열었던 쪽(시작/종료) 제목·값을 유지한다(닫히는 순간 "시작 시간"으로 바뀌어 보이던 것).
+  const [lastPicker, setLastPicker] = useState<'start' | 'end'>('start');
+  if (picker !== null && picker !== lastPicker) setLastPicker(picker);
+  const shownPicker = picker ?? lastPicker;
+  // 앱을 처음 열 때 계획표로 보낼지(저장값을 다 읽은 뒤 한 번 정한다).
+  const [launchRedirect, setLaunchRedirect] = useState<boolean | null>(null);
   // 마지막으로 누른 쪽이 검은 면이 된다(처음에는 시작).
   const [active, setActive] = useState<'start' | 'end'>('start');
 
@@ -67,10 +73,14 @@ const TimeStep = () => {
   if (!gate.ready) return <Screen>{null}</Screen>;
   // 이번 달 5번째 실패가 나면 새 계획을 만들 수 없다.
   if (gate.ended) return <Redirect href="/ended" />;
-  if (!launchRedirectChecked) {
+  // 한 번 정한 결과는 이 화면이 사라질 때까지 유지한다. 예전엔 첫 그리기에서만 <Redirect>를 돌려줘서,
+  // 바로 이어진 다시 그리기(시간 초안 새로 맞춤 등)가 <Redirect>를 지워 계획표로 가지 않는 경우가 있었다.
+  if (launchRedirect === null) {
+    const go = !launchRedirectChecked && hasTodayPlan;
     launchRedirectChecked = true;
-    if (hasTodayPlan) return <Redirect href="/schedule" />;
-  }
+    setLaunchRedirect(go);
+    if (go) return <Redirect href="/schedule" />;
+  } else if (launchRedirect) return <Redirect href="/schedule" />;
 
   return (
     <Screen bottomBar={<MainTabs active="tasks" />}>
@@ -98,8 +108,8 @@ const TimeStep = () => {
 
       <TimePickerSheet
         visible={picker !== null}
-        title={picker === 'end' ? t('time.endTitle') : t('time.startTitle')}
-        value={picker === 'end' ? endMin : startMin}
+        title={shownPicker === 'end' ? t('time.endTitle') : t('time.startTitle')}
+        value={shownPicker === 'end' ? endMin : startMin}
         onClose={() => setPicker(null)}
         onConfirm={confirmTime}
       />
