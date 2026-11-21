@@ -81,15 +81,14 @@ export const Screen = ({ children, scroll = false, style, bottomBar }: ScreenPro
     );
 
   // 키보드가 떠 있는 동안에는 하단 탭을 숨겨 입력과 하단 버튼에 자리를 준다.
-  const inner =
-    bottomBar == null ? (
-      body
-    ) : (
-      <View style={[styles.root, { backgroundColor: colors.background }]}>
-        {body}
-        {lifted ? null : bottomBar}
-      </View>
-    );
+  // 하단 탭이 있든 없든 같은 감싸개를 쓴다. 감싸개가 바뀌면 화면 내용 전체가 새로 만들어져서
+  // (예: 2단계에서 글자를 쓰기 시작하면 탭이 숨는다) 입력 칸이 포커스를 잃고 키보드가 내려간다.
+  const inner = (
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      {body}
+      {bottomBar == null || lifted ? null : bottomBar}
+    </View>
+  );
   return avoid(
     <View ref={rootRef} collapsable={false} onLayout={measure} style={styles.root}>
       {inner}
