@@ -1,6 +1,6 @@
 import { t, useLanguage } from '@/i18n';
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/ui';
@@ -19,7 +19,8 @@ import { dateKeyOf, formatDuration, minuteOfDayOf } from '@/lib/time';
 type PickerTarget = 'start' | 'end' | null;
 
 // 오늘 계획이 있으면 계획표로 보내는 건 앱을 처음 열 때 한 번만 한다(그래야 하단 탭으로 이 화면에 돌아와 계획을 고칠 수 있다).
-let launchRedirectChecked = false;
+// (모듈 변수를 그리는 도중에 바꾸지 않도록 객체에 담아 effect에서만 바꾼다.)
+const launch = { checked: false };
 
 // 1단계 — 오늘 쓸 수 있는 시간(시작·종료)만 정한다. [다음] → 2단계 할 일 → 3단계 쉬는 시간 → 계획표.
 // 누를 곳: 시작, 종료, [다음] (그리고 아래 탭).
@@ -37,6 +38,16 @@ const TimeStep = () => {
   const shownPicker = picker ?? lastPicker;
   // 앱을 처음 열 때 계획표로 보낼지(저장값을 다 읽은 뒤 한 번 정한다).
   const [launchRedirect, setLaunchRedirect] = useState<boolean | null>(null);
+  // 저장값을 다 읽은 뒤(이번 달이 끝나지 않았을 때) 한 번만 정한다. 그리는 도중이 아니라 effect에서 정해서, 결정 전에는 빈 화면을 보여 준다.
+  const decided = useRef(false);
+  const ready = gate.ready && !gate.ended;
+  useEffect(() => {
+    if (!ready || decided.current) return;
+    decided.current = true;
+    const go = !launch.checked && hasTodayPlan;
+    launch.checked = true;
+    setLaunchRedirect(go);
+  }, [ready, hasTodayPlan]);
   // 마지막으로 누른 쪽이 검은 면이 된다(처음에는 시작).
   const [active, setActive] = useState<'start' | 'end'>('start');
 
@@ -75,12 +86,8 @@ const TimeStep = () => {
   if (gate.ended) return <Redirect href="/ended" />;
   // 한 번 정한 결과는 이 화면이 사라질 때까지 유지한다. 예전엔 첫 그리기에서만 <Redirect>를 돌려줘서,
   // 바로 이어진 다시 그리기(시간 초안 새로 맞춤 등)가 <Redirect>를 지워 계획표로 가지 않는 경우가 있었다.
-  if (launchRedirect === null) {
-    const go = !launchRedirectChecked && hasTodayPlan;
-    launchRedirectChecked = true;
-    setLaunchRedirect(go);
-    if (go) return <Redirect href="/schedule" />;
-  } else if (launchRedirect) return <Redirect href="/schedule" />;
+  if (launchRedirect === null) return <Screen>{null}</Screen>;
+  if (launchRedirect) return <Redirect href="/schedule" />;
 
   return (
     <Screen bottomBar={<MainTabs active="tasks" />}>

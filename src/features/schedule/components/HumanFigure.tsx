@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
+import { useLatest } from '@/lib/useLatest';
 
 import { HUMAN_FRAMES } from '../humanFrames';
 
@@ -36,16 +37,11 @@ type HumanFigureProps = {
 // 사람(현대인) 그림. 진행 바 위를 걷거나, 슈퍼맨처럼 날아가 유인원을 걷어찬다.
 export const HumanFigure = ({ mode, height, color, flip = false, onContact, onDone }: HumanFigureProps) => {
   const [index, setIndex] = useState<number>(mode === 'rest' ? restIndex : walk.start);
-  const contactRef = useRef(onContact);
-  contactRef.current = onContact;
-  const doneRef = useRef(onDone);
-  doneRef.current = onDone;
+  const contactRef = useLatest(onContact);
+  const doneRef = useLatest(onDone);
 
   useEffect(() => {
-    if (mode === 'rest') {
-      setIndex(restIndex);
-      return;
-    }
+    if (mode === 'rest') return;
     let raf = 0;
     let startedAt = 0;
     let lastDraw = 0;
@@ -84,12 +80,13 @@ export const HumanFigure = ({ mode, height, color, flip = false, onContact, onDo
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [mode]);
+  }, [mode, contactRef, doneRef]);
 
   const width = height / ASPECT;
   const scale = width / baseW;
-  const col = index % cols;
-  const row = Math.floor(index / cols);
+  const shownIndex = mode === 'rest' ? restIndex : index;
+  const col = shownIndex % cols;
+  const row = Math.floor(shownIndex / cols);
 
   return (
     <View style={{ width, height, transform: [{ scaleX: flip ? -1 : 1 }] }}>

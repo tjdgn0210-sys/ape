@@ -6,6 +6,7 @@ import type { Plan } from '@/features/schedule/types';
 import { dateKeyOf, formatClock } from '@/lib/time';
 
 import { eveningRemindersFor } from './evening';
+import { fitToLimit } from './fitToLimit';
 import { morningRemindersFor } from './morning';
 import {
   REMINDER_LEAD_MIN,
@@ -21,15 +22,20 @@ const CHANNEL_ID = 'reminders';
 const IOS_PENDING_LIMIT = 64;
 
 // 앱이 켜져 있을 때도 알림이 화면에 보이게 한다.
+// 앱을 켜는 순간 실행되는 줄이라, 네이티브 모듈에 문제가 있어도 앱이 시작되지 못하고 꺼지지 않게 감싼다.
 if (Platform.OS !== 'web') {
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
-  });
+  try {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+      }),
+    });
+  } catch (error) {
+    console.warn('알림 표시 설정 실패', error);
+  }
 }
 
 // 안드로이드에서 알림 채널을 만들었는지. 못 만들었으면(예: Expo Go) 기본 채널로 보낸다.
@@ -41,6 +47,7 @@ const ensureChannel = async () => {
     // 안드로이드 13 이상은 채널이 있어야 권한 창이 뜬다.
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: t('notif.channel'),
+      // eslint-disable-next-line import/namespace -- 린트 플러그인이 expo-notifications의 내보내기를 찾지 못하는 오탐이다.
       importance: Notifications.AndroidImportance.HIGH,
     });
     channelReady = true;
@@ -139,10 +146,9 @@ const sync = async (plan: Plan | null, morning: MorningSetting, now: Date) => {
       trigger: trigger(reminder.fireAt),
     })),
   ];
-  // 가까운 알림부터 예약한다. iOS는 예약 알림을 64개까지만 받아서, 넘치면 먼 날의 아침·저녁 알림부터 빠지게 한다
-  // (예전엔 7일치 아침·저녁 알림이 먼저 자리를 차지해 오늘 뒤쪽 일정 알림이 빠질 수 있었다).
-  const ordered = [...requests].sort((x, y) => dateOf(x) - dateOf(y));
-  const limited = Platform.OS === 'ios' ? ordered.slice(0, IOS_PENDING_LIMIT) : ordered;
+  // iOS는 예약 알림을 64개까지만 받는다. 넘치면 시각만 보고 뒤를 자르면 오후 일정 알림이 통째로 사라지므로
+  // 덜 중요한 알림 종류(놓침 안내 → 5분 전 → 마감 2분 전)부터 먼저 뺀 뒤, 그래도 넘치면 가까운 순으로 자른다.
+  const limited = Platform.OS === 'ios' ? fitToLimit(requests, IOS_PENDING_LIMIT, dateOf) : fitToLimit(requests, Number.MAX_SAFE_INTEGER, dateOf);
   await Promise.all(limited.map((request) => Notifications.scheduleNotificationAsync(request)));
 };
 

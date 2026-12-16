@@ -2,6 +2,7 @@ import { t } from '@/i18n';
 import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
+import { useLatest } from '@/lib/useLatest';
 import { AppText, Icon, SegmentedControl } from '@/components/ui';
 import { formatDuration } from '@/lib/time';
 import { useColors } from '@/theme';
@@ -35,8 +36,7 @@ type QuickOptionsProps = {
 const StepButton = ({ kind, disabled, onStep }: { kind: 'minus' | 'plus'; disabled: boolean; onStep: () => void }) => {
   const colors = useColors();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stepRef = useRef(onStep);
-  stepRef.current = onStep;
+  const stepRef = useLatest(onStep);
 
   const stop = () => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -72,8 +72,7 @@ const StepButton = ({ kind, disabled, onStep }: { kind: 'minus' | 'plus'; disabl
 
 export const QuickOptions = ({ importance, minutes, onImportance, onMinutes }: QuickOptionsProps) => {
   // 길게 눌러 연달아 바뀔 때도 최신 값에서 이어지게 ref로 들고 있다.
-  const latest = useRef(minutes);
-  latest.current = minutes;
+  const latest = useLatest(minutes);
   const stepBy = (delta: number) => onMinutes(Math.min(MINUTE_MAX, Math.max(MINUTE_MIN, latest.current + delta)));
   // 좁은 폰(<360pt)에서는 왼쪽 이름 칸을 줄여 선택지(영어 "Normal" 등)가 잘리지 않게 한다. 이름이 길면 두 줄로 내려간다.
   const { width } = useWindowDimensions();

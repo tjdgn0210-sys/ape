@@ -1,12 +1,14 @@
 import type { Task } from '@/features/tasks/types';
 
 import { deadlineOf } from './resolveNow';
-import type { CarriedTask, Plan } from './types';
+import type { CarriedTask, Plan, PlanTaskItem } from './types';
+import { MAX_REBUILDS_PER_DAY } from './types';
 
 // 오늘 계획을 다시 만들 때 지금 계획에서 결과가 이미 정해진 할 일을 넘겨받는다.
 // - 제때 시작한 일 → 성공으로 남는다(새 계획에는 다시 넣지 않는다).
-// - 시작 마감(5분)이 지났는데 안 누른 일 → 실패로 남는다(새 계획에 다시 넣어도 그날 실패는 그대로).
-// - 아직 마감 전인 일은 넘기지 않는다(새 계획에서 다시 정해진다).
+// - 시작 시각이 된 일(시작 시각 이후)인데 시작하지 않은 일 → 실패로 남는다(새 계획에 다시 넣어도 그날 실패는 그대로).
+//   예전에는 시작 마감(5분)이 지난 일만 실패로 넘겨서, 마감 직전에 계획을 다시 만들면 시작을 계속 미룰 수 있었다.
+// - 아직 시작 시각이 안 된 일은 넘기지 않는다(새 계획에서 다시 정해진다).
 // 같은 할 일이 이미 넘겨받은 목록에 있으면 먼저 정해진 결과를 그대로 둔다.
 export const carryOverOf = (plan: Plan, nowSec: number): CarriedTask[] => {
   const carried = [...(plan.carried ?? [])];
@@ -15,7 +17,7 @@ export const carryOverOf = (plan: Plan, nowSec: number): CarriedTask[] => {
   for (const item of plan.items) {
     if (item.kind !== 'task' || known.has(item.taskId)) continue;
     const done = started.has(item.taskId);
-    if (!done && nowSec < deadlineOf(item)) continue;
+    if (!done && nowSec < item.startMin * 60) continue;
     carried.push({
       taskId: item.taskId,
       title: item.title,
@@ -39,3 +41,18 @@ export const planningTasksOf = (tasks: readonly Task[], plan: Plan | null, today
   const startedIds = startedTodayIds(plan, todayKey);
   return startedIds.size === 0 ? [...tasks] : tasks.filter((task) => !startedIds.has(task.id));
 };
+
+// 지금 계획을 바꾸면 실패로 남게 되는, 시작 시각이 됐는데 아직 시작하지 않은 할 일(마감 전이라 아직은 실패가 아닌 것만).
+// 확인창에서 "바꾸면 실패로 남아요"를 미리 알리는 데 쓴다.
+export const lockedByRebuild = (plan: Plan | null, todayKey: string, nowSec: number): PlanTaskItem[] => {
+  if (plan === null || plan.dateKey !== todayKey) return [];
+  const started = new Set(plan.completedTaskIds);
+  const settled = new Set((plan.carried ?? []).map((task) => task.taskId));
+  return plan.items.flatMap((item) =>
+    item.kind === 'task' && !started.has(item.taskId) && !settled.has(item.taskId) && item.startMin * 60 <= nowSec && nowSec < deadlineOf(item) ? [item] : [],
+  );
+};
+
+// 오늘 계획을 더 바꿀 수 있는 횟수(하루 MAX_REBUILDS_PER_DAY번). 오늘 계획이 없으면 제한이 없다.
+export const rebuildsLeft = (plan: Plan | null, todayKey: string): number =>
+  plan === null || plan.dateKey !== todayKey ? MAX_REBUILDS_PER_DAY : Math.max(0, MAX_REBUILDS_PER_DAY - (plan.rebuilds ?? 0));

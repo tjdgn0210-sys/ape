@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
+import { useLatest } from '@/lib/useLatest';
 
 import { gaitParams } from '../apePose';
 import { APE_FRAMES } from '../apeFrames';
@@ -36,14 +37,10 @@ const setIndexFor = (u: number) => {
 export const RunningApe = ({ effort, moving, color, width }: RunningApeProps) => {
   // 보여 줄 그림 번호(묶음 안 순서). 서 있을 때는 원래 아이콘 그대로의 쉬는 자세 칸이다.
   const [index, setIndex] = useState<number>(restIndex);
-  const target = useRef(effort);
-  target.current = effort;
+  const target = useLatest(effort);
 
   useEffect(() => {
-    if (!moving) {
-      setIndex(restIndex);
-      return;
-    }
+    if (!moving) return;
     let raf = 0;
     let last = 0;
     let lastDraw = 0;
@@ -67,11 +64,13 @@ export const RunningApe = ({ effort, moving, color, width }: RunningApeProps) =>
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [moving]);
+  }, [moving, target]);
 
   const scale = width / baseW;
-  const col = index % cols;
-  const row = Math.floor(index / cols);
+  // 서 있을 때(moving=false)는 원래 아이콘 그대로의 쉬는 자세 칸을 보인다.
+  const shownIndex = moving ? index : restIndex;
+  const col = shownIndex % cols;
+  const row = Math.floor(shownIndex / cols);
 
   return (
     <View style={{ width, height: width * ASPECT }}>

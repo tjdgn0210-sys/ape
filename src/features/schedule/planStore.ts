@@ -33,7 +33,8 @@ export const usePlanStore = create<PlanState>()(
           if (state.plan === null || state.plan.completedTaskIds.includes(taskId)) return state;
           const index = state.plan.items.findIndex((candidate) => candidate.kind === 'task' && candidate.taskId === taskId);
           const item = state.plan.items[index];
-          if (item === undefined || atSec >= item.startMin * 60 + START_GRACE_SEC) return state;
+          // 시작 시각 전에는 기록하지 않는다(알림 버튼 등 id만 오는 경로로 미래 일정이 성공 처리되지 않게). 시작 시각 전 미리 시작은 startNow가 맡는다.
+          if (item === undefined || atSec < item.startMin * 60 || atSec >= item.startMin * 60 + START_GRACE_SEC) return state;
           // 5분 시작 기회는 일정 시간에서 빠지지 않는다: 누른 분부터 정한 길이 그대로 시작하고 뒤 일정도 같이 민다.
           const items = pushBackToStart(state.plan.items, index, Math.floor(atSec / 60));
           return {

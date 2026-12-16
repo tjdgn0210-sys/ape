@@ -1,9 +1,9 @@
 import { t, useLanguage } from '@/i18n';
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppHeader, AppText, Button, Icon, Screen } from '@/components/ui';
+import { AppHeader, AppText, Button, Screen } from '@/components/ui';
 import { failuresIn, monthKeyOf } from '@/features/history/evolution';
 import { useHistoryStore } from '@/features/history/historyStore';
 import { recoveryLeftOf, streakLabelOf, streakOf, todayStateOf } from '@/features/history/streak';
@@ -19,7 +19,6 @@ import { missedTasks, resolveNow, upcomingItems } from '@/features/schedule/reso
 import type { PlanTaskItem } from '@/features/schedule/types';
 import { useNow } from '@/features/schedule/useNow';
 import { useHydrated } from '@/lib/useHydrated';
-import { useColors } from '@/theme';
 import { dateKeyOf, formatClock, formatDateLabel, secondOfDayOf } from '@/lib/time';
 
 // 세로 막대 색(사용자 요청): 다음 일정에 가까울수록 진하고(검정), 멀리 남은 일정일수록 연하다. 3단계 이후는 가장 연한 색 유지.
@@ -28,7 +27,6 @@ const ScheduleScreen = () => {
   // 언어를 바꾸면 이 화면을 다시 그린다.
   useLanguage();
   const router = useRouter();
-  const colors = useColors();
   const hydrated = useHydrated(usePlanStore);
   const plan = usePlanStore((state) => state.plan);
   const startTask = usePlanStore((state) => state.start);
@@ -36,7 +34,6 @@ const ScheduleScreen = () => {
   const lateStart = usePlanStore((state) => state.lateStart);
   const skipBreak = usePlanStore((state) => state.skipBreak);
   const clearPlan = usePlanStore((state) => state.clearPlan);
-  const setPlan = usePlanStore((state) => state.setPlan);
   const now = useNow();
 
   const restart = useCallback(() => {

@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
-import { useEffect, useRef } from 'react';
-import { Animated, Platform, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Platform, StyleSheet } from 'react-native';
 
 import { AppText, Icon } from '@/components/ui';
 import { formatClock } from '@/lib/time';
@@ -19,7 +19,7 @@ const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 // "시작한 일정" 한 줄: 초록 체크 + 할 일 + "14:03 시작". 상자 없이 글자만, 체크만 초록(성공 표시).
 export const CompletedRow = ({ item, startedAtSec, animateIn = false }: CompletedRowProps) => {
-  const enter = useRef(new Animated.Value(animateIn ? 0 : 1)).current;
+  const [enter] = useState(() => new Animated.Value(animateIn ? 0 : 1));
   useEffect(() => {
     if (!animateIn) return;
     Animated.spring(enter, { toValue: 1, friction: 7, tension: 70, useNativeDriver: USE_NATIVE_DRIVER }).start();

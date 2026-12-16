@@ -12,7 +12,7 @@ import { useFlowGate } from '@/features/plan/useFlowGate';
 import { usePlanDraft } from '@/features/plan/usePlanDraft';
 import { settleStalePlan } from '@/features/history/useSettlement';
 import { breakPolicyOf, buildSchedule } from '@/features/schedule/buildSchedule';
-import { carryOverOf, planningTasksOf } from '@/features/schedule/carryOver';
+import { carryOverOf, lockedByRebuild, planningTasksOf, rebuildsLeft } from '@/features/schedule/carryOver';
 import { useDraftStore } from '@/features/schedule/draftStore';
 import { useLastPlanStore } from '@/features/schedule/lastPlanStore';
 import { usePlanStore } from '@/features/schedule/planStore';
@@ -20,6 +20,7 @@ import { usePrefsStore } from '@/features/schedule/prefsStore';
 import { useStartEffectStore } from '@/features/schedule/startEffectStore';
 import {
   MANUAL_BREAK,
+  MAX_REBUILDS_PER_DAY,
   STYLE_LABEL,
   STYLE_ORDER,
   type BreakMode,
@@ -27,7 +28,7 @@ import {
 import { usePreviousPlanStore } from '@/features/tasks/previousPlanStore';
 import { useTaskStore } from '@/features/tasks/taskStore';
 import { dateKeyOf, formatDuration, minuteOfDayOf, secondOfDayOf } from '@/lib/time';
-import { layout, useFontScale } from '@/theme';
+import { layout } from '@/theme';
 
 // 언어가 바뀌면 다시 만들어야 해서 함수로 둔다.
 const modeOptions = (): readonly { value: BreakMode; label: string }[] => [
@@ -43,7 +44,6 @@ const BreakStep = () => {
   useLanguage();
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const fontScale = useFontScale();
   const gate = useFlowGate();
   // BUG-02: 미리보기(총 쉬는 시간·시작 가능 여부)도 실제 저장과 같은 기준(첫 할 일은 다음 분부터)으로 계산한다.
   const { planStartMin: startMin, endMin, draftStart, planTimeValid: timeValid } = usePlanDraft();
@@ -111,6 +111,8 @@ const BreakStep = () => {
       excludedTitles: built.excluded.map((task) => task.title),
       completedTaskIds: [],
       ...(carried.length > 0 ? { carried } : {}),
+      // 오늘 계획을 바꾼 횟수(처음 만들 때는 0). 하루 MAX_REBUILDS_PER_DAY번까지만 바꿀 수 있다.
+      rebuilds: previous !== null && previous.dateKey === pressKey ? (previous.rebuilds ?? 0) + 1 : 0,
     });
     router.replace('/schedule');
     // REM-01(사용자 승인): 2단계 "시간이 모자라요"에서 이미 [진행]으로 확인한 일은 다시 묻지 않는다.
@@ -136,7 +138,20 @@ const BreakStep = () => {
       startPlan();
       return;
     }
-    showConfirm(t('break.replaceTitle'), t('break.replaceBody'), [
+    // 시간 안에 계획을 계속 갈아엎어 시작을 미루지 못하게 하루에 바꿀 수 있는 횟수를 제한한다.
+    const pressedAt = new Date();
+    const left = rebuildsLeft(currentPlan, dateKeyOf(pressedAt));
+    if (left <= 0) {
+      showConfirm(t('break.replaceLimitTitle'), t('break.replaceLimitBody', { max: MAX_REBUILDS_PER_DAY }), [{ text: t('common.ok') }]);
+      return;
+    }
+    // 시작 시각이 됐는데 아직 시작하지 않은 일은 바꾸면 실패로 남는다. 미리 알린다.
+    const locked = lockedByRebuild(currentPlan, dateKeyOf(pressedAt), secondOfDayOf(pressedAt));
+    const body =
+      locked.length > 0
+        ? t('break.replaceLockedBody', { titles: locked.map((item) => item.title).join(', '), n: left - 1 })
+        : t('break.replaceBody', { n: left - 1 });
+    showConfirm(t('break.replaceTitle'), body, [
       { text: t('common.cancel'), style: 'cancel' },
       { text: t('break.replaceConfirm'), style: 'destructive', onPress: startPlan },
     ]);

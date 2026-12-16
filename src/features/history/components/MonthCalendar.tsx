@@ -1,9 +1,10 @@
 import { t } from '@/i18n';
 import { formatMonthDay, formatMonthYear, weekdayShort } from '@/i18n/format';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
+import { useLatest } from '@/lib/useLatest';
 import { AppText, Icon } from '@/components/ui';
 import { useColors } from '@/theme';
 
@@ -50,12 +51,11 @@ type SlamAnim = { drop: Animated.Value; squash: Animated.Value; ring: Animated.V
 
 // 떨어지기(가속) → 박히는 순간 납작해졌다 돌아오기 + 충격 원 퍼짐 + 달력 전체 흔들림.
 const useSlam = (active: boolean, onEnd: (() => void) | undefined): SlamAnim => {
-  const drop = useRef(new Animated.Value(active ? 0 : 1)).current;
-  const squash = useRef(new Animated.Value(1)).current;
-  const ring = useRef(new Animated.Value(0)).current;
-  const shake = useRef(new Animated.Value(0)).current;
-  const onEndRef = useRef(onEnd);
-  onEndRef.current = onEnd;
+  const [drop] = useState(() => new Animated.Value(active ? 0 : 1));
+  const [squash] = useState(() => new Animated.Value(1));
+  const [ring] = useState(() => new Animated.Value(0));
+  const [shake] = useState(() => new Animated.Value(0));
+  const onEndRef = useLatest(onEnd);
 
   useEffect(() => {
     if (!active) return;
@@ -76,7 +76,7 @@ const useSlam = (active: boolean, onEnd: (() => void) | undefined): SlamAnim => 
       if (finished) onEndRef.current?.();
     });
     return () => animation.stop();
-  }, [active, drop, squash, ring, shake]);
+  }, [active, drop, squash, ring, shake, onEndRef]);
 
   return { drop, squash, ring, shake };
 };

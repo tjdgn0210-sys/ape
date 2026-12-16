@@ -1,4 +1,3 @@
-import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
@@ -8,10 +7,7 @@ import { dateKeyOf, secondOfDayOf } from '@/lib/time';
 import { useHydrated } from '@/lib/useHydrated';
 
 import { START_ACTION_ID } from './reminders';
-
-// 웹에는 알림 모듈이 없어서 훅을 부르면 오류가 난다. 플랫폼은 실행 중 바뀌지 않으므로 처음에 한 번 골라 둔다.
-const useLastResponse: () => Notifications.NotificationResponse | null | undefined =
-  Platform.OS === 'web' ? () => undefined : Notifications.useLastNotificationResponse;
+import { useLastResponse } from './useLastResponse';
 
 // 일정 알림을 누르면(앱이 꺼져 있었든 켜져 있었든) 계획표 화면으로 간다.
 // 시작 시각 알림의 [시작] 버튼을 누르면 그 할 일을 시작한 것으로 기록한 뒤 계획표로 간다(5분 안이어야 성공).

@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Animated,
   Dimensions,
@@ -25,12 +25,13 @@ const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 export const BottomSheet = ({ visible, onClose, children }: BottomSheetProps) => {
   const insets = useSafeAreaInsets();
   const colors = useColors();
-  const progress = useRef(new Animated.Value(0)).current;
+  const [progress] = useState(() => new Animated.Value(0));
   // 닫는 애니메이션이 끝날 때까지 Modal을 유지한다.
   const [mounted, setMounted] = useState(visible);
 
   useEffect(() => {
     if (visible) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 열릴 때 화면에 올린 뒤 올라오는 애니메이션을 시작한다.
       setMounted(true);
       Animated.timing(progress, {
         toValue: 1,

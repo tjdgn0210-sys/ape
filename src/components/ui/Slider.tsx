@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { PanResponder, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
+import { useLatest } from '@/lib/useLatest';
 import { useColors } from '@/theme';
 
 type SliderProps = {
@@ -23,8 +24,7 @@ export const Slider = ({ value, min, max, step = 1, onChange, accessibilityLabel
   const [trackWidth, setTrackWidth] = useState(0);
 
   // PanResponder 콜백은 한 번만 만들어지므로 최신 값은 ref로 읽는다.
-  const latest = useRef({ trackWidth, min, max, step, onChange });
-  latest.current = { trackWidth, min, max, step, onChange };
+  const latest = useLatest({ trackWidth, min, max, step, onChange });
   const startX = useRef(0);
 
   const valueAt = (x: number) => {
@@ -35,7 +35,9 @@ export const Slider = ({ value, min, max, step = 1, onChange, accessibilityLabel
     return clamp(stepped, lo, hi);
   };
 
-  const responder = useRef(
+  // 제스처 콜백은 그리는 도중이 아니라 손가락 이벤트에서만 불린다(최신 값은 latest ref로 읽는다).
+  // eslint-disable-next-line react-hooks/refs
+  const [responder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
@@ -48,7 +50,7 @@ export const Slider = ({ value, min, max, step = 1, onChange, accessibilityLabel
         latest.current.onChange(valueAt(startX.current + gesture.dx));
       },
     }),
-  ).current;
+  );
 
   const onLayout = (event: LayoutChangeEvent) => {
     setTrackWidth(Math.max(0, event.nativeEvent.layout.width - THUMB));

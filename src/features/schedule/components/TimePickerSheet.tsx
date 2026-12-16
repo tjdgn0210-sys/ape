@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, BottomSheet, Button } from '@/components/ui';
@@ -35,16 +35,16 @@ export const TimePickerSheet = ({ visible, title, value, onClose, onConfirm }: T
   const [parts, setParts] = useState(split(value));
   // 열 때마다 휠을 새로 만들어 위치를 다시 맞춘다.
   const [openCount, setOpenCount] = useState(0);
-  const latest = useRef(parts);
-  latest.current = parts;
 
   useEffect(() => {
     if (!visible) return;
+    // 열릴 때(또는 기준 시각이 바뀔 때) 휠 값을 다시 맞춘다.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setParts(split(value));
     setOpenCount((count) => count + 1);
   }, [visible, value]);
 
-  const confirm = useCallback(() => onConfirm(join(latest.current.period, latest.current.hour, latest.current.minute)), [onConfirm]);
+  const confirm = () => onConfirm(join(parts.period, parts.hour, parts.minute));
   const clock = formatClock12(join(parts.period, parts.hour, parts.minute));
 
   return (

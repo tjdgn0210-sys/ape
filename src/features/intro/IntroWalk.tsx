@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import * as Notifications from 'expo-notifications';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
@@ -34,7 +34,7 @@ export const IntroWalk = () => {
   const colors = useColors();
   const tutorialSeen = useSettingsStore((state) => state.tutorialSeen);
   const [visible, setVisible] = useState(() => !shownOnce && !tutorialSeen);
-  const fade = useRef(new Animated.Value(1)).current;
+  const [fade] = useState(() => new Animated.Value(1));
   // 알림으로 열린 것이 확인되면 바로 치운다.
   const openedFromNotification = Boolean(useLastResponse());
 

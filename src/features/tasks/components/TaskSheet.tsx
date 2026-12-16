@@ -48,6 +48,7 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
 
   useEffect(() => {
     if (!visible) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 시트를 열 때마다 처음 값으로 되돌린다.
     setDraft(initial);
     setStep(isNew ? 'title' : 'details');
   }, [visible, initial, isNew]);

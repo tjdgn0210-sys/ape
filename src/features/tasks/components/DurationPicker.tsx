@@ -30,6 +30,7 @@ export const DurationPicker = ({ minutes, onChange }: DurationPickerProps) => {
   const inputRef = useRef<TextInputInstance>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 직접 입력 중이 아닐 때만 바깥 값을 입력 칸에 맞춘다.
     if (!typing) setText(String(minutes));
   }, [minutes, typing]);
 

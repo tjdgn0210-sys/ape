@@ -43,6 +43,8 @@ const HistoryScreen = () => {
   // 이 화면을 보고 있는 중에 자정이 지나 실패가 확정된 경우
   useEffect(() => {
     if (slamKey === null) return;
+    // 자정이 지나 실패가 확정되면 그 날짜를 펼친다(저장소 값에 맞추는 동기화).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedKey(slamKey);
     setShown(monthOf(slamKey));
   }, [slamKey]);

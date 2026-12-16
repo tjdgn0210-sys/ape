@@ -16,7 +16,7 @@ import {
 } from '@/components/ui';
 import type { TypographyVariant } from '@/theme';
 
-const TYPE_SAMPLES: ReadonlyArray<{ variant: TypographyVariant; text: string }> = [
+const TYPE_SAMPLES: readonly { variant: TypographyVariant; text: string }[] = [
   { variant: 'display', text: '오늘의 계획' },
   { variant: 'headline', text: '오늘의 계획표' },
   { variant: 'heading', text: '2026년 10월' },

@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button } from '@/components/ui';
@@ -21,10 +21,11 @@ export const ConfirmHost = () => {
   const colors = useColors();
   // 닫히는 동안에도 내용이 보이도록 마지막 요청을 들고 있는다.
   const [shown, setShown] = useState<ConfirmRequest | null>(request);
-  const appear = useRef(new Animated.Value(0)).current;
+  const [appear] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (request !== null) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 닫히는 애니메이션 동안 마지막 내용을 남겨 두려고 따로 들고 있는다.
       setShown(request);
       appear.setValue(0);
       Animated.timing(appear, { toValue: 1, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE_DRIVER }).start();
