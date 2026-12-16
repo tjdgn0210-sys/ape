@@ -14,5 +14,10 @@
       "android": { "buildType": "apk" }
     },
     "production": {}
+  },
+  "submit": {
+    "production": {
+      "android": { "track": "internal" }
+    }
   }
 }
