@@ -9,6 +9,8 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.yuinwon.app",
+      "buildNumber": "2",
+      "icon": "./assets/app/icon-ios.png",
       "infoPlist": {
         "NSSupportsLiveActivities": true,
         "NSSupportsLiveActivitiesFrequentUpdates": false,
