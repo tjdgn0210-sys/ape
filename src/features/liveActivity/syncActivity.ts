@@ -29,6 +29,7 @@ type LiveActivityModule = typeof import('expo-live-activity');
 const load = (): LiveActivityModule | null => {
   if (Platform.OS !== 'ios') return null;
   try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- 네이티브 모듈이 없는 환경(웹·Expo Go)에서는 불러오지 않는다.
     return require('expo-live-activity') as LiveActivityModule;
   } catch {
     return null;

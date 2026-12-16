@@ -1,11 +1,11 @@
 import { t, useLanguage, useLanguageStore } from '@/i18n';
 import { IBMPlexSansKR_700Bold } from '@expo-google-fonts/ibm-plex-sans-kr';
 import { useFonts } from 'expo-font';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { BackHandler, Platform, StyleSheet, View } from 'react-native';
+import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FlyingApeHost } from '@/features/schedule/components/FlyingApeHost';
 import { ConfirmHost } from '@/features/confirm/ConfirmHost';
@@ -30,6 +30,10 @@ export const MAX_APP_WIDTH = 520;
 const styles = StyleSheet.create({
   outer: { flex: 1, alignItems: 'center' },
   inner: { flex: 1, width: '100%', maxWidth: MAX_APP_WIDTH },
+  errorBox: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', padding: 24 },
+  errorTitle: { fontSize: 20, fontWeight: '700', color: '#111111' },
+  errorButton: { marginTop: 20, paddingHorizontal: 28, height: 52, borderRadius: 16, backgroundColor: '#111111', alignItems: 'center', justifyContent: 'center' },
+  errorButtonText: { fontSize: 17, fontWeight: '700', color: '#FFFFFF' },
 });
 
 // 안드로이드: 첫 화면에서 뒤로 가기를 누르면 바로 꺼지지 않고 "종료하시겠습니까?"를 묻는다(유인원 아이콘 + [취소][확인]).
@@ -51,6 +55,17 @@ const useExitConfirm = () => {
     return () => subscription.remove();
   }, [router]);
 };
+
+// 화면을 그리다 예외가 나도 앱이 그대로 꺼지지 않고, 다시 시도할 수 있는 화면을 보여 준다(expo-router가 이 이름의 내보내기를 쓴다).
+// 테마·글꼴·번역이 문제일 수 있으니 이 화면은 그것들에 기대지 않고 기본 요소만 쓴다.
+export const ErrorBoundary = ({ retry }: ErrorBoundaryProps) => (
+  <View style={styles.errorBox}>
+    <Text style={styles.errorTitle}>{t('error.title')}</Text>
+    <Pressable accessibilityRole="button" onPress={() => void retry()} style={styles.errorButton}>
+      <Text style={styles.errorButtonText}>{t('error.retry')}</Text>
+    </Pressable>
+  </View>
+);
 
 const RootLayout = () => {
   const [fontsLoaded, fontError] = useFonts({ IBMPlexSansKR_700Bold });

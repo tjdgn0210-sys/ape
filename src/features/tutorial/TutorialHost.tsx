@@ -116,8 +116,8 @@ const BreakSlide = () => {
 // 4. 시작 — 실제 계획표 카드처럼. 안내 문구가 깜빡이고, 누른 듯 파동이 퍼진다.
 const StartSlide = () => {
   const colors = useColors();
-  const pulse = useRef(new Animated.Value(1)).current;
-  const ring = useRef(new Animated.Value(0)).current;
+  const [pulse] = useState(() => new Animated.Value(1));
+  const [ring] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const blink = Animated.loop(
       Animated.sequence([
@@ -240,12 +240,13 @@ export const TutorialHost = () => {
 
   // 다시 볼 때(설정의 [?])는 처음 장면부터
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 설정에서 다시 볼 때 처음 장면부터 시작한다.
     if (!seen) setIndex(0);
   }, [seen]);
 
   // 보일 때 살짝 떠오르고, 끝낼 때(마지막 [시작하기]·[건너뛰기]) 앞으로 살짝 다가오며 사라진다 — 앱이 시작되는 느낌(사용자 요청: 너무 딱딱함).
   const shown = ready && !seen && introDone;
-  const appear = useRef(new Animated.Value(0)).current; // 0 → 1 보이는 정도
+  const [appear] = useState(() => new Animated.Value(0)); // 0 → 1 보이는 정도
   const closing = useRef(false);
   useEffect(() => {
     if (!shown) return;

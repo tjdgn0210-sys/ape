@@ -44,3 +44,7 @@ desktop/node_modules/
 desktop/release/
 desktop/web/
 pages-build/
+
+# Claude Code local settings
+.claude/settings.local.json
+.tmp/

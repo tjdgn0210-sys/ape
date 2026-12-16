@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { useColors } from '@/theme';
@@ -21,7 +21,7 @@ const FlyingApe = ({ fly }: { fly: Fly }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fly.id],
   );
-  const t = useRef(new Animated.Value(0)).current;
+  const [t] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const animation = Animated.timing(t, {

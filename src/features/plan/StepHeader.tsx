@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef } from 'react';
+import { useCallback, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Icon } from '@/components/ui';
@@ -26,7 +26,7 @@ let barPosition = 0;
 export const StepHeader = ({ step, title, quiet = false, note }: StepHeaderProps) => {
   const colors = useColors();
   const router = useRouter();
-  const progress = useRef(new Animated.Value(barPosition)).current;
+  const [progress] = useState(() => new Animated.Value(barPosition));
   useFocusEffect(
     useCallback(() => {
       progress.setValue(barPosition);

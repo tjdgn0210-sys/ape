@@ -1,240 +1,19 @@
 import { t } from '@/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, View, type GestureResponderEvent, type ViewInstance } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View, type GestureResponderEvent, type ViewInstance } from 'react-native';
 
+import { useLatest } from '@/lib/useLatest';
 import { AppText, Icon } from '@/components/ui';
 import { useColors } from '@/theme';
-import { formatClock, formatTimer } from '@/lib/time';
+import { formatTimer } from '@/lib/time';
 
 import type { NowState } from '../resolveNow';
 import { HUMAN_ASPECT_W, HumanFigure } from './HumanFigure';
 import { RunningApe } from './RunningApe';
 import { useFlyStore } from '../flyStore';
-import { useStartEffectStore } from '../startEffectStore';
-
-const APE_WIDTH = 20; // 유인원 그림 폭(높이 약 19pt). "남은 시간" 글자(바 위 약 23pt)를 가리지 않는 크기
-const APE_HEIGHT = APE_WIDTH * (700 / 740);
-
-// 계획을 시작할 때: 유인원이 카드 위쪽에서 떨어져 진행 바에 꽂히고(살짝 튕김), 카드가 쿵 하고 눌린다.
-const DROP_FROM = -200; // 카드 안쪽 위 끝보다 위(카드가 잘라 준다)
-const DROP_DELAY_MS = 350; // 화면이 옆으로 넘어오는 동안은 기다린다
-const USE_NATIVE_DRIVER = Platform.OS !== 'web';
-
-// 시작할 때 벽(카드)을 뚫고 나온 사람이 유인원을 걷어차고, 이후 남은 시간 바 위를 걷는다(사용자 요청).
-const HUMAN_HEIGHT = 30; // 바 위에서 걷는 사람 키(pt). 글자(남은 시간)를 덜 가리게 작게
-const EMERGE_SCALE = 2.4; // 벽을 뚫고 나올 때는 앞에 있어서 크게 보인다
-const FLY_SPEED = 300; // 슈퍼맨처럼 날아가는 속도(pt/초)
-const HOLD_LIMIT_MS = 6000; // 누른 뒤 이만큼 지나도 걷어차는 순간이 안 오면 실제 상태(시작한 카드)를 보여 준다
-const HIP_OFF = 0.427; // 사람 그림에서 엉덩이가 바닥(발)에서 올라온 높이 비율
-const BURST_RAYS = 10; // 벽이 깨지는 금
-
-const useStartDrop = () => {
-  const [armed] = useState(() => useStartEffectStore.getState().armed);
-  // 떨어지는 동안만 카드 밖(위쪽)을 잘라 낸다. 끝나면 완료 효과의 유인원이 카드 밖으로 나갈 수 있게 푼다.
-  const [clipping, setClipping] = useState(armed);
-  const fall = useRef(new Animated.Value(armed ? DROP_FROM : 0)).current;
-  const thud = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (!armed) return;
-    const animation = Animated.sequence([
-      Animated.delay(DROP_DELAY_MS),
-      Animated.timing(fall, {
-        toValue: 0,
-        duration: 480,
-        easing: Easing.in(Easing.cubic),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      // 땅에 박히는 순간: 카드가 눌리고 유인원이 한 번 튕긴다.
-      Animated.parallel([
-        Animated.sequence([
-          Animated.timing(thud, { toValue: 5, duration: 70, easing: Easing.out(Easing.quad), useNativeDriver: USE_NATIVE_DRIVER }),
-          Animated.timing(thud, { toValue: 0, duration: 200, easing: Easing.out(Easing.back(2)), useNativeDriver: USE_NATIVE_DRIVER }),
-        ]),
-        Animated.sequence([
-          Animated.timing(fall, { toValue: -14, duration: 120, easing: Easing.out(Easing.quad), useNativeDriver: USE_NATIVE_DRIVER }),
-          Animated.timing(fall, { toValue: 0, duration: 120, easing: Easing.in(Easing.quad), useNativeDriver: USE_NATIVE_DRIVER }),
-        ]),
-      ]),
-    ]);
-    animation.start(({ finished }) => {
-      if (!finished) return;
-      useStartEffectStore.getState().disarm();
-      setClipping(false);
-    });
-    return () => animation.stop();
-  }, [armed, fall, thud]);
-
-  return { fall, thud, clipping };
-};
-
-// [시작]을 누르면 유인원이 화면 전체 위로 날아간다(FlyingApeHost, flight.ts).
-// 각도는 무작위, 마감(5분)까지 많이 남기고 일찍 누를수록 세게·많이 돌며 날아간다.
-
-// 진행 바 위 유인원의 걸음(RunningApe): 다리·팔을 번갈아 움직이며 걷고, 시간이 줄어들수록 뛴다.
-// effort(0~1): 진행 절반 전은 인트로와 같은 걷기(0.3), 절반 이후 조금씩 빠르게(0.3→0.5),
-// 남은 시간이 5분 이하면 뛰기(0.6)에서 시작해 2분 이하에서 전력 질주(1)까지 점점 빨라진다. 휴식 중에는 천천히 걷는다.
-const RUN_FROM_SEC = 5 * 60;
-const FULL_RUN_SEC = 2 * 60;
-
-// 기본 걸음(WALK_BASE)은 앱 시작 화면의 걸음과 같은 세기다(사용자 요청: 인트로와 동일한 걸음).
-const WALK_BASE = 0.3;
-
-const effortOf = (state: NowState, progress: number | null, seconds: number | null): number => {
-  if (progress === null || seconds === null) return WALK_BASE;
-  if (state.kind === 'break') return WALK_BASE;
-  if (state.kind !== 'task' || state.status === 'missed') return WALK_BASE;
-  if (progress >= 0.5 && seconds <= RUN_FROM_SEC) {
-    return 0.6 + 0.4 * Math.min(1, Math.max(0, (RUN_FROM_SEC - seconds) / (RUN_FROM_SEC - FULL_RUN_SEC)));
-  }
-  return progress < 0.5 ? WALK_BASE : WALK_BASE + (0.5 - WALK_BASE) * ((progress - 0.5) / 0.5);
-};
-
-// 시작 시각 전("시작까지")에도 기본 걸음으로 걷는다(사용자 요청: 가만히 서 있으면 멈춘 것처럼 보임).
-const isWalking = (state: NowState) =>
-  (state.kind === 'task' && state.status !== 'missed') || state.kind === 'break' || state.kind === 'before';
-
-// 1초마다 바뀌는 진행률을 1초에 걸쳐 부드럽게 따라가게 해서 유인원이 뚝뚝 끊기지 않고 걸어간다.
-const useSmoothProgress = (progress: number) => {
-  const value = useRef(new Animated.Value(progress)).current;
-  const last = useRef(progress);
-
-  useEffect(() => {
-    // 일정이 바뀌어 뒤로 가거나 크게 건너뛰면 바로 옮긴다.
-    if (progress < last.current || progress - last.current > 0.2) {
-      value.setValue(progress);
-    } else {
-      Animated.timing(value, { toValue: progress, duration: 1000, easing: Easing.linear, useNativeDriver: false }).start();
-    }
-    last.current = progress;
-  }, [progress, value]);
-
-  return { percent: value.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }), raw: value };
-};
-
-// 시작해서(성공) 초록으로 바뀌는 순간의 효과:
-// 1) [시작] 버튼 자리(오른쪽 위)에서 초록 원이 퍼지며 카드를 채운다 2) 카드가 살짝 커졌다 돌아온다
-// 3) 체크 배지가 빙글 돌며 튀어나온다. 화면을 처음 열 때 이미 완료 상태면 효과 없이 바로 초록이다.
-const useDoneTransition = (done: boolean) => {
-  const fill = useRef(new Animated.Value(done ? 1 : 0)).current;
-  const pop = useRef(new Animated.Value(1)).current;
-  const badge = useRef(new Animated.Value(done ? 1 : 0)).current;
-  const wasDone = useRef(done);
-
-  useEffect(() => {
-    if (done === wasDone.current) return;
-    wasDone.current = done;
-    if (!done) {
-      // 다음 일정으로 넘어갈 때 초록이 오른쪽 위로 빠르게 걷힌다.
-      badge.setValue(0);
-      Animated.timing(fill, { toValue: 0, duration: 320, easing: Easing.in(Easing.quad), useNativeDriver: USE_NATIVE_DRIVER }).start();
-      return;
-    }
-    fill.setValue(0);
-    badge.setValue(0);
-    Animated.parallel([
-      Animated.timing(fill, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: USE_NATIVE_DRIVER }),
-      Animated.sequence([
-        Animated.timing(pop, { toValue: 1.04, duration: 160, easing: Easing.out(Easing.quad), useNativeDriver: USE_NATIVE_DRIVER }),
-        Animated.spring(pop, { toValue: 1, friction: 4, tension: 160, useNativeDriver: USE_NATIVE_DRIVER }),
-      ]),
-      Animated.sequence([
-        Animated.delay(260),
-        Animated.spring(badge, { toValue: 1, friction: 4, tension: 120, useNativeDriver: USE_NATIVE_DRIVER }),
-      ]),
-    ]).start();
-  }, [done, fill, pop, badge]);
-
-  return { fill, pop, badge };
-};
-
-type CardView = {
-  title: string;
-  range: string;
-  label: string | null;
-  // 남은 초. null이면 타이머를 숨긴다.
-  seconds: number | null;
-  progress: number | null;
-  // 카드 오른쪽 위 버튼: 시작할 시간이 된 할 일 = [시작], 시작 전 = [지금 시작], 5분을 놓친 할 일 = [늦었어도 시작], 휴식 = [건너뛰기]
-  action: 'start' | 'now' | 'late' | 'skip' | null;
-  // 타이머 대신 보여 줄 한 줄(시작을 못 한 일정)
-  note?: string;
-};
-
-const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
-
-const viewOf = (state: NowState, nowSec: number): CardView => {
-  if (state.kind === 'finished') {
-    return { title: t('card.dayDone'), range: t('card.startedCount', { done: state.done, total: state.total }), label: null, seconds: null, progress: null, action: null };
-  }
-
-  const range = `${formatClock(state.item.startMin)} - ${formatClock(state.item.endMin)}`;
-  const title = state.item.kind === 'task' ? state.item.title : t('common.break');
-
-  switch (state.kind) {
-    case 'task': {
-      if (state.status === 'missed') {
-        return { title, range, label: null, seconds: null, progress: null, action: 'late', note: t('card.missedNote') };
-      }
-      if (state.status === 'pending') {
-        // 시작 시각부터 5분 동안: 마감까지 줄어드는 시간. 바는 마감을 향해 걷는다.
-        const span = state.deadlineSec - state.startSec;
-        return {
-          title,
-          range,
-          label: t('card.untilDeadline'),
-          seconds: state.deadlineSec - nowSec,
-          progress: clamp01((nowSec - state.startSec) / span),
-          action: 'start',
-        };
-      }
-      return {
-        title,
-        range,
-        label: t('card.remaining'),
-        seconds: state.endSec - nowSec,
-        progress: clamp01((nowSec - state.startSec) / (state.endSec - state.startSec)),
-        action: null,
-        ...(state.status === 'late' ? { note: t('card.lateNote') } : {}),
-      };
-    }
-    case 'break':
-      return {
-        title,
-        range,
-        label: t('card.remaining'),
-        seconds: state.endSec - nowSec,
-        progress: clamp01((nowSec - state.startSec) / (state.endSec - state.startSec)),
-        action: 'skip',
-      };
-    case 'before':
-      return {
-        title,
-        range,
-        label: t('card.untilStart'),
-        seconds: state.endSec - nowSec,
-        progress: 0,
-        // 첫 일정이 할 일일 때만 미리 시작할 수 있다.
-        action: state.item.kind === 'task' ? 'now' : null,
-      };
-  }
-};
-
-// 카드 내용이 다른 일정으로 바뀌면 새 내용이 오른쪽에서 밀려 들어온다(사용자 요청: 다음 일정이 카드에 들어오는 모션).
-const useEnterOnChange = (key: string) => {
-  const enter = useRef(new Animated.Value(1)).current;
-  const lastKey = useRef(key);
-  useEffect(() => {
-    if (key === lastKey.current) return;
-    lastKey.current = key;
-    enter.setValue(0);
-    Animated.timing(enter, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE_DRIVER }).start();
-  }, [key, enter]);
-  return {
-    opacity: enter,
-    transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }) }],
-  };
-};
+import { APE_WIDTH, APE_HEIGHT, USE_NATIVE_DRIVER, HUMAN_HEIGHT, EMERGE_SCALE, FLY_SPEED, HOLD_LIMIT_MS, HIP_OFF, BURST_RAYS, ACTION_TEXT, ACTION_LABEL, CARD_RADIUS, CARD_MIN, CARD_TALL, CARD_PADDING_X, CARD_PADDING_BOTTOM, BAR_HEIGHT, BAR_HIP, slopeDeg } from './cardLayout';
+import { effortOf, isWalking, viewOf } from './cardView';
+import { useStartDrop, useSmoothProgress, useDoneTransition, useEnterOnChange } from './cardAnimations';
 
 type CurrentCardProps = {
   state: NowState;
@@ -278,6 +57,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
   const started = state.kind === 'task' && state.status === 'running';
   // 발에 차여 날아간 유인원은 바에서 사라진다(일정이 바뀌면 다시 나온다).
   const [apeGone, setApeGone] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 일정이 바뀌면 유인원을 다시 보이게 한다.
   useEffect(() => setApeGone(false), [itemKey]);
   // 휴식 중에는 유인원이 걸을 필요가 없어서 그리지 않고 바만 움직인다(사용자 요청).
   const apeHidden = started || state.kind === 'break' || apeGone;
@@ -286,7 +66,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
   // 시작하기 전(시작 마감 중·시작 시각 전)에는 카드 아무 곳이나 눌러도 시작된다(사용자 요청). 놓친 일정([늦었어도 시작])은 실수로 누르지 않게 버튼만.
   const tapStart = view.action === 'start' || view.action === 'now';
   // 안내 문구가 투명해졌다 돌아오기를 반복한다.
-  const pulse = useRef(new Animated.Value(1)).current;
+  const [pulse] = useState(() => new Animated.Value(1));
   useEffect(() => {
     if (!tapStart) return;
     const loop = Animated.loop(
@@ -303,7 +83,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
   }, [tapStart, pulse]);
   // 시작하기 전 카드는 누를 곳이 넓게 키가 크고(CARD_TALL), 시작을 누르면 원래 크기(CARD_MIN)로 줄어들며 시작한 카드가 된다(사용자 요청).
   // 처음 그릴 때는 바로 그 크기이고, 이후 바뀔 때만 움직인다. 키(minHeight)는 JS 구동이라 변형(네이티브)을 쓰는 바깥 View와 나눠 둔다.
-  const cardMin = useRef(new Animated.Value(tapStart ? CARD_TALL : CARD_MIN)).current;
+  const [cardMin] = useState(() => new Animated.Value(tapStart ? CARD_TALL : CARD_MIN));
   const sizeMounted = useRef(false);
   useEffect(() => {
     if (!sizeMounted.current) {
@@ -323,8 +103,8 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
   }, [tapStart, cardMin]);
   // 누른 자리에서 퍼지는 파동(링 두 개) + 초록 확산의 시작점
   const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
-  const ringA = useRef(new Animated.Value(0)).current;
-  const ringB = useRef(new Animated.Value(0)).current;
+  const [ringA] = useState(() => new Animated.Value(0));
+  const [ringB] = useState(() => new Animated.Value(0));
   // 시작한 일정(또는 오늘 일을 모두 제때 시작함)이면 카드가 초록색이 되고 제목 옆에 체크가 붙는다.
   const done = started || (state.kind === 'finished' && state.total > 0 && state.done === state.total);
   const enterStyle = useEnterOnChange(itemKey);
@@ -397,16 +177,15 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     setHumanModeState(mode);
   };
   const [humanFlip, setHumanFlip] = useState(false);
-  const hx = useRef(new Animated.Value(0)).current; // 사람 가운데 가로 위치(카드 안). 바 위에서는 진행 위치에 더하는 보정값
-  const hb = useRef(new Animated.Value(BAR_HIP)).current; // 엉덩이 높이(카드 바닥에서). 크기·기울기는 엉덩이 기준
-  const hs = useRef(new Animated.Value(1)).current; // 크기
-  const hr = useRef(new Animated.Value(0)).current; // 날아가는 방향으로 기울이는 각도(도)
-  const ho = useRef(new Animated.Value(1)).current; // 투명도
-  const hw = useRef(new Animated.Value(started ? 1 : 0)).current; // 1이면 진행 위치를 따라간다
-  const burst = useRef(new Animated.Value(0)).current; // 벽이 깨지는 금
+  const [hx] = useState(() => new Animated.Value(0)); // 사람 가운데 가로 위치(카드 안). 바 위에서는 진행 위치에 더하는 보정값
+  const [hb] = useState(() => new Animated.Value(BAR_HIP)); // 엉덩이 높이(카드 바닥에서). 크기·기울기는 엉덩이 기준
+  const [hs] = useState(() => new Animated.Value(1)); // 크기
+  const [hr] = useState(() => new Animated.Value(0)); // 날아가는 방향으로 기울이는 각도(도)
+  const [ho] = useState(() => new Animated.Value(1)); // 투명도
+  const [hw] = useState(() => new Animated.Value(started ? 1 : 0)); // 1이면 진행 위치를 따라간다
+  const [burst] = useState(() => new Animated.Value(0)); // 벽이 깨지는 금
   const progressNow = useRef(0);
-  const sizeRef = useRef(cardSize);
-  sizeRef.current = cardSize;
+  const sizeRef = useLatest(cardSize);
   const pendingPress = useRef<(() => void) | null>(null);
   const humanAnim = useRef<Animated.CompositeAnimation | null>(null);
   // 날아온 길(돌아갈 때 쓴다): 누른 자리, 내려앉은 자리
@@ -779,52 +558,6 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
       </Animated.View>
     </Animated.View>
   );
-};
-
-// 읽을 때마다 지금 언어로(언어를 바꾸면 바로 바뀐다).
-const ACTION_TEXT = {
-  get start() {
-    return t('action.start');
-  },
-  get now() {
-    return t('action.now');
-  },
-  get late() {
-    return t('action.late');
-  },
-  get skip() {
-    return t('action.skip');
-  },
-};
-const ACTION_LABEL = {
-  get start() {
-    return t('action.start');
-  },
-  get now() {
-    return t('action.now');
-  },
-  get late() {
-    return t('action.late');
-  },
-  get skip() {
-    return t('action.skipA11y');
-  },
-};
-
-const CARD_RADIUS = 20;
-const CARD_MIN = 185; // 평소 카드 높이(디자인)
-const CARD_TALL = 330; // 시작하기 전 카드 높이(누를 곳을 넓게)
-const CARD_PADDING_X = 20;
-const CARD_PADDING_BOTTOM = 22;
-const BAR_HEIGHT = 4;
-const BAR_FOOT = CARD_PADDING_BOTTOM + BAR_HEIGHT; // 사람 발이 서는 높이(카드 바닥에서 진행 바 위쪽까지)
-const BAR_HIP = BAR_FOOT + HUMAN_HEIGHT * HIP_OFF; // 그때의 엉덩이 높이
-
-// 날아가는 방향(가로 dx, 화면 아래쪽이 +인 dy)에 맞춰 눕힌 몸을 기울이는 각도. 왼쪽으로 가면(그림을 뒤집어 놓았으니) 부호가 반대.
-const slopeDeg = (dx: number, dy: number) => {
-  const deg = (Math.atan2(dy, Math.max(1, Math.abs(dx))) * 180) / Math.PI;
-  const clamped = Math.max(-50, Math.min(50, deg));
-  return dx >= 0 ? clamped : -clamped;
 };
 
 const styles = StyleSheet.create({

@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { useLatest } from '@/lib/useLatest';
 import { useEvolution } from '@/features/history/useEvolution';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { useNow } from '@/features/schedule/useNow';
@@ -24,11 +25,10 @@ export const useLiveActivity = () => {
   const view = activityViewFor(plan, secondOfDayOf(now), now.getTime(), dateKeyOf(now));
   const key = view === null ? null : `${view.key}|${stageIndex}|${language}`;
 
-  const latest = useRef({ view, stageIndex });
-  latest.current = { view, stageIndex };
+  const latest = useLatest({ view, stageIndex });
 
   useEffect(() => {
     if (Platform.OS !== 'ios' || !ready) return;
     void syncLiveActivity(latest.current.view, latest.current.stageIndex);
-  }, [ready, key]);
+  }, [ready, key, latest]);
 };

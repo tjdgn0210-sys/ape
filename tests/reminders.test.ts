@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+
+import { fitToLimit, type LimitRequest } from '@/features/reminders/fitToLimit';
+import { eveningRemindersFor } from '@/features/reminders/evening';
+import { remindersFor } from '@/features/reminders/reminders';
+
+import { planOf, taskItem } from './helpers';
+
+const at = (clock: string, day = 23) => {
+  const [h = 0, m = 0] = clock.split(':').map(Number);
+  return new Date(2026, 9, day, h, m);
+};
+
+describe('remindersFor', () => {
+  const plan = planOf([taskItem('a', 600, 630)]);
+
+  it('할 일마다 5분 전·시작·마감 2분 전·놓침 4번', () => {
+    const list = remindersFor(plan, at('09:00'));
+    expect(list.map((r) => [r.kind, r.fireAt.getHours() * 60 + r.fireAt.getMinutes()])).toEqual([
+      ['lead', 595],
+      ['start', 600],
+      ['warn', 603],
+      ['miss', 605],
+    ]);
+    expect(list.map((r) => r.id)).toEqual(['2026-10-23-a-lead', '2026-10-23-a-start', '2026-10-23-a-warn', '2026-10-23-a-miss']);
+  });
+
+  it('이미 지난 시각과 시작한 일은 뺀다', () => {
+    expect(remindersFor(plan, at('10:01')).map((r) => r.kind)).toEqual(['warn', 'miss']);
+    expect(remindersFor({ ...plan, completedTaskIds: ['a'] }, at('09:00'))).toEqual([]);
+  });
+
+  it('5분 이하 일정은 마감이 일정 끝이라 재촉 알림이 없다', () => {
+    const short = planOf([taskItem('s', 600, 602)]);
+    expect(remindersFor(short, at('09:00')).map((r) => r.kind)).toEqual(['lead', 'start', 'miss']);
+  });
+});
+
+describe('저녁 알림', () => {
+  it('오늘 계획이 있으면 오늘 것은 없다', () => {
+    const base = { enabled: true, now: at('08:00'), endedMonthKey: null };
+    expect(eveningRemindersFor({ ...base, hasTodayPlan: false })).toHaveLength(7);
+    expect(eveningRemindersFor({ ...base, hasTodayPlan: true })).toHaveLength(6);
+    expect(eveningRemindersFor({ ...base, hasTodayPlan: false, enabled: false })).toEqual([]);
+  });
+});
+
+describe('fitToLimit (iOS 64개 제한)', () => {
+  const req = (identifier: string, withTask: boolean, time: number): LimitRequest & { time: number } => ({
+    identifier,
+    time,
+    content: withTask ? { data: { taskId: 't' } } : {},
+  });
+  const timeOf = (r: { time: number }) => r.time;
+
+  it('한도 안이면 시각 순으로 그대로', () => {
+    const out = fitToLimit([req('b-start', true, 2), req('a-start', true, 1)], 10, timeOf);
+    expect(out.map((r) => r.identifier)).toEqual(['a-start', 'b-start']);
+  });
+
+  it('넘치면 놓침 → 5분 전 → 마감 2분 전 순으로 먼저 빼고 시작 알림은 남긴다', () => {
+    const list = [
+      ...['1', '2', '3', '4'].flatMap((n, i) => [
+        req(`d-${n}-lead`, true, i * 10),
+        req(`d-${n}-start`, true, i * 10 + 1),
+        req(`d-${n}-warn`, true, i * 10 + 3),
+        req(`d-${n}-miss`, true, i * 10 + 5),
+      ]),
+    ];
+    const out = fitToLimit(list, 8, timeOf);
+    expect(out).toHaveLength(8);
+    expect(out.filter((r) => r.identifier?.endsWith('start'))).toHaveLength(4);
+    expect(out.some((r) => r.identifier?.endsWith('miss'))).toBe(false);
+  });
+
+  it('그래도 넘치면 가까운 순으로 자른다', () => {
+    const list = [1, 2, 3, 4, 5].map((n) => req(`d-${n}-start`, true, n));
+    expect(fitToLimit(list, 3, timeOf).map((r) => r.time)).toEqual([1, 2, 3]);
+  });
+});

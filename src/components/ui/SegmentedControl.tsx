@@ -1,6 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { useWindowDimensions } from 'react-native';
 
 import { useColors } from '@/theme';
 

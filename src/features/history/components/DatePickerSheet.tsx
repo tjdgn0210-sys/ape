@@ -1,6 +1,6 @@
 import { t, useLanguage } from '@/i18n';
 import { formatFullDate, monthShort } from '@/i18n/format';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, BottomSheet, Button } from '@/components/ui';
@@ -30,11 +30,11 @@ export const DatePickerSheet = ({ visible, year, month, day, minYear, maxYear, o
   const months = useMemo<WheelItem[]>(() => Array.from({ length: 12 }, (_, i) => ({ key: i + 1, label: monthShort(i + 1) })), [language]);
   // 열 때마다 휠을 새로 만들어 위치를 맞춘다.
   const [openCount, setOpenCount] = useState(0);
-  const latest = useRef(parts);
-  latest.current = parts;
 
   useEffect(() => {
     if (!visible) return;
+    // 열릴 때(또는 기준 날짜가 바뀔 때) 휠 값을 다시 맞춘다.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setParts({ year, month, day });
     setOpenCount((count) => count + 1);
   }, [visible, year, month, day]);
@@ -49,10 +49,7 @@ export const DatePickerSheet = ({ visible, year, month, day, minYear, maxYear, o
   const days = useMemo<WheelItem[]>(() => Array.from({ length: dayCount }, (_, i) => ({ key: i + 1, label: t('fmt.dayNum', { n: i + 1 }) })), [dayCount, language]);
   const safeDay = Math.min(parts.day, dayCount);
 
-  const confirm = useCallback(() => {
-    const { year: y, month: m, day: d } = latest.current;
-    onConfirm(y, m, Math.min(d, daysIn(y, m)));
-  }, [onConfirm]);
+  const confirm = () => onConfirm(parts.year, parts.month, Math.min(parts.day, daysIn(parts.year, parts.month)));
 
   return (
     <BottomSheet visible={visible} onClose={onClose}>
