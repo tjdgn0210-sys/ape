@@ -18,6 +18,14 @@ export const HOLD_LIMIT_MS = 6000; // 누른 뒤 이만큼 지나도 걷어차�
 export const HIP_OFF = 0.427; // 사람 그림에서 엉덩이가 바닥(발)에서 올라온 높이 비율
 export const BURST_RAYS = 10; // 벽이 깨지는 금
 
+// Pro "내려찍기": 사람이 벽을 뚫고 나와 카드 위쪽으로 높이 뛰어올랐다가 유인원 위로 내려꽂는다. 값은 모두 Estimate.
+export const SLAM_LAND_DX = -9; // 착지할 때 사람 엉덩이가 유인원 가운데보다 이만큼 옆에 온다(내리친 주먹이 유인원 위에 닿게)
+export const SLAM_APEX_BACK = 18; // 정점은 착지 자리보다 이만큼 뒤(왼쪽)
+export const SLAM_APEX_MIN_X = 40; // 정점의 가로 자리는 카드 왼쪽 끝에서 이만큼은 떨어진다(팔을 뒤로 젖힌 몸이 카드 밖으로 안 나가게)
+export const SLAM_APEX_MARGIN = 108; // 정점에서 엉덩이가 카드 윗면에서 이만큼 아래(머리가 카드 제목 글자를 가리지 않게)
+export const SLAM_APEX_SCALE = 1.6; // 정점에서 사람 크기(화면 쪽으로 뛰어올라 커 보인다)
+export const SLAM_RAYS = 9; // 착지할 때 바닥에서 퍼지는 금
+
 
 // 읽을 때마다 지금 언어로(언어를 바꾸면 바로 바뀐다).
 export const ACTION_TEXT = {

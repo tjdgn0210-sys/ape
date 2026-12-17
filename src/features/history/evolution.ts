@@ -41,13 +41,22 @@ export const isEnded = (failures: number) => failures >= MAX_FAILURES;
 export const tasksOfPlan = (plan: Plan): DayTask[] => {
   const carried = plan.carried ?? [];
   const carriedIds = new Set(carried.map((task) => task.taskId));
-  const fromCarried = carried.map(({ title, minutes, done, late }): DayTask => ({ title, minutes, done, ...(late ? { late: true } : {}) }));
+  const fromCarried = carried.map(
+    ({ title, minutes, done, late, startMin }): DayTask => ({
+      title,
+      minutes,
+      done,
+      ...(late ? { late: true } : {}),
+      ...(startMin !== undefined ? { startMin } : {}),
+    }),
+  );
   const fromItems = plan.items.flatMap((item): DayTask[] =>
     item.kind === 'task' && !carriedIds.has(item.taskId)
       ? [
           {
             title: item.title,
             minutes: item.endMin - item.startMin,
+            startMin: item.startMin,
             done: plan.completedTaskIds.includes(item.taskId),
             ...(plan.lateStartedAt?.[item.taskId] !== undefined ? { late: true } : {}),
           },

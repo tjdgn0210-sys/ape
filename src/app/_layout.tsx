@@ -14,6 +14,8 @@ import { DevolutionNotice } from '@/features/history/components/DevolutionNotice
 import { RecoveryNotice } from '@/features/history/components/RecoveryNotice';
 import { useSettlement } from '@/features/history/useSettlement';
 import { useLiveActivity } from '@/features/liveActivity/useLiveActivity';
+import { QuakeHost } from '@/features/pro/QuakeHost';
+import { useProSync } from '@/features/pro/useProSync';
 import { useNotificationOpen } from '@/features/reminders/useNotificationOpen';
 import { useReminders } from '@/features/reminders/useReminders';
 import { useStatusNotification } from '@/features/statusNotification/useStatusNotification';
@@ -90,6 +92,8 @@ const RootLayout = () => {
   useStatusNotification();
   // 안드로이드 뒤로 가기: 첫 화면에서는 종료 확인.
   useExitConfirm();
+  // 스토어가 아는 Pro 보유 여부로 맞춘다(결제가 꺼져 있으면 아무 일도 없다).
+  useProSync();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -103,6 +107,8 @@ const RootLayout = () => {
       {/* 넓은 화면(웹·태블릿)에서는 폰 폭(최대 pt)으로 가운데에 두어 화면이 늘어나 깨지지 않게 한다. */}
       <View style={[styles.outer, { backgroundColor: colors.background }]}>
       <View style={styles.inner}>
+      {/* Pro "내려찍기" 지진이 일어나면 화면 전체가 흔들린다(평소에는 아무 일도 없다). */}
+      <QuakeHost>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -119,6 +125,7 @@ const RootLayout = () => {
         <Stack.Screen name="schedule" options={{ animation: 'fade' }} />
         <Stack.Screen name="history" options={{ animation: 'fade' }} />
       </Stack>
+      </QuakeHost>
       </View>
       </View>
       <DevolutionNotice />

@@ -10,12 +10,12 @@ const items = [taskItem('a', 600, 630), breakItem(630, 640), taskItem('b', 640, 
 describe('carryOverOf — 계획을 다시 만들어도 실패를 피할 수 없다', () => {
   it('시작한 일은 성공으로 넘긴다', () => {
     const carried = carryOverOf(planOf(items, { completedTaskIds: ['a'] }), sec('10:10'));
-    expect(carried).toEqual([{ taskId: 'a', title: '할일-a', minutes: 30, done: true }]);
+    expect(carried).toEqual([{ taskId: 'a', title: '할일-a', minutes: 30, startMin: 600, done: true }]);
   });
 
   it('시작 시각이 된 일은 마감(5분) 전이어도 안 시작했으면 실패로 넘긴다(시작 미루기 방지)', () => {
     const carried = carryOverOf(planOf(items), sec('10:04', 30));
-    expect(carried).toEqual([{ taskId: 'a', title: '할일-a', minutes: 30, done: false }]);
+    expect(carried).toEqual([{ taskId: 'a', title: '할일-a', minutes: 30, startMin: 600, done: false }]);
   });
 
   it('시작 시각 전인 일은 넘기지 않는다(새 계획에서 다시 정한다)', () => {
