@@ -9,7 +9,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.yuinwon.app",
-      "buildNumber": "2",
+      "buildNumber": "3",
       "icon": "./assets/app/icon-ios.png",
       "infoPlist": {
         "NSSupportsLiveActivities": true,
@@ -21,7 +21,7 @@
     "android": {
       "predictiveBackGestureEnabled": false,
       "package": "com.yuinwon.app",
-      "versionCode": 101,
+      "versionCode": 102,
       "adaptiveIcon": {
         "foregroundImage": "./assets/app/adaptive-foreground.png",
         "monochromeImage": "./assets/app/monochrome.png",
