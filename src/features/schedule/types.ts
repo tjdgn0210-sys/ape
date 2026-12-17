@@ -59,6 +59,8 @@ export type CarriedTask = {
   // true = 제때 시작함, false = 시작을 놓침
   done: boolean;
   late?: boolean;
+  // 그 일정이 잡혀 있던 시작 시각(하루 중 분). 예전에 넘겨받은 것에는 없다.
+  startMin?: number;
 };
 
 // 일정 시작 시각부터 이만큼(초) 안에 [시작]을 눌러야 성공이다. 지나면 그 할 일은 실패(사용자 요청: 5분).

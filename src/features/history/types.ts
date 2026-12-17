@@ -4,6 +4,8 @@ export type DayTask = {
   done: boolean;
   // 5분을 놓쳤지만 늦게라도 시작함(실패는 그대로)
   late?: boolean;
+  // 그 일정이 잡혀 있던 시작 시각(하루 중 분). 시간대별 시작률(Pro)에 쓴다. 이 값을 남기기 전의 기록에는 없다.
+  startMin?: number;
 };
 
 // 자정에 확정된 하루 기록. 계획이 없었던 날은 기록이 없다.

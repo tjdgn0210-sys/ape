@@ -387,6 +387,50 @@ const flightPose = (te, c) => {
   });
 };
 
+// ── 내려찍기(Pro): 웅크림 → 도약 → 낙하 → 착지(쿵) → 일어서기 ──
+// 몸을 bobY만큼 내리고 pitchDeg만큼 숙인 채, 팔다리 끝(발목·손목)을 목표로 푼다.
+// 발: ground = 땅에서 띄운 높이(0이면 땅에 닿음), dx = 엉덩이 기준 가로. 손: 어깨(뿌리) 기준 (dx, dy).
+const posedSlam = (bobY, pitchDeg, spec) => {
+  const pitch = (pitchDeg * Math.PI) / 180;
+  const body = (x, y) => {
+    const [rx, ry] = rot(pitch, x - CENTER[0], y - CENTER[1]);
+    return [CENTER[0] + rx, CENTER[1] + ry + bobY];
+  };
+  const limbs = LIMBS.map((L, l) => {
+    const root = body(L.chain[0][0], L.chain[0][1]);
+    const sp = spec[L.name];
+    const isLeg = L.name === 'legFront' || L.name === 'legBack';
+    const pos = isLeg ? [root[0] + sp.dx, GROUND[L.name] - (sp.lift ?? 0)] : [root[0] + sp.dx, root[1] + sp.dy];
+    return solveLimb(l, root, pos, sp.ang ?? 0);
+  });
+  return { body, limbs };
+};
+// 이름 붙인 자세. 값은 모두 Estimate(그림을 보며 다듬는다).
+const SLAM_POSES = {
+  // 웅크림: 무릎을 깊이 굽히고 몸을 숙이며 두 팔을 뒤로 젖힌다(뛰어오르기 직전).
+  crouch: { bob: 160, pitch: 16, legFront: { dx: 80, lift: 0, ang: 0 }, legBack: { dx: -95, lift: 0, ang: 0 }, armFront: { dx: -110, dy: 40 }, armBack: { dx: -190, dy: 150 } },
+  // 도약: 다리를 쭉 펴고 몸이 길게 늘어난다. 두 팔은 뒤쪽 위로 젖혀 올린다(머리와 겹치지 않게).
+  stretch: { bob: -10, pitch: -3, legFront: { dx: 4, lift: 0, ang: 0.6 }, legBack: { dx: -26, lift: 0, ang: 0.6 }, armFront: { dx: -95, dy: -105 }, armBack: { dx: -175, dy: -170 } },
+  // 정점: 무릎을 끌어당기고 두 팔을 뒤로 한껏 젖힌다(내리찍기 직전 한 박자, 팔은 활처럼 당겨진다).
+  tuck: { bob: -6, pitch: -8, legFront: { dx: 150, lift: 160, ang: 0.2 }, legBack: { dx: -60, lift: 200, ang: 0.4 }, armFront: { dx: -120, dy: -70 }, armBack: { dx: -230, dy: -105 } },
+  // 낙하: 몸을 앞으로 깊이 숙이고 팔은 앞 아래로 내리꽂고 다리는 뒤로 쭉 편다.
+  plunge: { bob: -6, pitch: 22, legFront: { dx: -95, lift: 0, ang: 0.55 }, legBack: { dx: -185, lift: 0, ang: 0.55 }, armFront: { dx: 125, dy: 105 }, armBack: { dx: 190, dy: 215 } },
+  // 착지(쿵): 한쪽 무릎을 깊이 굽히고 다른 다리는 뒤로 뻗고 주먹을 땅에 짚는다. 몸은 낮고 크게 눌린다.
+  impact: { bob: 235, pitch: 38, legFront: { dx: 205, lift: 0, ang: -0.35 }, legBack: { dx: -300, lift: 0, ang: 0.05 }, armFront: { dx: -90, dy: 70 }, armBack: { dx: 190, dy: 215 } },
+  // 서 있는 자세(일어서기의 끝): 아래에서 착지 자세와 섞는다.
+  stand: { bob: 0, pitch: 0, legFront: { dx: 20, lift: 0, ang: 0 }, legBack: { dx: -40, lift: 0, ang: 0 }, armFront: { dx: 134, dy: 88 }, armBack: { dx: -70, dy: 247 } },
+};
+const SLAM_RISE_FRAMES = 3;
+const mixSlam = (a, b, t) => {
+  const out = { bob: lerp(a.bob, b.bob, t), pitch: lerp(a.pitch, b.pitch, t) };
+  for (const k of ['legFront', 'legBack', 'armFront', 'armBack']) {
+    out[k] = {};
+    for (const f of new Set([...Object.keys(a[k]), ...Object.keys(b[k])])) out[k][f] = lerp(a[k][f] ?? 0, b[k][f] ?? 0, t);
+  }
+  return out;
+};
+const slamPose = (spec) => posedSlam(spec.bob, spec.pitch, spec);
+
 // ── 그물 그리기 ──
 const OW = CELL_W * SS;
 const OH = CELL_H * SS;
@@ -503,6 +547,12 @@ const tiltStart = cells.length;
 for (let f = 0; f < TILT_FRAMES; f += 1) cells.push(frameCell(flightPose(smoothstep(0, 1, f / (TILT_FRAMES - 1)), 0)));
 const kickStart = cells.length;
 for (let f = 0; f < KICK_FRAMES; f += 1) cells.push(frameCell(kickPose(f / (KICK_FRAMES - 1))));
+const slamStart = cells.length;
+for (const name of ['crouch', 'stretch', 'tuck', 'plunge', 'impact']) cells.push(frameCell(slamPose(SLAM_POSES[name])));
+const slamRiseStart = cells.length;
+for (let f = 1; f <= SLAM_RISE_FRAMES; f += 1) {
+  cells.push(frameCell(slamPose(mixSlam(SLAM_POSES.impact, SLAM_POSES.stand, smoothstep(0, 1, f / SLAM_RISE_FRAMES)))));
+}
 // 쉬는 자세: 원본 아이콘 그대로(뼈 변환 없음)
 {
   const identity = {
@@ -563,6 +613,9 @@ export const HUMAN_FRAMES = {
   tilt: { start: ${tiltStart}, count: ${TILT_FRAMES} },
   // contact = 발이 닿는 칸 번호(묶음 안 순서)
   kick: { start: ${kickStart}, count: ${KICK_FRAMES}, contact: ${contactIndex} },
+  // slam = 내려찍기(Pro): 웅크림 → 도약(몸 늘이기) → 정점(무릎 끌어당김) → 낙하 → 착지, 그리고 일어서기(rise)
+  slam: { crouch: ${slamStart}, stretch: ${slamStart + 1}, tuck: ${slamStart + 2}, plunge: ${slamStart + 3}, impact: ${slamStart + 4} },
+  slamRise: { start: ${slamRiseStart}, count: ${SLAM_RISE_FRAMES} },
 } as const;
 `;
 fs.writeFileSync('src/features/schedule/humanFrames.ts', ts);

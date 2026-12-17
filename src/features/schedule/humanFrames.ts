@@ -11,9 +11,9 @@ export const HUMAN_FRAMES = {
   mx: 68,
   mt: 13,
   sheetW: 2142,
-  sheetH: 1706,
+  sheetH: 1950,
   // 쉬는 자세(원본 아이콘 그대로)의 칸 번호
-  restIndex: 52,
+  restIndex: 60,
   walk: { start: 0, count: 24 },
   // fly = 슈퍼맨처럼 날아가는 자세(몸을 눕히고 한 팔을 앞으로, 다리는 뒤로) 반복
   fly: { start: 24, count: 8 },
@@ -21,4 +21,7 @@ export const HUMAN_FRAMES = {
   tilt: { start: 32, count: 6 },
   // contact = 발이 닿는 칸 번호(묶음 안 순서)
   kick: { start: 38, count: 14, contact: 45 },
+  // slam = 내려찍기(Pro): 웅크림 → 도약(몸 늘이기) → 정점(무릎 끌어당김) → 낙하 → 착지, 그리고 일어서기(rise)
+  slam: { crouch: 52, stretch: 53, tuck: 54, plunge: 55, impact: 56 },
+  slamRise: { start: 57, count: 3 },
 } as const;

@@ -22,6 +22,7 @@ export const carryOverOf = (plan: Plan, nowSec: number): CarriedTask[] => {
       taskId: item.taskId,
       title: item.title,
       minutes: item.endMin - item.startMin,
+      startMin: item.startMin,
       done,
       ...(plan.lateStartedAt?.[item.taskId] !== undefined ? { late: true } : {}),
     });
