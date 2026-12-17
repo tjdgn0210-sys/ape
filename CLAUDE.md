@@ -75,7 +75,7 @@
 - `PURCHASES_ENABLED`(`purchases.ts`)가 `false`인 동안 설정의 입구가 안 보이고 `/report`는 첫 화면으로 돌려보낸다. 결제는 RevenueCat(`react-native-purchases`)으로 **코드까지 붙어 있고 스위치만 꺼져 있다**: `createPurchases`(구매·복원·`syncPro`·`proPrice`, 가짜 스토어로 `tests/pro.test.ts`가 검사), entitlement 이름 `pro`(`PRO_ENTITLEMENT`), offering의 lifetime 패키지를 산다, 키는 `REVENUECAT_KEYS`(지금 비어 있음 → 비어 있으면 항상 `'unavailable'`). 꺼져 있거나 키가 비면 라이브러리를 불러오지도 않는다(동적 import). 앱을 켤 때 `useProSync`가 스토어의 보유 여부로 맞추고(환불 반영, 오프라인이면 저장된 값 유지), 구매 버튼에는 스토어가 주는 현지 가격을 쓴다.
 - Pro 보유 여부(`proStore`, 저장 키 `yuinwon.pro`)는 앱 [초기화](`resetAll`)가 지우지 않는다. 산 것은 기록을 지워도 남아야 한다(테스트에 있음).
 - **내려찍기는 웹 미리보기에서 시간을 느리게 한 장면 캡처로만 봤다.** 실제 갤럭시·아이폰의 부드러움(프레임)·진동·네이티브 구동 성능은 못 봤다. 켜기 전에 기기에서 확인한다.
-- 켜기 전에 필요한 것(코드 밖의 일): ① 두 스토어에 비소모성 "Pro" 상품 등록·가격 ② RevenueCat 프로젝트에서 두 스토어 앱 연결, 상품을 entitlement `pro`와 offering의 lifetime 패키지에 붙이기 ③ `REVENUECAT_KEYS`에 앱별 공개 SDK 키 넣기 ④ 개발 빌드에서 샌드박스 구매·복원 확인(`react-native-purchases`는 RN 0.88 이상 지원이지만 실제 빌드는 아직 안 해 봤다) ⑤ 안드로이드 시작 직후 꺼짐 문제(위 "한계") 먼저 해결 — 네이티브 모듈을 더 얹기 전에 ⑥ `PURCHASES_ENABLED`를 `true`로 ⑦ 한국 사업자 등록·세금 확인.
+- 켜기 전에 필요한 것(코드 밖의 일): ① 두 스토어에 비소모성 "Pro" 상품 등록·가격 ② RevenueCat 프로젝트에서 두 스토어 앱 연결, 상품을 entitlement `pro`와 offering의 lifetime 패키지에 붙이기 ③ `REVENUECAT_KEYS`에 앱별 공개 SDK 키 넣기 ④ 개발 빌드에서 샌드박스 구매·복원 확인(`react-native-purchases`는 **11.1.1로 고정**: 12.x는 iOS 네이티브 pod(`PurchasesHybridCommon 21.x`)가 CocoaPods에 아직 없어 EAS iOS 빌드가 `EAS_BUILD_INCOMPATIBLE_PODS_ERROR`로 실패했다(2026-12-17 확인). 12.x로 올리기 전에 그 pod가 CocoaPods에 올라왔는지 확인한다. 안드로이드 컴파일은 12.3.1로 통과했고 11.1.1로는 다시 확인 중. 실제 구매는 아직 안 해 봤다) ⑤ 안드로이드 시작 직후 꺼짐 문제(위 "한계") 먼저 해결 — 네이티브 모듈을 더 얹기 전에 ⑥ `PURCHASES_ENABLED`를 `true`로 ⑦ 한국 사업자 등록·세금 확인.
 - 결제 상태는 기기 안에서만 확인하므로 우회할 수 있다(통계·꾸미기 정도라 감수한다).
 
 ## 시간표 생성 (`buildSchedule.ts`)
