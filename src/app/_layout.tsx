@@ -15,7 +15,6 @@ import { RecoveryNotice } from '@/features/history/components/RecoveryNotice';
 import { useSettlement } from '@/features/history/useSettlement';
 import { useLiveActivity } from '@/features/liveActivity/useLiveActivity';
 import { QuakeHost } from '@/features/pro/QuakeHost';
-import { useProSync } from '@/features/pro/useProSync';
 import { useNotificationOpen } from '@/features/reminders/useNotificationOpen';
 import { useReminders } from '@/features/reminders/useReminders';
 import { useStatusNotification } from '@/features/statusNotification/useStatusNotification';
@@ -92,8 +91,6 @@ const RootLayout = () => {
   useStatusNotification();
   // 안드로이드 뒤로 가기: 첫 화면에서는 종료 확인.
   useExitConfirm();
-  // 스토어가 아는 Pro 보유 여부로 맞춘다(결제가 꺼져 있으면 아무 일도 없다).
-  useProSync();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();

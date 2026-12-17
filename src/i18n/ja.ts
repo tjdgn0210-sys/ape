@@ -356,7 +356,6 @@ export const ja: Messages = {
   'pro.freeTitle': 'ずっと無料',
   'pro.hint': '計画・開始・通知・カレンダー・退化・回復などの基本機能とすべてのルールは、Proがなくてもそのまま使えます。',
   'pro.buy': 'Proを始める',
-  'pro.buyPrice': '{price}でProを始める',
   'pro.restore': '購入を復元',
   'pro.owned': 'Proを利用中',
   'pro.openReport': '月間レポート',
