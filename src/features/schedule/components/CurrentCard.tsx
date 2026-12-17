@@ -11,9 +11,7 @@ import type { NowState } from '../resolveNow';
 import { HUMAN_ASPECT_W, HumanFigure, type HumanMode } from './HumanFigure';
 import { RunningApe } from './RunningApe';
 import { useFlyStore } from '../flyStore';
-import { useQuakeStore } from '@/features/pro/quakeStore';
-import { useStartEffect } from '@/features/pro/useStartEffect';
-import { APE_WIDTH, APE_HEIGHT, USE_NATIVE_DRIVER, HUMAN_HEIGHT, EMERGE_SCALE, FLY_SPEED, HOLD_LIMIT_MS, HIP_OFF, BURST_RAYS, ACTION_TEXT, ACTION_LABEL, CARD_RADIUS, CARD_MIN, CARD_TALL, CARD_PADDING_X, CARD_PADDING_BOTTOM, BAR_HEIGHT, BAR_HIP, BAR_FOOT, SLAM_LAND_DX, SLAM_APEX_BACK, SLAM_APEX_MIN_X, SLAM_APEX_MARGIN, SLAM_APEX_SCALE, SLAM_RAYS, slopeDeg } from './cardLayout';
+import { APE_WIDTH, APE_HEIGHT, USE_NATIVE_DRIVER, HUMAN_HEIGHT, EMERGE_SCALE, FLY_SPEED, HOLD_LIMIT_MS, HIP_OFF, BURST_RAYS, ACTION_TEXT, ACTION_LABEL, CARD_RADIUS, CARD_MIN, CARD_TALL, CARD_PADDING_X, CARD_PADDING_BOTTOM, BAR_HEIGHT, BAR_HIP, slopeDeg } from './cardLayout';
 import { effortOf, isWalking, viewOf } from './cardView';
 import { useStartDrop, useSmoothProgress, useDoneTransition, useEnterOnChange } from './cardAnimations';
 
@@ -30,16 +28,12 @@ type CurrentCardProps = {
   onSkipBreak: (atSec: number) => void;
   // UX-06A: 처음 시작에 성공하기 전까지만 긴 안내 문구를 보인다. 그 뒤에는 작은 ▶ 표시만(카드 전체를 누르는 건 그대로).
   showTapHint?: boolean;
-  // 시작 효과를 강제로 정한다(Pro 미리 보기용). 없으면 설정과 Pro 여부에 따른다.
-  effect?: 'kick' | 'slam';
 };
 
 // 글자 크기 설정에 따라 카드가 커질 수 있어서 위치를 고정하지 않고 위에서부터 쌓는다.
 // 보통 크기에서는 디자인(높이 185)과 같다.
-export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onLateStart, onSkipBreak, showTapHint = true, effect: effectProp }: CurrentCardProps) => {
+export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onLateStart, onSkipBreak, showTapHint = true }: CurrentCardProps) => {
   const colors = useColors();
-  const settingEffect = useStartEffect();
-  const effect = effectProp ?? settingEffect;
   // 카드를 눌러 시작하면 시작은 누른 순간 바로 저장하고(연출 중 화면을 떠나도 기록이 남게), 사람이 유인원을 걷어차는 순간까지는
   // 누르기 전 모습을 그대로 보여 준다. 걷어차면 실제 상태(시작한 초록 카드)로 바뀐다.
   const [heldState, setHeldState] = useState<NowState | null>(null);
@@ -139,7 +133,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     ]).start();
   };
 
-  const launchApe = (kind: 'kick' | 'blast' = 'kick') => {
+  const launchApe = () => {
     const progress = view.progress ?? 0;
     // 카드의 화면 위치를 재서 바 위 유인원 자리에서 날린다. 일찍 누를수록(마감까지 많이 남을수록) 세게 날아간다.
     cardRef.current?.measureInWindow((x, y, width, height) => {
@@ -148,7 +142,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
         y: y + height - CARD_PADDING_BOTTOM - BAR_HEIGHT - APE_HEIGHT * 0.9686,
         width: APE_WIDTH,
         power: 1 - progress,
-        ...(kind === 'blast' ? { blast: true } : { kick: true }),
+        kick: true,
       });
     });
   };
@@ -251,8 +245,6 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     const mode = humanModeRef.current;
     if (mode === 'tilt') setHumanMode('kick');
     else if (mode === 'kick') setHumanMode('tiltBack');
-    // 내려찍기: 일어서고 나면 서 있는 자세에서 다시 눕혀 왔던 길로 돌아간다.
-    else if (mode === 'slamRise') setHumanMode('tiltBack');
     else if (mode === 'tiltBack') flyBack();
   };
 
@@ -263,150 +255,6 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     pendingPress.current = null;
     run?.();
     setHeldState(null);
-  };
-
-  // ── Pro "내려찍기": 벽을 뚫고 나온 사람이 높이 뛰어올라 유인원 위로 내리찍고, 지진이 나며 유인원이 화면 밖으로 날아가 버린다 ──
-  // 웅크림 → 도약 → 정점(한 박자) → 낙하(속도선) → 착지: 번쩍·충격파·금·먼지·카드가 쿵·화면 지진·진동, 유인원은 눌렸다가 튀어 나간다
-  // → 잠깐 멈췄다가 일어서서 왔던 길로 돌아간다. 시작을 기록하는 시각은 누른 시각 그대로다(연출이 길어도 5분 마감에 불리하지 않게).
-  const [impactAt, setImpactAt] = useState<number | null>(null); // 충격 자리(카드 안 가로)
-  const [impact] = useState(() => new Animated.Value(0)); // 충격파·금·먼지(0→1)
-  const [flash] = useState(() => new Animated.Value(0)); // 번쩍
-  const [cardSlam] = useState(() => new Animated.Value(0)); // 카드가 쿵 눌렸다 튕김
-  const [streak] = useState(() => new Animated.Value(0)); // 내려꽂을 때 위로 남는 속도선
-  const runStage = (anim: Animated.CompositeAnimation, next: () => void) => {
-    humanAnim.current = anim;
-    anim.start(({ finished }) => {
-      if (finished) next();
-    });
-  };
-
-  const runSlam = (point: { x: number; y: number } | null) => {
-    if (seq.current) return;
-    seq.current = true;
-    setHeldState(state);
-    record();
-    pendingPress.current = view.action === 'now' || view.action === 'start' ? () => launchApe('blast') : null;
-    setSeqActive(true);
-    setApeGone(false);
-    setImpactAt(null);
-    const { width, height } = sizeRef.current;
-    const from = point ?? { x: width / 2, y: height * 0.35 };
-    startWave(from);
-    burst.setValue(0);
-    Animated.timing(burst, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE_DRIVER }).start();
-    const progress = view.progress ?? 0;
-    const apeX = CARD_PADDING_X + progress * Math.max(0, width - CARD_PADDING_X * 2);
-    const landX = apeX + SLAM_LAND_DX;
-    const apexX = Math.max(SLAM_APEX_MIN_X, landX - SLAM_APEX_BACK);
-    const startX = Math.min(width - 10, Math.max(10, from.x));
-    const startHip = Math.max(BAR_HIP, height - from.y);
-    const apexHip = Math.max(startHip, height - SLAM_APEX_MARGIN);
-    route.current = { startX, startHip, landX };
-    hw.setValue(0);
-    hx.setValue(startX);
-    hb.setValue(startHip);
-    hs.setValue(0.2);
-    ho.setValue(1);
-    hr.setValue(0);
-    streak.setValue(0);
-    setHumanFlip(false);
-    setHumanMode('slamCrouch');
-    const out = Easing.out(Easing.quad);
-    const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-
-    const impactNow = () => {
-      setHumanMode('slamImpact');
-      hr.setValue(0);
-      setImpactAt(apeX);
-      Animated.timing(streak, { toValue: 0, duration: 90, useNativeDriver: USE_NATIVE_DRIVER }).start();
-      // 유인원이 날아가 버리고 카드는 시작한 모습으로 바뀐다(시작 기록은 누를 때 이미 저장됐다). 위치를 재는 일을 먼저 시킨 뒤 흔든다.
-      kickContact();
-      useQuakeStore.getState().shake();
-      impact.setValue(0);
-      flash.setValue(0);
-      cardSlam.setValue(0);
-      Animated.parallel([
-        Animated.timing(impact, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: USE_NATIVE_DRIVER }),
-        Animated.sequence([
-          Animated.timing(flash, { toValue: 1, duration: 50, useNativeDriver: USE_NATIVE_DRIVER }),
-          Animated.timing(flash, { toValue: 0, duration: 230, useNativeDriver: USE_NATIVE_DRIVER }),
-        ]),
-        Animated.sequence([
-          Animated.timing(cardSlam, { toValue: 9, duration: 55, easing: out, useNativeDriver: USE_NATIVE_DRIVER }),
-          Animated.timing(cardSlam, { toValue: -5, duration: 110, easing: out, useNativeDriver: USE_NATIVE_DRIVER }),
-          Animated.timing(cardSlam, { toValue: 0, duration: 220, easing: Easing.out(Easing.back(2)), useNativeDriver: USE_NATIVE_DRIVER }),
-        ]),
-      ]).start();
-      // 맞는 순간 몸이 부풀었다가(잠깐 멈춤) 버티고 → 일어선다
-      runStage(
-        Animated.sequence([
-          Animated.timing(hs, { toValue: 1.16, duration: 55, easing: out, useNativeDriver: false }),
-          Animated.delay(70),
-          Animated.timing(hs, { toValue: 1, duration: 220, easing: Easing.out(Easing.back(2)), useNativeDriver: false }),
-          Animated.delay(170),
-        ]),
-        () => setHumanMode('slamRise'),
-      );
-    };
-
-    const plunge = () => {
-      setHumanMode('slamPlunge');
-      Animated.timing(streak, { toValue: 1, duration: 110, useNativeDriver: USE_NATIVE_DRIVER }).start();
-      runStage(
-        Animated.parallel([
-          Animated.timing(hb, { toValue: BAR_HIP, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: false }),
-          Animated.timing(hx, { toValue: landX, duration: 200, easing: Easing.in(Easing.quad), useNativeDriver: false }),
-          Animated.timing(hs, { toValue: 1, duration: 200, easing: Easing.in(Easing.quad), useNativeDriver: false }),
-          Animated.timing(hr, { toValue: 8, duration: 200, easing: Easing.in(Easing.quad), useNativeDriver: false }),
-        ]),
-        impactNow,
-      );
-    };
-
-    // 정점: 무릎을 끌어당기고 팔을 한껏 뒤로 젖힌 채 한 박자 떠 있다(몸을 살짝 뒤로 젖힌다).
-    const apex = () => {
-      setHumanMode('slamTuck');
-      runStage(
-        Animated.sequence([
-          Animated.parallel([
-            Animated.timing(hx, { toValue: apexX, duration: 190, easing: out, useNativeDriver: false }),
-            Animated.timing(hb, { toValue: apexHip, duration: 190, easing: out, useNativeDriver: false }),
-            Animated.timing(hs, { toValue: SLAM_APEX_SCALE, duration: 190, easing: out, useNativeDriver: false }),
-            Animated.timing(hr, { toValue: -14, duration: 190, easing: out, useNativeDriver: false }),
-          ]),
-          Animated.parallel([
-            Animated.timing(hb, { toValue: apexHip + 5, duration: 90, easing: Easing.out(Easing.sin), useNativeDriver: false }),
-            Animated.timing(hr, { toValue: -18, duration: 90, easing: Easing.out(Easing.sin), useNativeDriver: false }),
-          ]),
-        ]),
-        plunge,
-      );
-    };
-
-    const leap = () => {
-      setHumanMode('slamStretch');
-      runStage(
-        Animated.parallel([
-          Animated.timing(hx, { toValue: lerp(startX, apexX, 0.6), duration: 240, easing: out, useNativeDriver: false }),
-          Animated.timing(hb, { toValue: lerp(startHip, apexHip, 0.78), duration: 240, easing: out, useNativeDriver: false }),
-          Animated.timing(hs, { toValue: lerp(EMERGE_SCALE, SLAM_APEX_SCALE, 0.7), duration: 240, easing: out, useNativeDriver: false }),
-          Animated.timing(hr, { toValue: -6, duration: 240, easing: out, useNativeDriver: false }),
-        ]),
-        apex,
-      );
-    };
-
-    // 벽을 뚫고 나오며 커지고(웅크린 채) → 한 박자 더 웅크렸다가 → 도약
-    runStage(
-      Animated.sequence([
-        Animated.timing(hs, { toValue: EMERGE_SCALE, duration: 220, easing: Easing.out(Easing.back(2)), useNativeDriver: false }),
-        Animated.parallel([
-          Animated.timing(hs, { toValue: EMERGE_SCALE * 0.9, duration: 110, easing: out, useNativeDriver: false }),
-          Animated.timing(hr, { toValue: 5, duration: 110, easing: out, useNativeDriver: false }),
-        ]),
-      ]),
-      leap,
-    );
   };
 
   const runKick = (point: { x: number; y: number } | null) => {
@@ -461,9 +309,8 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
   };
 
   // 시작 버튼(키보드·화면 읽기 도구)으로 눌렀을 때는 카드 가운데 위쪽에서 나온다. 카드를 직접 누르면 누른 자리에서 나온다.
-  const runStart = (point: { x: number; y: number } | null) => (effect === 'slam' ? runSlam(point) : runKick(point));
   const pressButton = () => {
-    if (tapStart) runStart(null);
+    if (tapStart) runKick(null);
     else press();
   };
   const pressCard = (event: GestureResponderEvent) => {
@@ -471,7 +318,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     const ne = event.nativeEvent as unknown as { locationX?: number; locationY?: number; offsetX?: number; offsetY?: number };
     const x = ne.locationX ?? ne.offsetX;
     const y = ne.locationY ?? ne.offsetY;
-    runStart(typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null);
+    runKick(typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null);
   };
   const humanOn = seqActive;
   const fillOrigin = origin ?? { x: Math.max(0, cardSize.width - 52), y: 38 };
@@ -482,7 +329,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
       onLayout={(event) => setCardSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
       style={[
         styles.outer,
-        { overflow: clipping ? 'hidden' : 'visible', transform: [{ translateY: Animated.add(thud, cardSlam) }, { scale: pop }] },
+        { overflow: clipping ? 'hidden' : 'visible', transform: [{ translateY: thud }, { scale: pop }] },
       ]}
     >
       <Animated.View style={[styles.root, { minHeight: cardMin }]}>
@@ -697,15 +544,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
             transformOrigin: `50% ${(1 - HIP_OFF) * 100}%`,
           }}
         >
-          {/* 내리꽂는 동안 위로 남는 속도선 */}
-          {[0.12, 0.42, 0.72].map((at, index) => (
-            <Animated.View
-              key={`streak-${index}`}
-              style={{ position: 'absolute', left: humanW * at, top: -22 - index * 5, width: 2.5, height: 20 + index * 4, borderRadius: 2, backgroundColor: colors.onCard, opacity: Animated.multiply(streak, 0.75) }}
-            />
-          ))}
           <HumanFigure
-            key={humanMode.startsWith('slam') ? humanMode : 'main'}
             mode={humanMode}
             height={HUMAN_HEIGHT}
             color={colors.onCard}
@@ -714,96 +553,6 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
             onDone={handleHumanDone}
           />
         </Animated.View>
-      ) : null}
-      {/* Pro 내려찍기 충격: 번쩍 · 바닥을 따라 퍼지는 충격파 · 사방으로 갈라지는 금 · 먼지. 바닥(진행 바)을 기준으로 둬서 카드가 줄어들어도 자리가 맞는다. */}
-      {impactAt !== null ? (
-        <>
-          <Animated.View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              borderRadius: CARD_RADIUS,
-              backgroundColor: colors.onCard,
-              opacity: flash.interpolate({ inputRange: [0, 1], outputRange: [0, 0.38] }),
-            }}
-          />
-          <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: BAR_FOOT, height: 0 }}>
-            {[0, 1].map((ring) => (
-              <Animated.View
-                key={`shock-${ring}`}
-                style={{
-                  position: 'absolute',
-                  left: impactAt - 30,
-                  top: -10,
-                  width: 60,
-                  height: 20,
-                  borderRadius: 30,
-                  borderWidth: ring === 0 ? 3 : 2,
-                  borderColor: colors.onCard,
-                  opacity: impact.interpolate({ inputRange: ring === 0 ? [0, 0.04, 0.7, 1] : [0, 0.12, 0.8, 1], outputRange: [0, 0.9, 0.25, 0] }),
-                  transform: [
-                    { scaleX: impact.interpolate({ inputRange: [0, 1], outputRange: [ring === 0 ? 0.3 : 0.15, Math.max(4, cardSize.width / 60) * (ring === 0 ? 1.1 : 0.8)] }) },
-                    { scaleY: impact.interpolate({ inputRange: [0, 1], outputRange: [0.3, ring === 0 ? 2.4 : 1.8] }) },
-                  ],
-                }}
-              />
-            ))}
-            {Array.from({ length: SLAM_RAYS }, (_, index) => {
-              const deg = -72 + (144 / (SLAM_RAYS - 1)) * index;
-              const far = index % 2 === 0 ? 118 : 86;
-              return (
-                <Animated.View
-                  key={`crack-${index}`}
-                  style={{
-                    position: 'absolute',
-                    left: impactAt - 1.5,
-                    top: -12,
-                    width: 3,
-                    height: 24,
-                    borderRadius: 2,
-                    backgroundColor: colors.onCard,
-                    opacity: impact.interpolate({ inputRange: [0, 0.05, 0.6, 1], outputRange: [0, 1, 0.5, 0] }),
-                    transform: [
-                      { rotate: `${deg}deg` },
-                      { translateY: impact.interpolate({ inputRange: [0, 1], outputRange: [-6, -far] }) },
-                      { scaleY: impact.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.6] }) },
-                    ],
-                  }}
-                />
-              );
-            })}
-            {Array.from({ length: 10 }, (_, index) => {
-              const dir = index % 2 === 0 ? 1 : -1;
-              const spread = 26 + ((index * 17) % 58);
-              const rise = 16 + ((index * 11) % 26);
-              const size = 6 + ((index * 5) % 6);
-              return (
-                <Animated.View
-                  key={`dust-${index}`}
-                  style={{
-                    position: 'absolute',
-                    left: impactAt - size / 2,
-                    top: -size,
-                    width: size,
-                    height: size,
-                    borderRadius: size / 2,
-                    backgroundColor: colors.onCard,
-                    opacity: impact.interpolate({ inputRange: [0, 0.04, 0.55, 1], outputRange: [0, 0.9, 0.4, 0] }),
-                    transform: [
-                      { translateX: impact.interpolate({ inputRange: [0, 1], outputRange: [0, dir * spread] }) },
-                      { translateY: impact.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, -rise, -rise * 0.35] }) },
-                      { scale: impact.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.7] }) },
-                    ],
-                  }}
-                />
-              );
-            })}
-          </View>
-        </>
       ) : null}
       {/* 시작하기 전에는 카드 전체가 누르는 곳(맨 위에 투명하게 덮는다). 누른 자리를 알려 파동의 중심으로 쓴다. */}
       {tapStart && !seqActive ? (
