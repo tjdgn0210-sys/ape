@@ -356,7 +356,6 @@ export const zhHans: Messages = {
   'pro.freeTitle': '一直免费',
   'pro.hint': '计划、开始、提醒、日历、退化、恢复等基础功能和所有规则，不开通 Pro 也照常使用。',
   'pro.buy': '开通 Pro',
-  'pro.buyPrice': '以 {price} 开通 Pro',
   'pro.restore': '恢复购买',
   'pro.owned': 'Pro 使用中',
   'pro.openReport': '月度报告',

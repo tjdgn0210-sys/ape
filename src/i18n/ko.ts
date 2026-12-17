@@ -368,7 +368,6 @@ export const ko = {
   'pro.freeTitle': '계속 무료',
   'pro.hint': '계획·시작·알림·달력·퇴화·회복 같은 기본 기능과 모든 규칙은 Pro가 아니어도 그대로 써요.',
   'pro.buy': 'Pro 시작하기',
-  'pro.buyPrice': '{price}로 Pro 시작하기',
   'pro.restore': '구매 복원',
   'pro.owned': 'Pro 이용 중',
   'pro.openReport': '월간 리포트',

@@ -1,7 +1,7 @@
 import { t, useLanguage } from '@/i18n';
 import { formatMonthYear, weekdayShort } from '@/i18n/format';
 import { Redirect, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Icon, Screen } from '@/components/ui';
@@ -17,7 +17,7 @@ import {
   weekdayRateOf,
 } from '@/features/history/stats';
 import { useProStore } from '@/features/pro/proStore';
-import { PURCHASES_ENABLED, proPrice, purchasePro, restorePro } from '@/features/pro/purchases';
+import { PURCHASES_ENABLED, purchasePro, restorePro } from '@/features/pro/purchases';
 import { exportFontName, exportLabels } from '@/features/pro/export/exportLabels';
 import { shareReportPdf } from '@/features/pro/export/exportPdf';
 import { shareWorkbook } from '@/features/pro/export/exportRecords';
@@ -48,11 +48,6 @@ const ReportScreen = () => {
   const pro = useProStore((state) => state.pro);
   const setPro = useProStore((state) => state.setPro);
   const records = useHistoryStore((state) => state.records);
-  // 스토어가 주는 현지 가격 문자열(가격은 화면에 적지 않고 스토어 값을 그대로 쓴다). 못 받으면 가격 없이 버튼만.
-  const [price, setPrice] = useState<string | null>(null);
-  useEffect(() => {
-    if (PURCHASES_ENABLED && !pro) void proPrice().then(setPrice);
-  }, [pro]);
   const [shown, setShown] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() + 1 };
@@ -161,7 +156,7 @@ const ReportScreen = () => {
           <AppText variant="subtitle" color="textSecondary" style={styles.hint}>
             {t('pro.hint')}
           </AppText>
-          <Button label={price === null ? t('pro.buy') : t('pro.buyPrice', { price })} onPress={() => void buy()} style={styles.buy} />
+          <Button label={t('pro.buy')} onPress={() => void buy()} style={styles.buy} />
           <Button label={t('pro.restore')} variant="secondary" onPress={() => void restore()} style={styles.restore} />
         </View>
       ) : (

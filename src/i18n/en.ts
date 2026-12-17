@@ -361,7 +361,6 @@ export const en: Messages = {
   'pro.freeTitle': 'Still free',
   'pro.hint': 'Core features like planning, starting, reminders, the calendar, devolution and recovery, and all the rules work the same without Pro.',
   'pro.buy': 'Get Pro',
-  'pro.buyPrice': 'Get Pro for {price}',
   'pro.restore': 'Restore purchase',
   'pro.owned': 'Pro is active',
   'pro.openReport': 'Monthly report',
