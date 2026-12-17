@@ -7,9 +7,6 @@ import type { ThemeName } from '@/theme/colors';
 
 export type FontSizeName = 'small' | 'normal' | 'large' | 'xlarge';
 
-// 시작 효과: kick = 사람이 걷어찬다(기본, 무료) / slam = 내려찍어 지진을 일으키고 유인원이 날아가 버린다(Pro).
-export type StartEffectName = 'kick' | 'slam';
-
 // 모든 글자(와 헤더 로고)에 곱하는 배율. 보통 = 디자인 그대로.
 export const FONT_SCALE: Record<FontSizeName, number> = { small: 0.9, normal: 1, large: 1.12, xlarge: 1.25 };
 export const FONT_SIZE_ORDER: readonly FontSizeName[] = ['small', 'normal', 'large', 'xlarge'];
@@ -50,9 +47,6 @@ type SettingsState = {
   // 처음 쓰는 사용자용 튜토리얼을 봤는지(사용자 요청). 설정에서 다시 볼 수 있다(false로 되돌림).
   tutorialSeen: boolean;
   setTutorialSeen: (seen: boolean) => void;
-  // Pro가 있으면 어느 시작 효과를 볼지(기본 내려찍기). Pro가 없으면 이 값과 상관없이 발차기다.
-  startEffect: StartEffectName;
-  setStartEffect: (effect: StartEffectName) => void;
   setTheme: (theme: ThemeName) => void;
   setFontSize: (fontSize: FontSizeName) => void;
   setMorningEnabled: (enabled: boolean) => void;
@@ -63,7 +57,7 @@ type SettingsState = {
 
 type PersistedSettingsState = Pick<
   SettingsState,
-  'theme' | 'fontSize' | 'morningEnabled' | 'morningMinute' | 'eveningEnabled' | 'eveningMinute' | 'tutorialSeen' | 'startEffect'
+  'theme' | 'fontSize' | 'morningEnabled' | 'morningMinute' | 'eveningEnabled' | 'eveningMinute' | 'tutorialSeen'
 >;
 
 // 기본값은 켜짐, 오전 9시(Estimate).
@@ -81,8 +75,6 @@ export const useSettingsStore = create<SettingsState>()(
       eveningMinute: DEFAULT_EVENING_MINUTE,
       tutorialSeen: false,
       setTutorialSeen: (tutorialSeen) => set({ tutorialSeen }),
-      startEffect: 'slam',
-      setStartEffect: (startEffect) => set({ startEffect }),
       setTheme: (theme) => set({ theme }),
       setFontSize: (fontSize) => set({ fontSize }),
       setMorningEnabled: (morningEnabled) => set({ morningEnabled }),
@@ -102,7 +94,6 @@ export const useSettingsStore = create<SettingsState>()(
         eveningEnabled: state.eveningEnabled,
         eveningMinute: state.eveningMinute,
         tutorialSeen: state.tutorialSeen,
-        startEffect: state.startEffect,
       }),
     },
   ),

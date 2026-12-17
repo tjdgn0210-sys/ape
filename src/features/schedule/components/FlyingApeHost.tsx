@@ -5,7 +5,6 @@ import { useColors } from '@/theme';
 
 import { planFlight } from '../flight';
 import { useFlyStore, type Fly } from '../flyStore';
-import { BlastApe } from './BlastApe';
 import { RunningApe } from './RunningApe';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
@@ -57,7 +56,9 @@ export const FlyingApeHost = () => {
   if (flies.length === 0) return null;
   return (
     <View pointerEvents="none" style={styles.host}>
-      {flies.map((fly) => (fly.blast === true ? <BlastApe key={fly.id} fly={fly} /> : <FlyingApe key={fly.id} fly={fly} />))}
+      {flies.map((fly) => (
+        <FlyingApe key={fly.id} fly={fly} />
+      ))}
     </View>
   );
 };

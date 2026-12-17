@@ -4,8 +4,6 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { showConfirm } from '@/features/confirm/confirmStore';
-import { useProStore } from '@/features/pro/proStore';
-import { PURCHASES_ENABLED } from '@/features/pro/purchases';
 import { resetAll } from '@/features/settings/resetAll';
 import { AppText, BottomSheet, Button, Icon, Screen, SegmentedControl, Slider } from '@/components/ui';
 import { TimePickerSheet } from '@/features/schedule/components/TimePickerSheet';
@@ -44,9 +42,6 @@ const SettingsScreen = () => {
   const setLanguage = useLanguageStore((state) => state.setLanguage);
   const [pickingLanguage, setPickingLanguage] = useState(false);
   const router = useRouter();
-  const pro = useProStore((state) => state.pro);
-  const startEffect = useSettingsStore((state) => state.startEffect);
-  const setStartEffect = useSettingsStore((state) => state.setStartEffect);
   const theme = useSettingsStore((state) => state.theme);
   const fontSize = useSettingsStore((state) => state.fontSize);
   const setTheme = useSettingsStore((state) => state.setTheme);
@@ -305,46 +300,6 @@ const SettingsScreen = () => {
       />
 
 
-      {/* Pro·월간 리포트 입구. 결제를 붙이기 전(PURCHASES_ENABLED=false)에는 보이지 않는다. */}
-      {PURCHASES_ENABLED ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('pro.openReport')}
-          hitSlop={HELP_HIT_SLOP}
-          onPress={() => router.push('/report')}
-          style={styles.proRow}
-        >
-          <AppText variant="body">{t('pro.openReport')}</AppText>
-          {pro ? (
-            <AppText variant="subtitle" color="textSecondary">
-              {t('pro.owned')}
-            </AppText>
-          ) : (
-            <Icon name="chevronRight" size={11} color="textTertiary" />
-          )}
-        </Pressable>
-      ) : null}
-      {/* Pro: 시작할 때 볼 효과를 고른다(발차기 / 내려찍기). Pro가 없으면 보이지 않는다. */}
-      {PURCHASES_ENABLED && pro ? (
-        <>
-          <AppText variant="subtitle" color="textTertiary" style={styles.sectionLabel}>
-            {t('settings.startEffect')}
-          </AppText>
-          <View style={styles.segment}>
-            <SegmentedControl
-              boxed
-              size="small"
-              options={[
-                { value: 'kick', label: t('settings.effectKick') },
-                { value: 'slam', label: t('settings.effectSlam') },
-              ]}
-              value={startEffect}
-              onChange={setStartEffect}
-            />
-          </View>
-        </>
-      ) : null}
-
       {/* 튜토리얼 다시 보기: 물음표 아이콘 하나(처음 쓰는 사용자에게만 자동으로 뜬다) */}
       <Pressable
         accessibilityRole="button"
@@ -435,7 +390,6 @@ const styles = StyleSheet.create({
   sizeBar: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   sizeSlider: { flex: 1 },
   segment: { alignSelf: 'stretch' },
-  proRow: { marginTop: 28, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   helpRow: { marginTop: 28, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   sectionHead: { marginTop: 36, marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   addButton: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 4 },
