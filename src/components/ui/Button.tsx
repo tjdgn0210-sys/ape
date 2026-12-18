@@ -43,18 +43,21 @@ export const Button = ({ label, onPress, variant = 'primary', disabled = false, 
       {icon !== undefined ? (
         <View style={styles.content}>
           <Icon name={icon} size={20} color={textColor} />
-          <AppText variant="button" color={textColor}>
+          <AppText variant="button" color={textColor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={FIT_SCALE} style={styles.label}>
             {label}
           </AppText>
         </View>
       ) : (
-        <AppText variant="button" color={textColor}>
+        <AppText variant="button" color={textColor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={FIT_SCALE} style={styles.single}>
           {label}
         </AppText>
       )}
     </Pressable>
   );
 };
+
+// 버튼 글자는 항상 한 줄. 좁은 화면에서 긴 말(예: 일본어 "キャンセル")은 두 줄로 꺾이는 대신 이 비율까지 작아진다(앱 전용, Estimate).
+const FIT_SCALE = 0.75;
 
 const styles = StyleSheet.create({
   root: {
@@ -64,6 +67,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   content: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  label: { flexShrink: 1 },
+  single: { maxWidth: '100%' },
   pressed: { transform: [{ scale: 0.98 }] },
   // 비활성 상태는 디자인에 없다(Estimate).
   disabled: { opacity: 0.3 },

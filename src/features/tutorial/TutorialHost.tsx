@@ -13,7 +13,7 @@ import { QuickOptions } from '@/features/tasks/components/QuickOptions';
 import type { Importance } from '@/features/tasks/types';
 import { formatClock12 } from '@/lib/time';
 import { useHydrated } from '@/lib/useHydrated';
-import { layout, radii, useColors } from '@/theme';
+import { keepWordsOnWeb, layout, radii, useColors } from '@/theme';
 
 // 처음 쓰는 사용자에게 한 번 보여 주는 사용 방법 안내(사용자 요청: UI를 최소한으로 — 번호·표시·팁 없이).
 // 화면에 있는 것: 위의 얇은 진행 막대 + [건너뛰기] 글자, 가운데 그림 하나, 그 아래 제목 한 줄 + 설명 한 줄, 아래 [이전][다음].
@@ -106,7 +106,7 @@ const BreakSlide = () => {
         value={style}
         onChange={setStyle}
       />
-      <AppText variant="subtitle" color="textSecondary" style={styles.centerText}>
+      <AppText variant="subtitle" color="textSecondary" style={[styles.centerText, keepWordsOnWeb()]}>
         {t('break.total', { duration: t('fmt.min', { n: style === 'focus' ? 15 : style === 'balanced' ? 25 : 40 }) })}
       </AppText>
     </View>
@@ -157,7 +157,7 @@ const StartSlide = () => {
         {t('tut.sampleTask')}
       </AppText>
       <Animated.View style={[styles.startHint, { opacity: pulse }]}>
-        <AppText variant="subtitle" color="onCardMuted" style={styles.centerText}>
+        <AppText variant="subtitle" color="onCardMuted" style={[styles.centerText, keepWordsOnWeb()]}>
           {t('card.tapHint')}
         </AppText>
       </Animated.View>
@@ -302,10 +302,10 @@ export const TutorialHost = () => {
             <Illustration />
           </View>
           <View style={styles.caption}>
-            <AppText variant="heading" style={styles.centerText}>
+            <AppText variant="heading" style={[styles.centerText, keepWordsOnWeb()]}>
               {title}
             </AppText>
-            <AppText variant="body" color="textSecondary" style={styles.centerText}>
+            <AppText variant="body" color="textSecondary" style={[styles.centerText, keepWordsOnWeb()]}>
               {desc}
             </AppText>
           </View>
@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 16, gap: 32 },
   illustration: { alignSelf: 'stretch' },
   caption: { gap: 8, alignItems: 'center' },
-  centerText: { textAlign: 'center', ...(Platform.OS === 'web' ? ({ wordBreak: 'keep-all' } as object) : null) },
+  centerText: { textAlign: 'center' },
   stack: { gap: 16 },
   controls: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', paddingTop: 8 },
   prev: { width: 104 },

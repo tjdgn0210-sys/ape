@@ -17,7 +17,9 @@
 - 기준 프레임 393x852, 원본 `assets/design/*.svg`. 좌우 여백 24.
 - **상자·테두리·구분선·채운 칩 없는 흑백.** 강조는 한 화면에 하나(제목 + 가장 큰 값 + 검은 주 버튼). 회색은 3단계(`textSecondary` #777 / `textTertiary` #888 / `textMuted` #AAA). 선택은 글자색(고른 것 진하게)으로 표시한다. 색은 의미가 있을 때만: 빨강 = 위험·삭제, 초록 = 시작 성공.
 - 색은 `src/theme/colors.ts`의 `palettes`(light/dark)에서 이름으로 고르고 `useColors()`로 읽는다. 새 색은 두 팔레트에 모두 추가한다. 다크 모드 색은 디자인이 없어 임의 값(Estimate).
-- 폰트: IBM Plex Sans KR Bold(`_layout.tsx`, `typography.ts`). 글자 크기 설정(0.9~1.25배)은 `AppText`·`TextField`가 곱한다.
+- 폰트: IBM Plex Sans KR Bold(`_layout.tsx`, `typography.ts`). 글자 크기 설정(0.9~1.25배)은 `AppText`·`TextField`가 곱한다. **일본어·중국어는 이 글꼴에 글자가 없어서 기기 기본 글꼴의 굵은 굵기를 쓴다**(`scaledTypography`, 실제 기기 모양은 미확인: Estimate).
+- 어느 언어에서도 줄이 어색하게 꺾이지 않게: 화면 제목 아래 보조 글(계획표·달력의 연속 기록)은 제목 옆이 아니라 **제목 아래 한 줄**로 둔다. 버튼 글자는 항상 한 줄이고 자리가 모자라면 작아진다(`Button`, 앱 전용). 되묻는 창은 폭 360 미만에서 여백을 줄인다. 새 문구는 4개 언어 모두 320 폭에서 잘리지 않는지 본다.
+- 문구는 친절하게: "~해야 해요 / must / 必须" 같은 딱딱한 말 대신 "~해 주세요 / Please ~ / 请~"로 쓴다. 대신 짧게.
 - 아이콘은 `src/components/ui/iconPaths.ts`의 선 아이콘. 진화 단계 그림은 `assets/icons/`(검은 실루엣, `StageIcon`의 `tint`로 색).
 - 넓은 화면은 가운데 최대 폭 520pt(`MAX_APP_WIDTH`). 웹 HTML 템플릿은 `public/index.html`.
 

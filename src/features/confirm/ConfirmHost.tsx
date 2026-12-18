@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AppText, Button } from '@/components/ui';
 import { StageIcon } from '@/features/history/components/StageIcon';
@@ -19,6 +19,8 @@ export const ConfirmHost = () => {
   const request = useConfirmStore((state) => state.request);
   const close = useConfirmStore((state) => state.close);
   const colors = useColors();
+  // 좁은 화면(360 미만)에서는 여백을 줄여 버튼 두 개가 나란히 들어갈 자리를 만든다(예: 일본어 "キャンセル").
+  const narrow = useWindowDimensions().width < 360;
   // 닫히는 동안에도 내용이 보이도록 마지막 요청을 들고 있는다.
   const [shown, setShown] = useState<ConfirmRequest | null>(request);
   const [appear] = useState(() => new Animated.Value(0));
@@ -51,11 +53,11 @@ export const ConfirmHost = () => {
 
   return (
     <Modal transparent visible animationType="none" onRequestClose={() => (cancel !== undefined ? press(cancel) : close())}>
-      <Animated.View style={[styles.backdrop, { backgroundColor: colors.overlay, opacity: appear }]}>
+      <Animated.View style={[styles.backdrop, narrow && styles.backdropNarrow, { backgroundColor: colors.overlay, opacity: appear }]}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel={t('common.close')} onPress={() => cancel !== undefined && press(cancel)} />
         <Animated.View
           accessibilityViewIsModal
-          style={[styles.card, { backgroundColor: colors.background, transform: [{ scale }] }]}
+          style={[styles.card, narrow && styles.cardNarrow, { backgroundColor: colors.background, transform: [{ scale }] }]}
         >
           <StageIcon stage={LAST_STAGE} imageSize={imageSizeForInkHeight(LAST_STAGE, ICON_HEIGHT)} />
           <AppText variant="heading" style={styles.title}>
@@ -98,6 +100,8 @@ export const ConfirmHost = () => {
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'center', paddingHorizontal: 28 },
   card: { borderRadius: radii.card, paddingHorizontal: 22, paddingTop: 24, paddingBottom: 20 },
+  backdropNarrow: { paddingHorizontal: 16 },
+  cardNarrow: { paddingHorizontal: 18 },
   title: { marginTop: 14 },
   message: { marginTop: 6 },
   buttons: { marginTop: 22, gap: 10 },

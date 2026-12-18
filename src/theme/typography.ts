@@ -1,4 +1,6 @@
-import type { TextStyle } from 'react-native';
+import { Platform, type TextStyle } from 'react-native';
+
+import { currentLanguage } from '@/i18n';
 
 // 흑백 디자인에 맞춰 한글·숫자 모두 IBM Plex Sans KR Bold를 쓴다(@expo-google-fonts/ibm-plex-sans-kr, SIL OFL).
 export const fontFamily = {
@@ -32,7 +34,22 @@ export const typography = {
 
 export type TypographyVariant = keyof typeof typography;
 
-export const scaledTypography = (variant: TypographyVariant, scale: number) => {
+// IBM Plex Sans KR에는 일본어 가나·중국어 간체자가 없다. 그대로 쓰면 그 글자만 기기 기본 글꼴의 "보통" 굵기로 대신 그려져서
+// 제목·버튼까지 가늘어 보이고 굵은 숫자와 섞인다. 그래서 이 두 언어는 글꼴을 지정하지 않고 기기 글꼴의 굵은 굵기로 통일한다.
+// (한국어·영어는 예전 그대로 IBM Plex Sans KR Bold. 실제 기기에서의 모양은 확인하지 못했다: Estimate.)
+const usesSystemFont = () => {
+  const language = currentLanguage();
+  return language === 'ja' || language === 'zh-Hans';
+};
+
+// 웹 미리보기 전용: 한국어·영어는 단어 중간에서 줄이 끊기지 않게 한다(앱은 원래 띄어쓰기에서 줄을 바꾼다).
+// 일본어·중국어는 띄어쓰기가 없어서 keep-all이면 줄이 아예 안 바뀌고 글자가 잘리므로 걸지 않는다.
+export const keepWordsOnWeb = (): object | null => (Platform.OS === 'web' && !usesSystemFont() ? { wordBreak: 'keep-all' } : null);
+
+type ScaledTypography = Pick<TextStyle, 'fontFamily' | 'fontWeight'> & { fontSize: number; lineHeight: number };
+
+export const scaledTypography = (variant: TypographyVariant, scale: number): ScaledTypography => {
   const base = typography[variant];
-  return { fontFamily: base.fontFamily, fontSize: base.fontSize * scale, lineHeight: base.lineHeight * scale };
+  const size = { fontSize: base.fontSize * scale, lineHeight: base.lineHeight * scale };
+  return usesSystemFont() ? { fontWeight: '700', ...size } : { fontFamily: base.fontFamily, ...size };
 };

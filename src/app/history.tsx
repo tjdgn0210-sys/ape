@@ -122,15 +122,15 @@ const HistoryScreen = () => {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-        <View style={styles.titleRow}>
-          <AppText variant="headline">{t('history.title')}</AppText>
-          {/* 연속으로 제때 시작한 날(사용자 요청: 긍정 피드백). 0일이면 숨긴다. */}
-          {streakLabel !== null ? (
-            <AppText variant="caption" color="textSecondary" style={styles.streakLabel}>
-              {streakLabel}
-            </AppText>
-          ) : null}
-        </View>
+        <AppText variant="headline" numberOfLines={1} style={styles.title}>
+          {t('history.title')}
+        </AppText>
+        {/* 연속으로 제때 시작한 날(사용자 요청: 긍정 피드백). 0일이면 숨긴다. 제목 옆이 아니라 아래 한 줄(긴 언어에서 제목이 꺾이지 않게). */}
+        {streakLabel !== null ? (
+          <AppText variant="caption" color="textSecondary" style={styles.streakLabel}>
+            {streakLabel}
+          </AppText>
+        ) : null}
         <View style={styles.strip}>
           <EvolutionStrip failures={failCount} pending={pendingInMonth === 1} perfect={perfectMonth} />
         </View>
@@ -175,8 +175,8 @@ const HistoryScreen = () => {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   body: { flex: 1, paddingHorizontal: layout.screenMargin },
-  streakLabel: { flexShrink: 1, textAlign: 'right', marginLeft: 12 },
-  titleRow: { marginTop: 20, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  title: { marginTop: 20 },
+  streakLabel: { marginTop: 4 },
   strip: { marginTop: 12 },
   calendar: { marginTop: 9 },
   divider: { marginTop: 14 },
