@@ -1,25 +1,34 @@
 import { t, useLanguage } from '@/i18n';
 import { useRouter } from 'expo-router';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppHeader, AppText, Button, Screen } from '@/components/ui';
+import { showConfirm } from '@/features/confirm/confirmStore';
+import { useFrequentStore } from '@/features/frequent/frequentStore';
 import { failuresIn, monthKeyOf } from '@/features/history/evolution';
 import { useHistoryStore } from '@/features/history/historyStore';
 import { recoveryLeftOf, streakLabelOf, streakOf, todayStateOf } from '@/features/history/streak';
 import { settleStalePlan } from '@/features/history/useSettlement';
 import { MainTabs } from '@/features/navigation/MainTabs';
+import { APPEND_MIN_MINUTES, appendSlotOf, appendTask, canAppend } from '@/features/schedule/appendTask';
+import { AUTO_MIN_BREAK } from '@/features/schedule/buildSchedule';
+import { AddTaskRow } from '@/features/schedule/components/AddTaskRow';
 import { CompletedRow } from '@/features/schedule/components/CompletedRow';
 import { CurrentCard } from '@/features/schedule/components/CurrentCard';
 import { ExcludedNotice } from '@/features/schedule/components/ExcludedNotice';
 import { MissedNotice } from '@/features/schedule/components/MissedNotice';
 import { TimelineRow } from '@/features/schedule/components/TimelineRow';
 import { usePlanStore } from '@/features/schedule/planStore';
+import { usePrefsStore } from '@/features/schedule/prefsStore';
 import { missedTasks, resolveNow, upcomingItems } from '@/features/schedule/resolveNow';
 import type { PlanTaskItem } from '@/features/schedule/types';
 import { useNow } from '@/features/schedule/useNow';
+import { TaskSheet } from '@/features/tasks/components/TaskSheet';
+import { useTaskStore } from '@/features/tasks/taskStore';
+import { DEFAULT_FORM, type TaskForm } from '@/features/tasks/types';
 import { useHydrated } from '@/lib/useHydrated';
-import { dateKeyOf, formatClock, formatDateLabel, secondOfDayOf } from '@/lib/time';
+import { dateKeyOf, formatClock, formatDateLabel, formatDuration, minuteOfDayOf, secondOfDayOf } from '@/lib/time';
 
 // 세로 막대 색(사용자 요청): 다음 일정에 가까울수록 진하고(검정), 멀리 남은 일정일수록 연하다. 3단계 이후는 가장 연한 색 유지.
 
@@ -50,6 +59,50 @@ const ScheduleScreen = () => {
   const nowSec = secondOfDayOf(now);
   const todayKey = dateKeyOf(now);
   const isToday = plan !== null && plan.dateKey === todayKey;
+
+  // ── 계획표 맨 뒤에 할 일 하나 바로 붙이기(사용자 결정: 계획 바꾸기 횟수를 세지 않는다. appendTask.ts)
+  // 사이 쉬는 시간은 3단계에서 마지막에 쓴 설정을 따른다: 직접 = 정한 길이, 자동 = 최소 5분.
+  const breakMode = usePrefsStore((state) => state.breakMode);
+  const manualBreakMin = usePrefsStore((state) => state.manualBreakMin);
+  const appendBreakMin = breakMode === 'manual' ? manualBreakMin : AUTO_MIN_BREAK;
+  const slot = useMemo(() => (plan === null || !isToday ? null : appendSlotOf(plan, Math.floor(nowSec / 60), appendBreakMin)), [plan, isToday, nowSec, appendBreakMin]);
+  // 시트의 처음 값은 열 때 한 번만 정한다(매초 다시 그려도 쓰던 글이 지워지지 않게).
+  const [appendSheet, setAppendSheet] = useState<{ open: boolean; initial: TaskForm }>({ open: false, initial: DEFAULT_FORM });
+  const showAppendFull = (windowEndMin: number) =>
+    showConfirm(t('append.fullTitle'), t('append.fullBody', { time: formatClock(windowEndMin) }), [{ text: t('common.ok') }]);
+  const openAppend = () => {
+    if (slot === null) return;
+    if (!canAppend(slot)) {
+      showAppendFull(slot.windowEndMin);
+      return;
+    }
+    // 기본 30분이 안 들어가면 들어가는 가장 긴 길이(5분 단위)로 시작한다.
+    const minutes = Math.max(APPEND_MIN_MINUTES, Math.min(DEFAULT_FORM.minutes, Math.floor(slot.maxMinutes / 5) * 5));
+    setAppendSheet({ open: true, initial: { ...DEFAULT_FORM, minutes } });
+  };
+  const saveAppend = ({ title, importance, minutes }: TaskForm) => {
+    // 시트를 열어 둔 사이 시간이 흘렀을 수 있어서 누른 순간의 계획·시각으로 자리를 다시 잰다.
+    const current = usePlanStore.getState().plan;
+    const pressed = new Date();
+    setAppendSheet((prev) => ({ ...prev, open: false }));
+    if (current === null || current.dateKey !== dateKeyOf(pressed)) return;
+    const fresh = appendSlotOf(current, minuteOfDayOf(pressed), appendBreakMin);
+    if (minutes > fresh.maxMinutes) {
+      showAppendFull(fresh.windowEndMin);
+      return;
+    }
+    // 시간이 모자라 뺐던 일을 같은 이름으로 다시 넣으면 할 일 목록에 또 만들지 않고 그 할 일을 쓴다.
+    const { tasks, addTask, updateTask } = useTaskStore.getState();
+    const planned = new Set(current.items.flatMap((item) => (item.kind === 'task' ? [item.taskId] : [])));
+    const draft = { title, importance, minutes };
+    const existing = tasks.find((task) => task.title === title && !planned.has(task.id));
+    if (existing !== undefined) updateTask(existing.id, draft);
+    const taskId = existing?.id ?? addTask(draft);
+    const next = appendTask(current, { taskId, ...draft }, fresh);
+    if (next === null) return;
+    usePlanStore.getState().setPlan(next);
+    useFrequentStore.getState().record(draft);
+  };
 
   const records = useHistoryStore((state) => state.records);
   // UX-06A: 한 번이라도 제때 시작에 성공한 적이 있는지(지난 기록 또는 오늘 계획에서). 읽기만 하고 아무것도 저장하지 않는다.
@@ -181,22 +234,22 @@ const ScheduleScreen = () => {
         ) : null}
 
         {/* 휴식 줄은 목록에서 뺀다(할 일만 보이게 단순화). 지금이 휴식이면 위 카드에 보인다. */}
+        {/* 목록 맨 끝에는 늘 [+ 할 일 추가] 줄이 있다: 계획표 맨 뒤에 하나를 바로 붙인다(다음 일정이 없으면 이 줄만). */}
         {view.upcoming.some((item) => item.kind === 'task') ? (
-          <>
-            <AppText variant="itemTitle" style={styles.section}>
-              {t('schedule.next')}
-            </AppText>
-            <View style={styles.rows}>
-              {view.upcoming.filter((item) => item.kind === 'task').map((item, index) => (
-                <TimelineRow
-                  key={`${item.kind}-${item.startMin}`}
-                  item={item}
-                  primary={index === 0}
-                />
-              ))}
-            </View>
-          </>
+          <AppText variant="itemTitle" style={styles.section}>
+            {t('schedule.next')}
+          </AppText>
         ) : null}
+        <View style={view.upcoming.some((item) => item.kind === 'task') ? styles.rows : styles.section}>
+          {view.upcoming.filter((item) => item.kind === 'task').map((item, index) => (
+            <TimelineRow
+              key={`${item.kind}-${item.startMin}`}
+              item={item}
+              primary={index === 0}
+            />
+          ))}
+          <AddTaskRow label={t('append.cta')} onPress={openAppend} />
+        </View>
 
         {view.missed.length > 0 ? (
           <>
@@ -224,6 +277,16 @@ const ScheduleScreen = () => {
 
       </ScrollView>
 
+      <TaskSheet
+        visible={appendSheet.open}
+        initial={appendSheet.initial}
+        isNew
+        onClose={() => setAppendSheet((prev) => ({ ...prev, open: false }))}
+        onSave={saveAppend}
+        saveLabel={t('common.add')}
+        slotNote={slot === null ? undefined : t('append.slot', { time: formatClock(slot.startMin), duration: formatDuration(slot.maxMinutes) })}
+        maxMinutes={slot?.maxMinutes}
+      />
     </Screen>
   );
 };

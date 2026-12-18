@@ -8,7 +8,8 @@ import type { Task, TaskDraft } from './types';
 
 type TaskState = {
   tasks: Task[];
-  addTask: (draft: TaskDraft, routineId?: string) => void;
+  // 새 할 일의 id를 돌려준다(계획표 맨 뒤에 바로 붙일 때 쓴다).
+  addTask: (draft: TaskDraft, routineId?: string) => string;
   // routineId: 생략 = 그대로, null = 반복에서 떼기
   updateTask: (id: string, draft: TaskDraft, routineId?: string | null) => void;
   removeTask: (id: string) => void;
@@ -22,8 +23,11 @@ export const useTaskStore = create<TaskState>()(
   persist(
     (set) => ({
       tasks: [],
-      addTask: (draft, routineId) =>
-        set((state) => ({ tasks: [...state.tasks, { id: createId(), ...draft, ...(routineId ? { routineId } : {}) }] })),
+      addTask: (draft, routineId) => {
+        const id = createId();
+        set((state) => ({ tasks: [...state.tasks, { id, ...draft, ...(routineId ? { routineId } : {}) }] }));
+        return id;
+      },
       updateTask: (id, draft, routineId) =>
         set((state) => ({
           tasks: state.tasks.map((task) => {
