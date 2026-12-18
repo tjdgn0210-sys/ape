@@ -1,10 +1,10 @@
 import { t } from '@/i18n';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Icon } from '@/components/ui';
-import { useColors } from '@/theme';
+import { keepWordsOnWeb, useColors } from '@/theme';
 
 type StepHeaderProps = {
   step: 1 | 2 | 3;
@@ -55,12 +55,12 @@ export const StepHeader = ({ step, title, quiet = false, note }: StepHeaderProps
         </Pressable>
       </View>
       <View style={styles.titleRow}>
-        {/* 긴 제목이 두 줄로 넘어갈 때 단어 중간에서 끊기지 않게 한다(웹 전용, 앱은 원래 띄어쓰기에서 줄바꿈). */}
-        <AppText variant={quiet ? 'body' : 'display'} color={quiet ? 'textTertiary' : 'ink'} style={styles.title}>
+        {/* 긴 제목이 두 줄로 넘어갈 때 단어 중간에서 끊기지 않게 한다(keepWordsOnWeb). */}
+        <AppText variant={quiet ? 'body' : 'display'} color={quiet ? 'textTertiary' : 'ink'} style={[styles.title, keepWordsOnWeb()]}>
           {title}
         </AppText>
         {note !== undefined ? (
-          <AppText variant="body" color="textSecondary">
+          <AppText variant="body" color="textSecondary" numberOfLines={1} style={styles.note}>
             {note}
           </AppText>
         ) : null}
@@ -79,6 +79,8 @@ const styles = StyleSheet.create({
   segment: { flex: 1, height: 5, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 5, borderRadius: 3 },
   gear: { width: 28, height: 36, alignItems: 'flex-end', justifyContent: 'center' },
-  title: { flexShrink: 1, ...(Platform.OS === 'web' ? ({ wordBreak: 'keep-all' } as object) : null) },
+  title: { flexShrink: 1 },
+  // 오른쪽 값(예: "Total 4 hr")은 줄어들거나 꺾이지 않는다. 긴 제목 쪽이 줄을 바꾼다.
+  note: { flexShrink: 0, marginLeft: 12 },
   titleRow: { marginTop: 18, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
 });

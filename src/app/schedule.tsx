@@ -174,24 +174,21 @@ const ScheduleScreen = () => {
     <Screen bottomBar={<MainTabs active="schedule" />}>
       <AppHeader onPressCalendar={() => router.push('/history')} />
       <ScrollView showsVerticalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.content}>
-        <View style={styles.dateRow}>
-          <AppText variant="caption" color="dateText">
-            {formatDateLabel(now)}
+        {/* 날짜 → 제목 → 연속 기록 순으로 한 줄씩. 옆으로 나란히 두면 긴 언어에서 날짜·제목이 두 줄로 꺾인다. */}
+        <AppText variant="caption" color="dateText" numberOfLines={1} style={styles.date}>
+          {formatDateLabel(now)}
+        </AppText>
+        <AppText variant="headline" style={styles.title}>
+          {t('schedule.title')}
+        </AppText>
+        {/* 연속으로 제때 시작한 날(달력 화면과 같은 값). 0일이면 숨긴다. */}
+        {streakLabel !== null ? (
+          <AppText variant="caption" color="textSecondary" style={styles.streakLabel}>
+            {streakLabel}
           </AppText>
-          {/* 연속으로 제때 시작한 날(달력 화면과 같은 값). 0일이면 숨긴다. */}
-          {streakLabel !== null ? (
-            <AppText variant="caption" color="textSecondary" style={styles.streakLabel}>
-              {streakLabel}
-            </AppText>
-          ) : null}
-        </View>
-        <View style={styles.titleRow}>
-          <AppText variant="headline" style={styles.title}>
-            {t('schedule.title')}
-          </AppText>
-        </View>
+        ) : null}
 
-        <View style={styles.card}>
+        <View style={[styles.card, streakLabel !== null && styles.cardAfterStreak]}>
           <CurrentCard
             state={view.state}
             nowSec={nowSec}
@@ -295,13 +292,14 @@ const styles = StyleSheet.create({
   // 화면 여백만큼 밖으로 넓혀 두고 안쪽 여백으로 되돌린다. 그래야 여백 밖으로 나온 글자(다음 일정)가 잘리지 않는다.
   scroll: { flex: 1, marginHorizontal: -24 },
   content: { paddingHorizontal: 24, paddingBottom: 24 },
-  streakLabel: { flexShrink: 1, textAlign: 'right', marginLeft: 12 },
-  dateRow: { marginTop: 22, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  titleRow: { marginTop: 3, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { flexShrink: 1 },
+  date: { marginTop: 22 },
+  title: { marginTop: 3 },
+  streakLabel: { marginTop: 4 },
   missedNotice: { marginTop: 14 },
   // 완료 효과의 유인원이 아래 목록 위로 떨어지도록 앞에 그린다.
   card: { marginTop: 49, zIndex: 10 },
+  // 연속 기록 줄(한 줄 20pt)이 있으면 그만큼 줄여 카드 위치가 거의 같게.
+  cardAfterStreak: { marginTop: 29 },
   // 디자인: "다음 일정" 글자는 화면 여백보다 7pt 바깥(x=17)에서 시작한다.
   section: { marginTop: 36 },
   rows: { marginTop: 6 },

@@ -46,7 +46,7 @@ export const TextField = ({ trailing, size = 'default', inputRef, placeholder, .
             <Text
               numberOfLines={1}
               maxFontSizeMultiplier={1.2}
-              style={{ color: colors.textMuted, fontFamily: typography.fontFamily, fontSize: typography.fontSize * PLACEHOLDER_SCALE, lineHeight: typography.lineHeight * PLACEHOLDER_SCALE }}
+              style={{ color: colors.textMuted, fontFamily: typography.fontFamily, fontWeight: typography.fontWeight, fontSize: typography.fontSize * PLACEHOLDER_SCALE, lineHeight: typography.lineHeight * PLACEHOLDER_SCALE }}
             >
               {placeholder}
             </Text>

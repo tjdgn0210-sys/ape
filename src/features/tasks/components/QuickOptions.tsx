@@ -108,7 +108,8 @@ const styles = StyleSheet.create({
   root: { gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
   label: { width: 72 },
-  labelNarrow: { width: 52 },
+  // 좁은 화면에서도 "걸리는 시간"·"かかる時間"이 한 줄에 들어가는 너비(Estimate)
+  labelNarrow: { width: 64 },
   control: { flex: 1 },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   value: { flex: 1, textAlign: 'center' },
