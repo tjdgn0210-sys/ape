@@ -50,6 +50,9 @@ export type Plan = {
   carried?: CarriedTask[];
   // 오늘 계획을 다시 만든 횟수(처음 만들 때는 0). MAX_REBUILDS_PER_DAY번까지만 바꿀 수 있다.
   rebuilds?: number;
+  // 1단계에서 정한 종료 시각(하루 중 분). 계획표 맨 뒤에 할 일을 붙일 때 남은 자리를 재는 기준이다(appendTask.ts).
+  // 이 값이 생기기 전에 만든 계획에는 없다.
+  windowEndMin?: number;
 };
 
 export type CarriedTask = {

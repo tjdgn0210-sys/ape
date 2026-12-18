@@ -120,6 +120,8 @@ const BreakStep = () => {
       ...(carried.length > 0 ? { carried } : {}),
       // 오늘 계획을 바꾼 횟수(처음 만들 때는 0). 하루 MAX_REBUILDS_PER_DAY번까지만 바꿀 수 있다.
       rebuilds: previous !== null && previous.dateKey === pressKey ? (previous.rebuilds ?? 0) + 1 : 0,
+      // 나중에 계획표 맨 뒤에 할 일을 붙일 때 남은 자리를 재는 기준(1단계에서 정한 종료 시각).
+      windowEndMin: endMin,
     });
     router.replace('/schedule');
     // REM-01(사용자 승인): 2단계 "시간이 모자라요"에서 이미 [진행]으로 확인한 일은 다시 묻지 않는다.

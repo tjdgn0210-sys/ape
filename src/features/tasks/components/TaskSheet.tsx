@@ -30,6 +30,12 @@ type TaskSheetProps = {
   // 설정 화면의 반복 할 일 편집: 반복 요일 칸을 보여 주고, 요일을 꼭 골라야 저장된다.
   // 반복은 설정에서만 정한다(사용자 요청). 할 일 화면의 시트에는 반복 칸이 없다.
   requireDays?: boolean;
+  // 계획표 맨 뒤에 붙일 때: 걸리는 시간 아래에 보여 줄 한 줄("15:36 시작 · 최대 45분")과 넣을 수 있는 가장 긴 길이(분).
+  // 길이가 이보다 길면 그 줄이 빨갛게 바뀌고 저장할 수 없다.
+  slotNote?: string;
+  maxMinutes?: number;
+  // 저장 버튼 글자(기본 "저장")
+  saveLabel?: string;
 };
 
 const HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
@@ -42,7 +48,7 @@ type Step = 'title' | 'details';
 // 2단계 내용이 길어도 화면 위쪽 여유를 남기고 스크롤된다.
 const DETAILS_MAX_HEIGHT = Dimensions.get('window').height * 0.62;
 
-export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, requireDays = false }: TaskSheetProps) => {
+export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, requireDays = false, slotNote, maxMinutes, saveLabel }: TaskSheetProps) => {
   const [draft, setDraft] = useState<TaskForm>(initial);
   const [step, setStep] = useState<Step>(isNew ? 'title' : 'details');
 
@@ -63,7 +69,8 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
   }, [visible, step]);
 
   const hasTitle = draft.title.trim().length > 0;
-  const canSave = hasTitle && (!requireDays || draft.days.length > 0);
+  const tooLong = maxMinutes !== undefined && draft.minutes > maxMinutes;
+  const canSave = hasTitle && (!requireDays || draft.days.length > 0) && !tooLong;
   const everyDay = draft.days.length === ALL_DAYS.length;
 
   const toDetails = () => {
@@ -135,6 +142,11 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
           {t('sheet.duration')}
         </AppText>
         <DurationPicker minutes={draft.minutes} onChange={(minutes) => setDraft((prev) => ({ ...prev, minutes }))} />
+        {slotNote !== undefined ? (
+          <AppText variant="subtitle" color={tooLong ? 'danger' : 'textSecondary'} accessibilityLiveRegion="polite" style={styles.slotNote}>
+            {slotNote}
+          </AppText>
+        ) : null}
       </View>
 
       {requireDays ? (
@@ -176,7 +188,7 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
       ) : null}
       </ScrollView>
 
-      <Button label={t('common.save')} disabled={!canSave} onPress={() => onSave({ ...draft, title: draft.title.trim() })} style={styles.save} />
+      <Button label={saveLabel ?? t('common.save')} disabled={!canSave} onPress={() => onSave({ ...draft, title: draft.title.trim() })} style={styles.save} />
       {onDelete !== undefined ? (
         <Pressable accessibilityRole="button" accessibilityLabel={t('common.delete')} onPress={onDelete} hitSlop={HIT_SLOP} style={styles.delete}>
           <AppText variant="subtitle" color="danger">
@@ -199,6 +211,7 @@ const styles = StyleSheet.create({
   sectionLabel: { marginTop: 16, marginBottom: 2 },
   chips: { marginTop: 9 },
   durationCard: { marginTop: 18 },
+  slotNote: { marginTop: 14, textAlign: 'center' },
   repeatHeader: { marginTop: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   save: { marginTop: 18 },
   delete: { alignSelf: 'center', marginTop: 12, paddingVertical: 6, paddingHorizontal: 20 },
