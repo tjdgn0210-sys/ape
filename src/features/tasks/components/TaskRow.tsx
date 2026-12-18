@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Icon } from '@/components/ui';
 import { formatDuration } from '@/lib/time';
@@ -30,6 +30,20 @@ export const TaskRow = ({ task, onPress, onLongPress }: TaskRowProps) => (
       {formatDuration(task.minutes)}
     </AppText>
   </Pressable>
+);
+
+// 오늘 이미 제때 시작한 일: 초록 체크 + 흐린 글자. 성공으로 정해져 새 계획에 다시 들어가지 않으므로 누를 수 없다.
+// (자리·크기는 아래쪽 회색 반복 할 일 줄과 같다.)
+export const StartedTaskRow = ({ task }: { task: Task }) => (
+  <View style={styles.row} accessible accessibilityLabel={t('day.taskA11y', { title: task.title, status: t('day.statusDone') })}>
+    <Icon name="checkmark" size={16} color="doneText" />
+    <AppText variant="title" color="textMuted" numberOfLines={1} style={styles.title}>
+      {task.title}
+    </AppText>
+    <AppText variant="body" color="textMuted">
+      {formatDuration(task.minutes)}
+    </AppText>
+  </View>
 );
 
 const styles = StyleSheet.create({

@@ -1,4 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { dateKeyOf, minuteOfDayOf } from '@/lib/time';
 
@@ -8,6 +10,8 @@ import type { TimeDraft } from './types';
 type DraftState = TimeDraft & {
   // 이 시간을 정한(또는 기본값으로 만든) 날. 날짜가 바뀌면 1단계에서 기본값으로 다시 맞춘다(BUG-01).
   dateKey: string;
+  // 사용자가 정한 시간인지(시간을 고쳤거나 1단계 [다음]을 눌렀다). 기본값 그대로면 false.
+  chosen: boolean;
   // 2단계 "시간이 모자라요"에서 [진행]으로 이미 확인한, 계획에서 빠지는 할 일 제목(REM-01).
   // 3단계에서 계획을 만들 때 여기 없는 일이 새로 빠질 때만 다시 알린다.
   acknowledgedExcluded: string[];
@@ -17,15 +21,45 @@ type DraftState = TimeDraft & {
   setAcknowledgedExcluded: (titles: string[]) => void;
 };
 
-// 계획을 만드는 동안만 쓰는 값이라 저장하지 않는다(앱을 다시 켜면 처음부터).
-export const useDraftStore = create<DraftState>()((set) => ({
-  ...defaultTimeDraft(minuteOfDayOf(new Date())),
-  dateKey: dateKeyOf(new Date()),
-  acknowledgedExcluded: [],
-  setDraft: ({ startMin, endMin }) => set({ startMin, endMin, dateKey: dateKeyOf(new Date()) }),
-  resetToDefault: (now) => set({ ...defaultTimeDraft(minuteOfDayOf(now)), dateKey: dateKeyOf(now) }),
-  setAcknowledgedExcluded: (titles) => set({ acknowledgedExcluded: titles }),
-}));
+type SavedDraft = TimeDraft & Pick<DraftState, 'dateKey' | 'chosen'>;
+
+// 저장해 둔 시간을 다시 쓸지 정한다: 사용자가 정한 값이고, 같은 날이며, 종료 시각이 아직 안 지났을 때만.
+// (오늘 계획을 고치려고 앱을 다시 켰을 때 "지금부터 4시간"으로 돌아가 종료 시각을 또 맞춰야 하던 문제.)
+// 기본값 그대로였거나 날짜가 바뀌었거나 종료가 지났으면 버리고 지금 기준 기본값으로 시작한다.
+export const keepsSavedDraft = (saved: Partial<SavedDraft> | null | undefined, now: Date): saved is SavedDraft =>
+  saved != null &&
+  saved.chosen === true &&
+  typeof saved.startMin === 'number' &&
+  typeof saved.endMin === 'number' &&
+  saved.dateKey === dateKeyOf(now) &&
+  saved.endMin > minuteOfDayOf(now);
+
+// 1단계에서 정한 시간. 사용자가 정한 값은 그날 안에는 앱을 껐다 켜도 남는다(keepsSavedDraft).
+export const useDraftStore = create<DraftState>()(
+  persist(
+    (set) => ({
+      ...defaultTimeDraft(minuteOfDayOf(new Date())),
+      dateKey: dateKeyOf(new Date()),
+      chosen: false,
+      acknowledgedExcluded: [],
+      setDraft: ({ startMin, endMin }) => set({ startMin, endMin, dateKey: dateKeyOf(new Date()), chosen: true }),
+      resetToDefault: (now) => set({ ...defaultTimeDraft(minuteOfDayOf(now)), dateKey: dateKeyOf(now), chosen: false }),
+      setAcknowledgedExcluded: (titles) => set({ acknowledgedExcluded: titles }),
+    }),
+    {
+      name: 'yuinwon.draft',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: ({ startMin, endMin, dateKey, chosen }): SavedDraft => ({ startMin, endMin, dateKey, chosen }),
+      // 다시 쓸 수 없는 저장값은 합치지 않는다(지금 기준 기본값 그대로).
+      merge: (persisted, current) => {
+        const saved = persisted as Partial<SavedDraft> | null | undefined;
+        return keepsSavedDraft(saved, new Date())
+          ? { ...current, startMin: saved.startMin, endMin: saved.endMin, dateKey: saved.dateKey, chosen: true }
+          : current;
+      },
+    },
+  ),
+);
 
 // 앱을 켜 둔 채 시간이 지나 다시 열면, 예전에 정한 종료 시간이 이미 지났거나 날짜가 바뀌어 있을 수 있다(BUG-01).
 // 그러면 [다음]이 "종료 시간은 시작 시간보다 늦어야 해요"로 막히므로 1단계가 보일 때 기본값으로 다시 맞춘다.

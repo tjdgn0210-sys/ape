@@ -1,5 +1,6 @@
 import { useEvolution } from '@/features/history/useEvolution';
 import { useHistoryStore } from '@/features/history/historyStore';
+import { useDraftStore } from '@/features/schedule/draftStore';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { useHydrated } from '@/lib/useHydrated';
 
@@ -7,6 +8,8 @@ import { useHydrated } from '@/lib/useHydrated';
 export const useFlowGate = () => {
   const planHydrated = useHydrated(usePlanStore);
   const historyHydrated = useHydrated(useHistoryStore);
+  // 오늘 정해 둔 시간(1단계)도 읽은 뒤에 그린다. 먼저 그리면 기본값이 잠깐 보였다가 바뀐다.
+  const draftHydrated = useHydrated(useDraftStore);
   const { ended } = useEvolution();
-  return { ready: planHydrated && historyHydrated, ended };
+  return { ready: planHydrated && historyHydrated && draftHydrated, ended };
 };
