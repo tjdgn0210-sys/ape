@@ -6,7 +6,7 @@ import { BottomTabs, type TabItem } from '@/components/ui';
 
 export type MainTabKey = 'tasks' | 'schedule' | 'history';
 
-// 할 일·계획표·기록 탭. 할 일 탭은 항상 "오늘의 계획" 화면(/)으로 간다(시간·할 일·쉬는 시간을 한 화면에서 정한다).
+// 계획 짜기·계획표·달력 탭. 첫 탭(key는 예전 그대로 'tasks')은 시간부터 시작하는 3단계라 이름이 "할 일"이 아니라 "계획 짜기"다. 이 탭은 항상 "오늘의 계획" 화면(/)으로 간다(시간·할 일·쉬는 시간을 한 화면에서 정한다).
 export const MainTabs = ({ active }: { active: MainTabKey }) => {
   const router = useRouter();
 

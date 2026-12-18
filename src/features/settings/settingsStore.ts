@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { ALL_REMINDER_KINDS, type OptionalReminderKind, type ReminderKinds } from '@/features/reminders/reminders';
 import type { ThemeName } from '@/theme/colors';
 
 export type FontSizeName = 'small' | 'normal' | 'large' | 'xlarge';
@@ -44,6 +45,9 @@ type SettingsState = {
   // 저녁 알림(계획을 안 짠 날 정한 시각에 한 번): 켜기/끄기와 시각(하루 중 분, 기본 21:00)
   eveningEnabled: boolean;
   eveningMinute: number;
+  // 할 일 알림 중 켜 둔 종류(시작 5분 전 / 마감 2분 전 / 놓쳤을 때). 시작 시각 알림은 항상 온다. 기본은 모두 켜짐.
+  reminderKinds: ReminderKinds;
+  setReminderKind: (kind: OptionalReminderKind, on: boolean) => void;
   // 처음 쓰는 사용자용 튜토리얼을 봤는지(사용자 요청). 설정에서 다시 볼 수 있다(false로 되돌림).
   tutorialSeen: boolean;
   setTutorialSeen: (seen: boolean) => void;
@@ -57,7 +61,7 @@ type SettingsState = {
 
 type PersistedSettingsState = Pick<
   SettingsState,
-  'theme' | 'fontSize' | 'morningEnabled' | 'morningMinute' | 'eveningEnabled' | 'eveningMinute' | 'tutorialSeen'
+  'theme' | 'fontSize' | 'morningEnabled' | 'morningMinute' | 'eveningEnabled' | 'eveningMinute' | 'reminderKinds' | 'tutorialSeen'
 >;
 
 // 기본값은 켜짐, 오전 9시(Estimate).
@@ -73,6 +77,8 @@ export const useSettingsStore = create<SettingsState>()(
       morningMinute: DEFAULT_MORNING_MINUTE,
       eveningEnabled: true,
       eveningMinute: DEFAULT_EVENING_MINUTE,
+      reminderKinds: ALL_REMINDER_KINDS,
+      setReminderKind: (kind, on) => set((state) => ({ reminderKinds: { ...state.reminderKinds, [kind]: on } })),
       tutorialSeen: false,
       setTutorialSeen: (tutorialSeen) => set({ tutorialSeen }),
       setTheme: (theme) => set({ theme }),
@@ -93,6 +99,7 @@ export const useSettingsStore = create<SettingsState>()(
         morningMinute: state.morningMinute,
         eveningEnabled: state.eveningEnabled,
         eveningMinute: state.eveningMinute,
+        reminderKinds: state.reminderKinds,
         tutorialSeen: state.tutorialSeen,
       }),
     },

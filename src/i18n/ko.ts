@@ -22,6 +22,8 @@ export const ko = {
   'common.break': '휴식',
   'common.on': '켜기',
   'common.off': '끄기',
+  'common.onState': '켜짐',
+  'common.offState': '꺼짐',
 
   // 시각·기간 표기
   'fmt.am': '오전',
@@ -76,7 +78,7 @@ export const ko = {
   'fmt.monthShort.12': '12월',
 
   // 하단 탭·머리글
-  'tabs.tasks': '할 일',
+  'tabs.tasks': '계획 짜기',
   'tabs.schedule': '계획표',
   'tabs.history': '달력',
   'step.a11y': '{step}단계, 모두 3단계',
@@ -232,7 +234,7 @@ export const ko = {
   'append.cta': '할 일 추가',
   'append.slot': '{time} 시작 · 최대 {duration}',
   'append.fullTitle': '더 넣을 자리가 없어요',
-  'append.fullBody': '종료 시간 {time}까지 남은 시간이 없어요.\n더 넣으려면 할 일 탭에서 계획을 바꿔 주세요.',
+  'append.fullBody': '종료 시간 {time}까지 남은 시간이 없어요.\n더 넣으려면 계획 짜기 탭에서 계획을 바꿔 주세요.',
   'excluded.headStarted': '계획에 들어가지 않았어요 · {count}개',
   'excluded.head': '계획에 들어가지 않아요 · {count}개',
   'excluded.reason': '시간이 모자라 중요도가 낮은 일부터 뺐어요',
@@ -330,6 +332,12 @@ export const ko = {
   'settings.eveningTimeTitle': '저녁 알림 시간',
   'settings.eveningTimeA11y': '저녁 알림 시간 {time}',
   'settings.eveningHint': '계획을 안 만든 날 정한 시각에 한 번 알려 줘요.',
+  'settings.taskAlerts': '일정 알림',
+  'settings.alert.lead': '시작 {n}분 전',
+  'settings.alert.warn': '마감 {n}분 전',
+  'settings.alert.miss': '시작을 놓쳤을 때',
+  'settings.alertsHint': '시작 시각 알림은 항상 와요.',
+  'settings.alertA11y': '{label} 알림, {state}',
   'settings.routines': '반복 할 일',
   'settings.addRoutineA11y': '반복 할 일 추가',
   'settings.routinesEmpty': '정한 요일마다 할 일에 저절로 들어가요.',

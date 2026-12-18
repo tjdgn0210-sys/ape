@@ -15,6 +15,7 @@ import {
   WARN_BEFORE_DEADLINE_MIN,
   remindersFor,
   type Reminder,
+  type ReminderKinds,
 } from './reminders';
 
 const CHANNEL_ID = 'reminders';
@@ -79,8 +80,8 @@ const ensureStartCategory = async () => {
   }
 };
 
-// enabled/minute = 아침 계획 알림, eveningEnabled = 계획을 안 짠 날 저녁 알림
-export type MorningSetting = { enabled: boolean; minute: number; endedMonthKey: string | null; eveningEnabled: boolean; eveningMinute: number };
+// enabled/minute = 아침 계획 알림, eveningEnabled = 계획을 안 짠 날 저녁 알림, kinds = 할 일 알림 중 켜 둔 종류
+export type MorningSetting = { enabled: boolean; minute: number; endedMonthKey: string | null; eveningEnabled: boolean; eveningMinute: number; kinds: ReminderKinds };
 
 const contentOf = (reminder: Reminder) => {
   if (reminder.kind === 'lead') return { title: t('notif.leadTitle', { n: REMINDER_LEAD_MIN }), body: t('notif.leadBody', { time: formatClock(reminder.startMin), title: reminder.title }) };
@@ -92,7 +93,7 @@ const contentOf = (reminder: Reminder) => {
 const sync = async (plan: Plan | null, morning: MorningSetting, now: Date) => {
   await Notifications.cancelAllScheduledNotificationsAsync();
 
-  const reminders = plan === null ? [] : remindersFor(plan, now);
+  const reminders = plan === null ? [] : remindersFor(plan, now, morning.kinds);
   const hasTodayPlan = plan !== null && plan.dateKey === dateKeyOf(now);
   const mornings = morningRemindersFor({
     enabled: morning.enabled,

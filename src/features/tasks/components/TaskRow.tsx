@@ -12,7 +12,8 @@ type TaskRowProps = {
   onLongPress: (task: Task) => void;
 };
 
-// 할 일 이름(크고 진하게)과 걸리는 시간(작고 회색)만. 목록은 중요도 높은 순이라 위에 있을수록 중요하다.
+// 할 일 이름(크고 진하게)과 걸리는 시간(작고 회색). 목록은 중요도 높은 순이라 위에 있을수록 중요하다.
+// 중요도는 기본값(보통)이 아닐 때만 시간 앞에 작은 글자로 붙인다("높음 · 30분"): 배지·상자 없이, 보통뿐인 목록은 예전 그대로다.
 export const TaskRow = ({ task, onPress, onLongPress }: TaskRowProps) => (
   <Pressable
     accessibilityRole="button"
@@ -27,7 +28,7 @@ export const TaskRow = ({ task, onPress, onLongPress }: TaskRowProps) => (
     </AppText>
     {task.routineId ? <Icon name="repeat" size={15} color="textMuted" /> : null}
     <AppText variant="body" color="textTertiary">
-      {formatDuration(task.minutes)}
+      {task.importance === 'medium' ? formatDuration(task.minutes) : `${IMPORTANCE_LABEL[task.importance]} · ${formatDuration(task.minutes)}`}
     </AppText>
   </Pressable>
 );

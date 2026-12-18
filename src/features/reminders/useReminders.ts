@@ -19,6 +19,7 @@ export const useReminders = () => {
   const minute = useSettingsStore((state) => state.morningMinute);
   const eveningEnabled = useSettingsStore((state) => state.eveningEnabled);
   const eveningMinute = useSettingsStore((state) => state.eveningMinute);
+  const kinds = useSettingsStore((state) => state.reminderKinds);
   const { ended } = useEvolution();
   // 언어가 바뀌면 같은 id·같은 시각으로 다시 예약해 알림 글자만 새 언어로 바꾼다(중복 없음).
   const language = useLanguage();
@@ -26,6 +27,6 @@ export const useReminders = () => {
 
   useEffect(() => {
     if (!planReady || !settingsReady) return;
-    void syncReminders(plan, { enabled, minute, endedMonthKey, eveningEnabled, eveningMinute });
-  }, [planReady, settingsReady, plan, enabled, minute, endedMonthKey, eveningEnabled, eveningMinute, language]);
+    void syncReminders(plan, { enabled, minute, endedMonthKey, eveningEnabled, eveningMinute, kinds });
+  }, [planReady, settingsReady, plan, enabled, minute, endedMonthKey, eveningEnabled, eveningMinute, kinds, language]);
 };

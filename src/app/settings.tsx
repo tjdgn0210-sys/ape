@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { showConfirm } from '@/features/confirm/confirmStore';
 import { resetAll } from '@/features/settings/resetAll';
 import { AppText, BottomSheet, Button, Icon, Screen, SegmentedControl, Slider } from '@/components/ui';
+import { REMINDER_LEAD_MIN, WARN_BEFORE_DEADLINE_MIN, type OptionalReminderKind } from '@/features/reminders/reminders';
 import { TimePickerSheet } from '@/features/schedule/components/TimePickerSheet';
 import { useFrequentStore } from '@/features/frequent/frequentStore';
 import { useRoutineStore } from '@/features/routines/routineStore';
@@ -36,6 +37,13 @@ const onOff = () =>
     { value: 'off', label: t('common.off') },
   ] as const;
 
+// 할 일 알림 중 끌 수 있는 종류(보이는 순서 = 알림이 오는 순서). 시작 시각 알림은 항상 온다.
+const alertRows = (): readonly { kind: OptionalReminderKind; label: string }[] => [
+  { kind: 'lead', label: t('settings.alert.lead', { n: REMINDER_LEAD_MIN }) },
+  { kind: 'warn', label: t('settings.alert.warn', { n: WARN_BEFORE_DEADLINE_MIN }) },
+  { kind: 'miss', label: t('settings.alert.miss') },
+];
+
 const SettingsScreen = () => {
   // 언어를 바꾸면 이 화면을 다시 그린다.
   const language = useLanguage();
@@ -54,6 +62,8 @@ const SettingsScreen = () => {
   const setEveningEnabled = useSettingsStore((state) => state.setEveningEnabled);
   const eveningMinute = useSettingsStore((state) => state.eveningMinute);
   const setEveningMinute = useSettingsStore((state) => state.setEveningMinute);
+  const reminderKinds = useSettingsStore((state) => state.reminderKinds);
+  const setReminderKind = useSettingsStore((state) => state.setReminderKind);
   const frequentCount = useFrequentStore((state) => state.items.length);
   const clearFrequent = useFrequentStore((state) => state.clear);
   const setTutorialSeen = useSettingsStore((state) => state.setTutorialSeen);
@@ -224,6 +234,35 @@ const SettingsScreen = () => {
       </Pressable>
       <AppText variant="subtitle" color="textSecondary" style={styles.rowHint}>
         {t('settings.eveningHint')}
+      </AppText>
+
+      {/* 할 일 알림: 종류마다 한 줄, 누르면 켜짐/꺼짐이 바뀐다(상태는 색만이 아니라 글자로도 보인다). */}
+      <AppText variant="subtitle" color="textTertiary" style={styles.alertLabel}>
+        {t('settings.taskAlerts')}
+      </AppText>
+      {alertRows().map(({ kind, label }) => {
+        const on = reminderKinds[kind];
+        const state = on ? t('common.onState') : t('common.offState');
+        return (
+          <Pressable
+            key={kind}
+            accessibilityRole="switch"
+            accessibilityLabel={t('settings.alertA11y', { label, state })}
+            accessibilityState={{ checked: on }}
+            onPress={() => setReminderKind(kind, !on)}
+            style={styles.alertRow}
+          >
+            <AppText variant="body" color={on ? 'ink' : 'textTertiary'} numberOfLines={1} style={styles.alertName}>
+              {label}
+            </AppText>
+            <AppText variant="body" color={on ? 'ink' : 'textMuted'}>
+              {state}
+            </AppText>
+          </Pressable>
+        );
+      })}
+      <AppText variant="subtitle" color="textSecondary" style={styles.alertHint}>
+        {t('settings.alertsHint')}
       </AppText>
 
       <View style={styles.sectionHead}>
@@ -397,6 +436,10 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.3 },
   clearFrequent: { marginTop: 14 },
   rowHint: { marginTop: 10 },
+  alertLabel: { marginTop: 32, marginBottom: 4 },
+  alertRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  alertName: { flexShrink: 1 },
+  alertHint: { marginTop: 4 },
   routineRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 8 },
   routineBody: { flex: 1 },
   // 휴지통: 보이는 크기 22pt, 누르는 칸 40pt
