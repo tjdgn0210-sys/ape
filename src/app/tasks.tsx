@@ -20,13 +20,13 @@ import { useDraftStore } from '@/features/schedule/draftStore';
 import { usePrefsStore } from '@/features/schedule/prefsStore';
 import { overloadOf, timeFitOf } from '@/features/schedule/timeFit';
 import { QuickOptions } from '@/features/tasks/components/QuickOptions';
-import { TaskRow } from '@/features/tasks/components/TaskRow';
+import { StartedTaskRow, TaskRow } from '@/features/tasks/components/TaskRow';
 import { TaskSheet } from '@/features/tasks/components/TaskSheet';
 import { useTaskStore } from '@/features/tasks/taskStore';
 import { DEFAULT_DRAFT, DEFAULT_FORM, IMPORTANCE_ORDER, type Importance, type Task, type TaskForm } from '@/features/tasks/types';
 import { dateKeyOf, formatDuration } from '@/lib/time';
 import { dueRoutineTasks } from '@/features/tasks/rollover';
-import { planningTasksOf } from '@/features/schedule/carryOver';
+import { planningTasksOf, startedTodayIds } from '@/features/schedule/carryOver';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { layout, useColors } from '@/theme';
 
@@ -71,16 +71,19 @@ const TasksStep = () => {
   // 시간 계산은 3단계와 같게: 오늘 이미 제때 시작한 일은 다시 짜지 않으므로 뺀다.
   const plan = usePlanStore((state) => state.plan);
   const todayKey = dateKeyOf(now);
-    const planTasksNow = useMemo(() => planningTasksOf(tasks, plan, todayKey), [tasks, plan, todayKey]);
+  const planTasksNow = useMemo(() => planningTasksOf(tasks, plan, todayKey), [tasks, plan, todayKey]);
+  // 오늘 이미 제때 시작한 일: 목록 아래쪽에 초록 체크와 흐린 글자로 따로 보인다(새 계획에 다시 들어가지 않는다는 표시).
+  const startedIds = useMemo(() => startedTodayIds(plan, todayKey), [plan, todayKey]);
   const fitNow = useMemo(() => timeFitOf(planTasksNow, startMin, endMin, breaks), [planTasksNow, startMin, endMin, breaks]);
   const overloadNow = useMemo(() => overloadOf(planTasksNow.length, fitNow.needed, fitNow.available), [planTasksNow.length, fitNow.needed, fitNow.available]);
   // 오늘 요일의 반복 할 일 중 아직 목록에 없는 것(다음에 이 줄들이 회색으로 나온다)
   const dueRoutines = useMemo(() => dueRoutineTasks(routines, tasks, now.getDay()), [routines, tasks, now]);
   // 중요도 높은 순으로 위에서 아래로(같으면 입력 순). 위에 있을수록 오늘 꼭 해야 할 일이다.
   const sortedTasks = useMemo(
-    () => [...tasks].sort((a, b) => IMPORTANCE_ORDER.indexOf(a.importance) - IMPORTANCE_ORDER.indexOf(b.importance)),
-    [tasks],
+    () => [...planTasksNow].sort((a, b) => IMPORTANCE_ORDER.indexOf(a.importance) - IMPORTANCE_ORDER.indexOf(b.importance)),
+    [planTasksNow],
   );
+  const startedTasks = useMemo(() => tasks.filter((task) => startedIds.has(task.id)), [tasks, startedIds]);
 
   // 경고는 화면에 글로 두지 않고, [다음]을 눌렀을 때 팝업으로 알린다.
   // REM-01: 여기서 [진행]으로 확인한 "빠지는 일"을 기억해 두고, 3단계에서 계획을 만들 때 같은 내용을 또 묻지 않는다.
@@ -418,6 +421,9 @@ const TasksStep = () => {
           {sortedTasks.map((task) => (
             <TaskRow key={task.id} task={task} onPress={openEdit} onLongPress={confirmRemove} />
           ))}
+          {startedTasks.map((task) => (
+            <StartedTaskRow key={task.id} task={task} />
+          ))}
         </View>
 
         {/* 오늘 요일의 반복 할 일: 목록 맨 아래에 회색으로 보이고, + 를 누르면 목록에 들어가 중요도 순으로 자리를 잡는다. */}
@@ -456,6 +462,14 @@ const TasksStep = () => {
           </Pressable>
         ) : null}
       </ScrollView>
+
+      {/* 할 일 합계 한 줄: [다음] 바로 위에 늘 보인다(목록을 내려도 그대로). 할 일 + 사이 최소 쉬는 시간이 쓸 수 있는 시간을
+          넘으면 빨강(일부가 빠진다는 뜻). 자세한 안내는 지금처럼 [다음]을 눌렀을 때 팝업으로 한다. 쓰는 동안에는 숨긴다. */}
+      {!typing && timeValid && planTasksNow.length > 0 ? (
+        <AppText variant="subtitle" color={fitNow.needed > fitNow.available ? 'danger' : 'textSecondary'} numberOfLines={2} style={styles.total}>
+          {t('fit.needAvail', { needed: formatDuration(fitNow.needed), available: formatDuration(fitNow.available) })}
+        </AppText>
+      ) : null}
 
       {/* 하단 버튼은 키보드가 떠 있어도 항상 [다음]이 보인다(Screen이 키보드 위로 올림). 쓰는 글이 있으면 왼쪽이 [취소]. */}
       <StepFooter
@@ -499,6 +513,7 @@ const styles = StyleSheet.create({
   suggestions: { marginTop: 14, flexGrow: 0 },
   chipRow: { gap: 8 },
   list: { marginTop: 20 },
+  total: { paddingTop: 10, textAlign: 'center' },
 });
 
 export default TasksStep;
