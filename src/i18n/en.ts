@@ -186,6 +186,8 @@ export const en: Messages = {
   'break.replaceLimitTitle': "Can't replace again",
   'break.replaceLimitBody': "Today's schedule can only be replaced {max} times a day. Try starting with the current one.",
   'break.replaceConfirm': 'Replace',
+  'break.create': 'Make plan',
+  'break.replace': 'Replace',
 
   'schedule.title': "Today's schedule",
   'schedule.emptyTitle': 'No schedule yet',
@@ -212,6 +214,8 @@ export const en: Messages = {
   'action.now': 'Start now',
   'action.late': 'Start anyway',
   'action.skip': 'Skip',
+  'early.title': 'Start now?',
+  'early.body': "It's planned for {time}.\nStarting now moves everything after it earlier too.",
   'action.skipA11y': 'Skip the break and start the next task',
   'action.a11y': '{action} {title}',
   'completed.meta': 'Started {time}',

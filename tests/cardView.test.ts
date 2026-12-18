@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { effortOf, isWalking, viewOf, WALK_BASE } from '@/features/schedule/components/cardView';
+import { EARLY_CONFIRM_SEC, effortOf, isWalking, needsEarlyConfirm, viewOf, WALK_BASE } from '@/features/schedule/components/cardView';
 import { resolveNow } from '@/features/schedule/resolveNow';
 
 import { breakItem, sec, taskItem } from './helpers';
@@ -58,5 +58,28 @@ describe('걸음 세기', () => {
     expect(effortOf(late.state, late.view.progress, late.view.seconds)).toBeGreaterThan(0.6);
     const last = at('10:29', 0, ['a']); // 남은 1분
     expect(effortOf(last.state, last.view.progress, last.view.seconds)).toBe(1);
+  });
+});
+
+describe('needsEarlyConfirm — 시작 전 카드를 눌렀을 때 되묻기', () => {
+  it('시작까지 5분 넘게 남았으면 되묻는다', () => {
+    const { state, nowSec } = at('09:54', 59);
+    expect(needsEarlyConfirm(state, nowSec)).toBe(true);
+    const morning = at('07:00');
+    expect(needsEarlyConfirm(morning.state, morning.nowSec)).toBe(true);
+  });
+
+  it('5분 이하로 남았으면 묻지 않고 바로 시작한다(계획을 만든 직후)', () => {
+    const exact = at('09:55');
+    expect(exact.state.kind === 'before' && exact.state.endSec - exact.nowSec).toBe(EARLY_CONFIRM_SEC);
+    expect(needsEarlyConfirm(exact.state, exact.nowSec)).toBe(false);
+    const soon = at('09:59', 30);
+    expect(needsEarlyConfirm(soon.state, soon.nowSec)).toBe(false);
+  });
+
+  it('시작 시각이 된 일정·휴식·끝난 계획은 묻지 않는다', () => {
+    for (const { state, nowSec } of [at('10:01'), at('10:06'), at('10:32'), at('11:30')]) {
+      expect(needsEarlyConfirm(state, nowSec)).toBe(false);
+    }
   });
 });

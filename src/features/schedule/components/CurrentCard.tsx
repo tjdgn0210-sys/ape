@@ -5,14 +5,15 @@ import { Animated, Easing, Pressable, StyleSheet, View, type GestureResponderEve
 import { useLatest } from '@/lib/useLatest';
 import { AppText, Icon } from '@/components/ui';
 import { useColors } from '@/theme';
-import { formatTimer } from '@/lib/time';
+import { showConfirm } from '@/features/confirm/confirmStore';
+import { formatClock, formatTimer } from '@/lib/time';
 
 import type { NowState } from '../resolveNow';
 import { HUMAN_ASPECT_W, HumanFigure, type HumanMode } from './HumanFigure';
 import { RunningApe } from './RunningApe';
 import { useFlyStore } from '../flyStore';
 import { APE_WIDTH, APE_HEIGHT, USE_NATIVE_DRIVER, HUMAN_HEIGHT, EMERGE_SCALE, FLY_SPEED, HOLD_LIMIT_MS, HIP_OFF, BURST_RAYS, ACTION_TEXT, ACTION_LABEL, CARD_RADIUS, CARD_MIN, CARD_TALL, CARD_PADDING_X, CARD_PADDING_BOTTOM, BAR_HEIGHT, BAR_HIP, slopeDeg } from './cardLayout';
-import { effortOf, isWalking, viewOf } from './cardView';
+import { effortOf, isWalking, needsEarlyConfirm, viewOf } from './cardView';
 import { useStartDrop, useSmoothProgress, useDoneTransition, useEnterOnChange } from './cardAnimations';
 
 type CurrentCardProps = {
@@ -308,6 +309,9 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     });
   };
 
+  // 확인창의 [지금 시작]은 나중에 눌리므로, 그때의 최신 상태로 시작하도록 들고 있는다.
+  const latestPress = useLatest({ runKick, tapStart });
+
   // 시작 버튼(키보드·화면 읽기 도구)으로 눌렀을 때는 카드 가운데 위쪽에서 나온다. 카드를 직접 누르면 누른 자리에서 나온다.
   const pressButton = () => {
     if (tapStart) runKick(null);
@@ -318,7 +322,22 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     const ne = event.nativeEvent as unknown as { locationX?: number; locationY?: number; offsetX?: number; offsetY?: number };
     const x = ne.locationX ?? ne.offsetX;
     const y = ne.locationY ?? ne.offsetY;
-    runKick(typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null);
+    const point = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+    // 시작 시각이 한참 남은 일정은 바로 시작하지 않고 한 번 되묻는다(잘못 닿아 일정 전체가 당겨지는 일 방지).
+    if (state.kind === 'before' && needsEarlyConfirm(state, nowSec)) {
+      showConfirm(t('early.title'), t('early.body', { time: formatClock(state.item.startMin) }), [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('action.now'),
+          // 확인창이 떠 있는 동안 시간이 흘렀을 수 있어서 누른 순간의 최신 상태로 시작한다(그 사이 시작을 놓쳤으면 아무것도 하지 않는다).
+          onPress: () => {
+            if (latestPress.current.tapStart) latestPress.current.runKick(point);
+          },
+        },
+      ]);
+      return;
+    }
+    runKick(point);
   };
   const humanOn = seqActive;
   const fillOrigin = origin ?? { x: Math.max(0, cardSize.width - 52), y: 38 };
