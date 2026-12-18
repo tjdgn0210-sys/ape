@@ -30,6 +30,11 @@ describe('remindersFor', () => {
     expect(remindersFor({ ...plan, completedTaskIds: ['a'] }, at('09:00'))).toEqual([]);
   });
 
+  it('설정에서 끈 종류는 보내지 않고, 시작 시각 알림은 항상 남는다', () => {
+    expect(remindersFor(plan, at('09:00'), { lead: false, warn: true, miss: false }).map((r) => r.kind)).toEqual(['start', 'warn']);
+    expect(remindersFor(plan, at('09:00'), { lead: false, warn: false, miss: false }).map((r) => r.kind)).toEqual(['start']);
+  });
+
   it('5분 이하 일정은 마감이 일정 끝이라 재촉 알림이 없다', () => {
     const short = planOf([taskItem('s', 600, 602)]);
     expect(remindersFor(short, at('09:00')).map((r) => r.kind)).toEqual(['lead', 'start', 'miss']);

@@ -20,10 +20,16 @@ export type Reminder = {
   title: string;
 };
 
+// 설정에서 끌 수 있는 알림 종류. 시작 시각 알림(start)은 5분 시작 기회를 알리는 핵심이라 끌 수 없다.
+export type OptionalReminderKind = Exclude<Reminder['kind'], 'start'>;
+export type ReminderKinds = Record<OptionalReminderKind, boolean>;
+export const ALL_REMINDER_KINDS: ReminderKinds = { lead: true, warn: true, miss: true };
+
 // 아직 시작하지 않은 할 일 중, 알림 시각이 지금보다 뒤인 것만 고른다. 할 일마다 시작 5분 전, 시작 시각, 시작을 놓친 시각(+5분)에 한 번씩 보낸다.
 // 시작을 누르면 알림을 다시 맞추므로(useReminders) 그 할 일의 남은 알림(놓침 안내 포함)은 사라진다.
 // 휴식에는 알림을 보내지 않는다. 시작 5분 안으로 만든 첫 할 일은 5분 전 알림이 이미 지나서 빠진다.
-export const remindersFor = (plan: Plan, now: Date): Reminder[] => {
+// kinds에서 꺼 둔 종류는 보내지 않는다.
+export const remindersFor = (plan: Plan, now: Date, kinds: ReminderKinds = ALL_REMINDER_KINDS): Reminder[] => {
   const [year = 0, month = 1, day = 1] = plan.dateKey.split('-').map(Number);
 
   return plan.items.flatMap((item) => {
@@ -42,7 +48,7 @@ export const remindersFor = (plan: Plan, now: Date): Reminder[] => {
       { kind: 'miss', fireAt: at(deadlineMin) },
     ];
     return times
-      .filter(({ fireAt }) => fireAt.getTime() > now.getTime())
+      .filter(({ kind, fireAt }) => (kind === 'start' || kinds[kind]) && fireAt.getTime() > now.getTime())
       .map(({ kind, fireAt }) => ({
         id: `${plan.dateKey}-${item.taskId}-${kind}`,
         taskId: item.taskId,
