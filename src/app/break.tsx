@@ -21,13 +21,14 @@ import { useStartEffectStore } from '@/features/schedule/startEffectStore';
 import {
   MANUAL_BREAK,
   MAX_REBUILDS_PER_DAY,
+  STYLE_HINT,
   STYLE_LABEL,
   STYLE_ORDER,
   type BreakMode,
 } from '@/features/schedule/types';
 import { usePreviousPlanStore } from '@/features/tasks/previousPlanStore';
 import { useTaskStore } from '@/features/tasks/taskStore';
-import { dateKeyOf, formatDuration, minuteOfDayOf, secondOfDayOf } from '@/lib/time';
+import { dateKeyOf, formatClock12, formatDuration, minuteOfDayOf, secondOfDayOf } from '@/lib/time';
 import { layout } from '@/theme';
 
 // 언어가 바뀌면 다시 만들어야 해서 함수로 둔다.
@@ -37,8 +38,14 @@ const modeOptions = (): readonly { value: BreakMode; label: string }[] => [
 ];
 const styleOptions = () => STYLE_ORDER.map((option) => ({ value: option, label: STYLE_LABEL[option] }));
 
+// "오후 2:30"(영어는 "2:30 PM")
+const clockLabel = (minuteOfDay: number) => {
+  const { period, text, periodAfter } = formatClock12(minuteOfDay);
+  return periodAfter ? `${text} ${period}` : `${period} ${text}`;
+};
+
 // 3단계 — 쉬는 시간(자동 / 직접). 자동이면 빠르게·보통·여유 중에서 고른다.
-// 마지막 [다음]을 누르면 지금 시각을 기준으로 시간표를 짜서 저장하고 계획표로 간다(거기서 시작).
+// 마지막 [계획 만들기]를 누르면 지금 시각을 기준으로 시간표를 짜서 저장하고 계획표로 간다(거기서 시작).
 const BreakStep = () => {
   // 언어를 바꾸면 이 화면을 다시 그린다.
   useLanguage();
@@ -161,7 +168,11 @@ const BreakStep = () => {
   if (!gate.ready) return <Screen>{null}</Screen>;
   if (gate.ended) return <Redirect href="/ended" />;
 
-  // 결과는 총 쉬는 시간만 단순하게(사용자 요청).
+  // 결과는 두 줄만: 만들어질 계획표의 처음~끝 시각(누르기 전에 언제 끝나는지 보이게)과 총 쉬는 시간(사용자 요청: 단순하게).
+  // 시각 표기는 1단계에서 고른 모양 그대로(오전/오후): 방금 정한 종료 시각과 바로 견줘 볼 수 있게.
+  const firstItem = result.items[0];
+  const lastItem = result.items[result.items.length - 1];
+  const range = firstItem !== undefined && lastItem !== undefined ? `${clockLabel(firstItem.startMin)} - ${clockLabel(lastItem.endMin)}` : null;
   const summary = t('break.total', { duration: formatDuration(breakTotal) });
   // 좁은 폰(320~360pt)에서도 한 줄에 들어가도록 글자를 한 단계 줄인다.
   const narrow = width < 360;
@@ -209,15 +220,31 @@ const BreakStep = () => {
           </View>
         )}
 
-        {/* UX-10: 쉬는 시간이 0분이면(할 일 1개 등) 요약 줄을 통째로 숨긴다(빈칸도 남기지 않음). */}
-        {timeValid && taskCount > 0 && breakTotal > 0 ? (
-          <AppText variant={narrow ? 'subtitle' : 'body'} color="textSecondary" numberOfLines={2} accessibilityLiveRegion="polite" style={styles.summary}>
-            {summary}
+        {/* 자동: 고른 스타일이 무슨 뜻인지 한 줄(쉬는 시간에 "빠르게"가 무엇인지 글자만으로는 알기 어렵다). */}
+        {breakMode === 'auto' ? (
+          <AppText variant="subtitle" color="textTertiary" numberOfLines={2} style={styles.styleHint}>
+            {STYLE_HINT[style]}
           </AppText>
+        ) : null}
+
+        {/* 만들어질 계획표 미리보기: 처음~끝 시각 + 총 쉬는 시간. 스타일·길이를 바꾸면 바로 따라 바뀐다. */}
+        {timeValid && taskCount > 0 && range !== null ? (
+          <View style={styles.summary} accessibilityLiveRegion="polite">
+            <AppText variant="label" numberOfLines={1} style={styles.center}>
+              {range}
+            </AppText>
+            {/* UX-10: 쉬는 시간이 0분이면(할 일 1개 등) 이 줄은 통째로 숨긴다(빈칸도 남기지 않음). */}
+            {breakTotal > 0 ? (
+              <AppText variant={narrow ? 'subtitle' : 'body'} color="textSecondary" numberOfLines={2} style={[styles.center, styles.summaryTotal]}>
+                {summary}
+              </AppText>
+            ) : null}
+          </View>
         ) : null}
       </ScrollView>
 
-      <StepFooter onPrev={() => router.dismissTo('/tasks')} onNext={pressNext} />
+      {/* 마지막 버튼은 [다음]이 아니라 하는 일 그대로: 누르면 바로 계획표가 만들어진다(오늘 계획이 있으면 바꾼다). */}
+      <StepFooter onPrev={() => router.dismissTo('/tasks')} onNext={pressNext} nextLabel={hasTodayPlan ? t('break.replace') : t('break.create')} />
     </Screen>
   );
 };
@@ -230,7 +257,10 @@ const styles = StyleSheet.create({
   stepper: { marginTop: 26, flexDirection: 'row', alignItems: 'center', gap: 12 },
   stepButton: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   stepCenter: { flex: 1, textAlign: 'center' },
-  summary: { marginTop: 40, textAlign: 'center' },
+  styleHint: { marginTop: 12, textAlign: 'center' },
+  summary: { marginTop: 40 },
+  summaryTotal: { marginTop: 4 },
+  center: { textAlign: 'center' },
 });
 
 export default BreakStep;

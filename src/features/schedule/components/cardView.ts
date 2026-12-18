@@ -26,6 +26,14 @@ export const isWalking = (state: NowState) =>
   (state.kind === 'task' && state.status !== 'missed') || state.kind === 'break' || state.kind === 'before';
 
 
+// 시작 시각이 이만큼보다 더 남았을 때 카드를 눌러 [지금 시작]을 하면 먼저 한 번 되묻는다(Estimate: 시작 기회 5분과 같은 길이).
+// 일정 전체가 지금으로 당겨지고 되돌릴 수 없어서, 계획표를 보다가 잘못 닿은 것만으로 하루 계획이 틀어지지 않게 한다.
+// 계획을 만든 직후처럼 곧 시작할 일정(5분 이하)은 묻지 않고 바로 시작한다.
+export const EARLY_CONFIRM_SEC = 5 * 60;
+
+export const needsEarlyConfirm = (state: NowState, nowSec: number) =>
+  state.kind === 'before' && state.item.kind === 'task' && state.endSec - nowSec > EARLY_CONFIRM_SEC;
+
 export type CardView = {
   title: string;
   range: string;

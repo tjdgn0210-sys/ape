@@ -183,6 +183,8 @@ export const zhHans: Messages = {
   'break.replaceLimitTitle': '不能再替换了',
   'break.replaceLimitBody': '今天的计划表每天最多只能替换{max}次。先按现在的计划开始吧。',
   'break.replaceConfirm': '替换',
+  'break.create': '生成计划',
+  'break.replace': '替换计划',
 
   'schedule.title': '今天的计划表',
   'schedule.emptyTitle': '还没有计划表',
@@ -209,6 +211,8 @@ export const zhHans: Messages = {
   'action.now': '现在开始',
   'action.late': '迟到也开始',
   'action.skip': '跳过',
+  'early.title': '现在开始吗？',
+  'early.body': '原定{time}开始。\n现在开始的话，后面的日程也会全部提前。',
   'action.skipA11y': '跳过休息并开始下一个日程',
   'action.a11y': '{title} {action}',
   'completed.meta': '{time} 开始',

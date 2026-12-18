@@ -191,6 +191,8 @@ export const ko = {
   'break.replaceLimitTitle': '더 바꿀 수 없어요',
   'break.replaceLimitBody': '오늘 계획은 하루에 {max}번까지만 바꿀 수 있어요. 지금 계획대로 시작해 보세요.',
   'break.replaceConfirm': '바꾸기',
+  'break.create': '계획 만들기',
+  'break.replace': '계획 바꾸기',
 
   // 계획표
   'schedule.title': '오늘의 계획표',
@@ -218,6 +220,8 @@ export const ko = {
   'action.now': '지금 시작',
   'action.late': '늦었어도 시작',
   'action.skip': '건너뛰기',
+  'early.title': '지금 시작할까요?',
+  'early.body': '{time}에 시작할 예정이에요.\n지금 시작하면 뒤 일정도 모두 앞당겨져요.',
   'action.skipA11y': '휴식 건너뛰고 다음 일정 시작',
   'action.a11y': '{title} {action}',
   'completed.meta': '{time} 시작',

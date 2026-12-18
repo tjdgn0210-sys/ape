@@ -183,6 +183,8 @@ export const ja: Messages = {
   'break.replaceLimitTitle': 'これ以上変えられません',
   'break.replaceLimitBody': '今日の予定表は1日に{max}回までしか変えられません。今の予定で始めてみましょう。',
   'break.replaceConfirm': '変える',
+  'break.create': '計画を作る',
+  'break.replace': '計画を変更',
 
   'schedule.title': '今日の予定表',
   'schedule.emptyTitle': '予定表がありません',
@@ -209,6 +211,8 @@ export const ja: Messages = {
   'action.now': '今すぐ開始',
   'action.late': '遅れても開始',
   'action.skip': 'スキップ',
+  'early.title': '今すぐ開始しますか？',
+  'early.body': '{time}に開始する予定です。\n今始めると、後の予定もすべて前倒しになります。',
   'action.skipA11y': '休憩をスキップして次の予定を開始',
   'action.a11y': '{title} {action}',
   'completed.meta': '{time} 開始',
