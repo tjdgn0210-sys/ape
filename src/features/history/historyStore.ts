@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { safeStorage } from '@/lib/safeStorage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
@@ -54,7 +54,7 @@ export const useHistoryStore = create<HistoryState>()(
     {
       name: 'yuinwon.history',
       version: 0,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => safeStorage),
       partialize: (state): PersistedHistoryState => ({
         records: state.records,
         notice: state.notice,

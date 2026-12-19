@@ -84,7 +84,7 @@ const BreakStep = () => {
     const pressed = new Date();
     const pressKey = dateKeyOf(pressed);
     // 자정이 막 지나 아직 정산 전인 지난 계획이 있으면 먼저 확정한다(덮어쓰면 그날 실패가 사라진다).
-    settleStalePlan(pressKey);
+    settleStalePlan(pressKey, true);
     const previous = usePlanStore.getState().plan;
     const planTasks = planningTasksOf(useTaskStore.getState().tasks, previous, pressKey);
     // 첫 할 일은 다음 분부터 시작한다. 지금 분에서 시작하면 이미 지난 초만큼 5분 시작 시간이 줄어든다(최대 59초).

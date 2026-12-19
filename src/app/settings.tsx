@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { showConfirm } from '@/features/confirm/confirmStore';
 import { resetAll } from '@/features/settings/resetAll';
 import { AppText, BottomSheet, Button, Icon, Screen, SegmentedControl, Slider } from '@/components/ui';
+import { PermissionNotice } from '@/features/reminders/PermissionNotice';
 import { REMINDER_LEAD_MIN, WARN_BEFORE_DEADLINE_MIN, type OptionalReminderKind } from '@/features/reminders/reminders';
 import { TimePickerSheet } from '@/features/schedule/components/TimePickerSheet';
 import { useFrequentStore } from '@/features/frequent/frequentStore';
@@ -236,6 +237,9 @@ const SettingsScreen = () => {
         {t('settings.eveningHint')}
       </AppText>
 
+      {/* 알림 권한이 꺼져 있으면 여기서 바로 켠다. */}
+      <PermissionNotice style={styles.permission} />
+
       {/* 할 일 알림: 종류마다 한 줄, 누르면 켜짐/꺼짐이 바뀐다(상태는 색만이 아니라 글자로도 보인다). */}
       <AppText variant="subtitle" color="textTertiary" style={styles.alertLabel}>
         {t('settings.taskAlerts')}
@@ -436,6 +440,7 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.3 },
   clearFrequent: { marginTop: 14 },
   rowHint: { marginTop: 10 },
+  permission: { marginTop: 20 },
   alertLabel: { marginTop: 32, marginBottom: 4 },
   alertRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   alertName: { flexShrink: 1 },
