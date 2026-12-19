@@ -32,3 +32,9 @@ export const useLiveActivity = () => {
     void syncLiveActivity(latest.current.view, latest.current.stageIndex);
   }, [ready, key, latest]);
 };
+
+// 화면을 그리지 않고 위 훅만 돌리는 자리. 루트에 훅을 바로 두면 매초 도는 시계 때문에 앱 전체가 매초 다시 그려진다.
+export const LiveActivityHost = () => {
+  useLiveActivity();
+  return null;
+};

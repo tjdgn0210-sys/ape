@@ -13,7 +13,7 @@ import { showConfirm, useConfirmStore } from '@/features/confirm/confirmStore';
 import { DevolutionNotice } from '@/features/history/components/DevolutionNotice';
 import { RecoveryNotice } from '@/features/history/components/RecoveryNotice';
 import { useSettlement } from '@/features/history/useSettlement';
-import { useLiveActivity } from '@/features/liveActivity/useLiveActivity';
+import { LiveActivityHost } from '@/features/liveActivity/useLiveActivity';
 import { useNotificationOpen } from '@/features/reminders/useNotificationOpen';
 import { useReminders } from '@/features/reminders/useReminders';
 import { useStatusNotification } from '@/features/statusNotification/useStatusNotification';
@@ -84,8 +84,6 @@ const RootLayout = () => {
   useReminders();
   // 일정 알림을 누르면 계획표 화면으로 간다.
   useNotificationOpen(ready);
-  // 지금 일정을 잠금화면(Live Activity)에 보여 준다(iOS 개발 빌드).
-  useLiveActivity();
   // 안드로이드: 계획이 진행 중이면 상단바·잠금화면에 지금 일정·남은 시간·다음 일정을 계속 띄운다(개발 빌드).
   useStatusNotification();
   // 안드로이드 뒤로 가기: 첫 화면에서는 종료 확인.
@@ -132,6 +130,8 @@ const RootLayout = () => {
       <IntroWalk />
       {/* 처음 쓰는 사용자에게 한 번 보여 주는 튜토리얼(앱 시작 화면이 끝난 뒤) */}
       <TutorialHost />
+      {/* 지금 일정을 잠금화면(Live Activity)에 보여 준다. 매초 도는 시계가 있어서 루트와 따로 두고 iOS에서만 켠다(루트가 매초 다시 그려지지 않게). */}
+      {Platform.OS === 'ios' ? <LiveActivityHost /> : null}
     </>
   );
 };

@@ -101,3 +101,25 @@ export const syncStatusNotification = async (segments: readonly StatusSegment[])
     console.warn('상단바 진행 표시 실패', error);
   }
 };
+
+// 안드로이드 14부터 꺼져 있는 "알람 및 리마인더" 권한이 지금 꺼져 있는지(설정·계획표의 안내 줄이 쓴다). 개발 빌드(notifee)가 아니면 늘 false.
+export const isExactAlarmOff = async () => {
+  const module = loadNotifee();
+  if (module === null) return false;
+  try {
+    const settings = await module.default.getNotificationSettings();
+    return settings.android.alarm === module.AndroidNotificationSetting.DISABLED;
+  } catch {
+    return false;
+  }
+};
+
+export const openExactAlarmSettings = async () => {
+  const module = loadNotifee();
+  if (module === null) return;
+  try {
+    await module.default.openAlarmPermissionSettings();
+  } catch (error) {
+    console.warn('알람 권한 설정 열기 실패', error);
+  }
+};

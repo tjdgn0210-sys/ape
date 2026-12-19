@@ -1,10 +1,10 @@
 import { t, useLanguage } from '@/i18n';
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, Stack, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, View, type TextInputInstance } from 'react-native';
+import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, View, type TextInputInstance } from 'react-native';
 
 import { AppText, Chip, Icon, Screen, TextField } from '@/components/ui';
-import { showConfirm } from '@/features/confirm/confirmStore';
+import { showConfirm, useConfirmStore } from '@/features/confirm/confirmStore';
 import { suggestionsFor, type FrequentTask } from '@/features/frequent/frequent';
 import { useFrequentStore } from '@/features/frequent/frequentStore';
 import { MainTabs } from '@/features/navigation/MainTabs';
@@ -187,6 +187,29 @@ const TasksStep = () => {
     setMinutes(DEFAULT_DRAFT.minutes);
     setRepeatDaily(false);
   }, [changeText, setImportance, setMinutes, setRepeatDaily]);
+  // 쓰던 글이 있을 때 안드로이드 뒤로 가기를 누르면 바로 나가지 않고 한 번 묻는다(글을 조용히 잃지 않게).
+  // 키보드가 떠 있으면 첫 번째 뒤로 가기는 키보드만 내리고, 두 번째부터 여기로 온다. 아이폰의 밀어서 뒤로 가기는 아래 gestureEnabled로 막는다.
+  useEffect(() => {
+    if (!hasText) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      // 다른 확인창이 떠 있으면 그 창이 먼저 닫히게 둔다.
+      if (useConfirmStore.getState().request !== null) return false;
+      showConfirm(t('tasks.discardTitle'), t('tasks.discardBody'), [
+        { text: t('tasks.discardKeep'), style: 'cancel' },
+        {
+          text: t('tasks.discardLeave'),
+          style: 'destructive',
+          onPress: () => {
+            Keyboard.dismiss();
+            resetDraft();
+            router.dismissTo('/');
+          },
+        },
+      ]);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [hasText, resetDraft, router]);
   // 입력한 글을 목록에 넣는다. [+], 키보드 [완료], 하단 [다음]이 모두 이 함수 하나를 쓴다.
   // raw = 지금 입력값(키보드가 준 값 또는 textRef). 넣었으면 true.
   const commitDraft = useCallback(
@@ -324,6 +347,7 @@ const TasksStep = () => {
   return (
     // 쓰다 만 글이 있으면 뒤로 가기·하단 탭으로 나가지 못한다(글을 조용히 잃지 않게).
     <Screen bottomBar={hasText ? null : <MainTabs active="tasks" />}>
+      <Stack.Screen options={{ gestureEnabled: !hasText }} />
       <StepHeader step={2} title={t('tasks.stepTitle')} onBack={hasText ? undefined : () => router.dismissTo('/')} />
       <ScrollView
         style={styles.scroll}

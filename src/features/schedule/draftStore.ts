@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { safeStorage } from '@/lib/safeStorage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
@@ -48,7 +48,7 @@ export const useDraftStore = create<DraftState>()(
     }),
     {
       name: 'yuinwon.draft',
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => safeStorage),
       partialize: ({ startMin, endMin, dateKey, chosen }): SavedDraft => ({ startMin, endMin, dateKey, chosen }),
       // 다시 쓸 수 없는 저장값은 합치지 않는다(지금 기준 기본값 그대로).
       merge: (persisted, current) => {

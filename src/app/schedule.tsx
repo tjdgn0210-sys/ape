@@ -10,6 +10,7 @@ import { failuresIn, monthKeyOf } from '@/features/history/evolution';
 import { useHistoryStore } from '@/features/history/historyStore';
 import { recoveryLeftOf, streakLabelOf, streakOf, todayStateOf } from '@/features/history/streak';
 import { settleStalePlan } from '@/features/history/useSettlement';
+import { PermissionNotice } from '@/features/reminders/PermissionNotice';
 import { MainTabs } from '@/features/navigation/MainTabs';
 import { APPEND_MIN_MINUTES, appendSlotOf, appendTask, canAppend } from '@/features/schedule/appendTask';
 import { AUTO_MIN_BREAK } from '@/features/schedule/buildSchedule';
@@ -48,7 +49,7 @@ const ScheduleScreen = () => {
   const restart = useCallback(() => {
     // 자정이 막 지나 아직 정산 전인 지난 계획이면 먼저 기록으로 확정한다(그냥 지우면 그날 실패가 사라진다).
     const todayKey = dateKeyOf(new Date());
-    settleStalePlan(todayKey);
+    settleStalePlan(todayKey, true);
     if (usePlanStore.getState().plan?.dateKey !== todayKey) clearPlan();
     router.replace('/');
   }, [clearPlan, router]);
@@ -93,7 +94,11 @@ const ScheduleScreen = () => {
     }
     // 시간이 모자라 뺐던 일을 같은 이름으로 다시 넣으면 할 일 목록에 또 만들지 않고 그 할 일을 쓴다.
     const { tasks, addTask, updateTask } = useTaskStore.getState();
-    const planned = new Set(current.items.flatMap((item) => (item.kind === 'task' ? [item.taskId] : [])));
+    // 계획을 바꿔 넘겨받은(carried) 할 일의 id도 쓰는 중으로 본다. 아니면 같은 제목으로 붙인 새 일이 넘겨받은 일과 같은 id가 되어 실패 판정에서 빠진다.
+    const planned = new Set([
+      ...current.items.flatMap((item) => (item.kind === 'task' ? [item.taskId] : [])),
+      ...(current.carried ?? []).map((task) => task.taskId),
+    ]);
     const draft = { title, importance, minutes };
     const existing = tasks.find((task) => task.title === title && !planned.has(task.id));
     if (existing !== undefined) updateTask(existing.id, draft);
@@ -187,6 +192,9 @@ const ScheduleScreen = () => {
             {streakLabel}
           </AppText>
         ) : null}
+
+        {/* 알림이 꺼져 있으면 시작 시간을 못 알려 드린다는 안내(누르면 켜는 곳으로) */}
+        <PermissionNotice style={styles.permission} />
 
         <View style={[styles.card, streakLabel !== null && styles.cardAfterStreak]}>
           <CurrentCard
@@ -295,6 +303,7 @@ const styles = StyleSheet.create({
   date: { marginTop: 22 },
   title: { marginTop: 3 },
   streakLabel: { marginTop: 4 },
+  permission: { marginTop: 10 },
   missedNotice: { marginTop: 14 },
   // 완료 효과의 유인원이 아래 목록 위로 떨어지도록 앞에 그린다.
   card: { marginTop: 49, zIndex: 10 },

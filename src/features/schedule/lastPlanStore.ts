@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { safeStorage } from '@/lib/safeStorage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
@@ -27,7 +27,7 @@ export const useLastPlanStore = create<LastPlanState>()(
     }),
     {
       name: 'yuinwon.lastPlan',
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => safeStorage),
       partialize: (state) => ({ lastPlan: state.lastPlan }),
     },
   ),
