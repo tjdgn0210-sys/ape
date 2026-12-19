@@ -216,6 +216,8 @@ export const zhHans: Messages = {
   'early.title': '现在开始吗？',
   'early.body': '原定{time}开始。\n现在开始的话，后面的日程也会全部提前。',
   'action.skipA11y': '跳过休息并开始下一个日程',
+  'skip.title': '要跳过休息吗？',
+  'skip.body': '下一个日程会马上开始。请在5分钟内点按开始。',
   'action.a11y': '{title} {action}',
   'completed.meta': '{time} 开始',
   'timeline.next': '下一个',

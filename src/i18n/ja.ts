@@ -216,6 +216,8 @@ export const ja: Messages = {
   'early.title': '今すぐ開始しますか？',
   'early.body': '{time}に開始する予定です。\n今始めると、後の予定もすべて前倒しになります。',
   'action.skipA11y': '休憩をスキップして次の予定を開始',
+  'skip.title': '休憩をスキップしますか？',
+  'skip.body': '次の予定がすぐ始まります。5分以内に開始を押してください。',
   'action.a11y': '{title} {action}',
   'completed.meta': '{time} 開始',
   'timeline.next': '次',

@@ -6,7 +6,7 @@ import { useLatest } from '@/lib/useLatest';
 import { AppText, Icon } from '@/components/ui';
 import { useColors } from '@/theme';
 import { showConfirm } from '@/features/confirm/confirmStore';
-import { formatClock, formatTimer } from '@/lib/time';
+import { formatClock, formatTimer, secondOfDayOf } from '@/lib/time';
 
 import type { NowState } from '../resolveNow';
 import { HUMAN_ASPECT_W, HumanFigure, type HumanMode } from './HumanFigure';
@@ -150,7 +150,15 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
 
   // 오른쪽 위 버튼 하나가 상태에 따라 다른 일을 한다. 저장만 하고 화면 연출은 하지 않는다.
   const record = () => {
-    if (view.action === 'skip') return onSkipBreak(nowSec);
+    if (view.action === 'skip') {
+      // 되돌릴 수 없고 다음 일정의 5분이 바로 시작되므로 한 번 되묻는다(카드를 스크롤하다 잘못 닿는 경우 방지).
+      // 확인창이 떠 있는 동안 시간이 흘렀으니 누른 순간의 시각으로 건너뛴다(그 사이 휴식이 끝났으면 아무것도 하지 않는다).
+      showConfirm(t('skip.title'), t('skip.body'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('action.skip'), onPress: () => onSkipBreak(secondOfDayOf(new Date())) },
+      ]);
+      return;
+    }
     if (view.action === 'now') return onStartNow(nowSec);
     if (state.kind !== 'task') return;
     if (view.action === 'start' && state.status === 'pending') {
@@ -481,6 +489,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
             accessibilityRole="button"
             accessibilityLabel={ACTION_LABEL[view.action]}
             onPress={pressButton}
+            hitSlop={ACTION_HIT_SLOP}
             style={[styles.startButton, bigAction && styles.startButtonBig, { backgroundColor: colors.onCard }]}
           >
             <AppText variant={view.action === 'start' ? 'heading' : bigAction ? 'body' : 'subtitle'} color="cardBg" numberOfLines={1}>
@@ -586,6 +595,9 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     </Animated.View>
   );
 };
+
+// 작은 버튼(높이 34)의 누르는 칸을 44 이상으로 넓힌다(보이는 모양은 그대로).
+const ACTION_HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 } as const;
 
 const styles = StyleSheet.create({
   outer: { borderRadius: CARD_RADIUS },

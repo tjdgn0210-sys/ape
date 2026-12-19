@@ -225,6 +225,8 @@ export const ko = {
   'early.title': '지금 시작할까요?',
   'early.body': '{time}에 시작할 예정이에요.\n지금 시작하면 뒤 일정도 모두 앞당겨져요.',
   'action.skipA11y': '휴식 건너뛰고 다음 일정 시작',
+  'skip.title': '휴식을 건너뛸까요?',
+  'skip.body': '다음 일정이 바로 시작돼요. 5분 안에 시작을 눌러 주세요.',
   'action.a11y': '{title} {action}',
   'completed.meta': '{time} 시작',
   'timeline.next': '다음',
