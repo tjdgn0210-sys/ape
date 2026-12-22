@@ -5,7 +5,7 @@ export const zhHans: Messages = {
   'holiday.restLine': '{name} · 休息也算守住',
   'holiday.detail': '休息日，什么都不做也算守住',
   'holiday.a11y': '休息日，{name}',
-  'app.name': '못지키면 유인원',
+  'app.name': '不守时就变猿',
   'common.ok': '确定',
   'common.cancel': '取消',
   'error.title': '出现了问题',

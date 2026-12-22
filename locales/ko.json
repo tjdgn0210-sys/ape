@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "못지키면 유인원"
+  },
+  "android": {
+    "app_name": "못지키면 유인원"
+  }
+}

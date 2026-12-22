@@ -5,7 +5,7 @@ export const ja: Messages = {
   'holiday.restLine': '{name} · 休んでも守れた日です',
   'holiday.detail': 'お休みの日です。何もしなくても守れた日になります',
   'holiday.a11y': 'お休み、{name}',
-  'app.name': '못지키면 유인원',
+  'app.name': '守れなきゃ類人猿',
   'common.ok': 'OK',
   'common.cancel': 'キャンセル',
   'error.title': '問題が起きました',

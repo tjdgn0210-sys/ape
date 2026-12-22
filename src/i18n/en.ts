@@ -5,7 +5,7 @@ export const en: Messages = {
   'holiday.restLine': '{name} · Rest day counts',
   'holiday.detail': 'A day off. It counts as kept even if you do nothing',
   'holiday.a11y': 'Day off, {name}',
-  'app.name': '못지키면 유인원',
+  'app.name': 'Start or Ape',
   'common.ok': 'OK',
   'common.cancel': 'Cancel',
   'error.title': 'Something went wrong',

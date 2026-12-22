@@ -6,12 +6,19 @@
     "scheme": "yuinwon",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "locales": {
+      "ko": "./locales/ko.json",
+      "en": "./locales/en.json",
+      "ja": "./locales/ja.json",
+      "zh-Hans": "./locales/zh-Hans.json"
+    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.yuinwon.app",
       "buildNumber": "9",
       "icon": "./assets/app/icon-ios.png",
       "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true,
         "NSSupportsLiveActivities": true,
         "NSSupportsLiveActivitiesFrequentUpdates": false,
         "ITSAppUsesNonExemptEncryption": false

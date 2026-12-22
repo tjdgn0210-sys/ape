@@ -90,7 +90,7 @@
 - 안드로이드 상단바 진행 표시(notifee, 개발 빌드)와 iOS 잠금화면 Live Activity(`expo-live-activity`, 개발 빌드)는 Expo Go에서는 아무 일도 하지 않는다.
 
 ## 다국어
-한국어(기본) / English / 日本語 / 简体中文. `src/i18n/ko.ts`가 기준 키이고 나머지는 `Messages` 타입이라 키가 빠지면 `tsc` 오류, `{자리표시자}` 일치는 테스트가 본다. `t(key, params)`, `count`/`n`이 1이면 `키#one`. 모듈에서 한 번 만드는 이름표는 getter로 둔다(언어를 바꾸면 즉시 바뀐다). 번역하지 않는 것: 앱 이름, 사용자가 쓴 글, 저장 키, 개발용 로그, `/gallery`.
+한국어(기본) / English / 日本語 / 简体中文. `src/i18n/ko.ts`가 기준 키이고 나머지는 `Messages` 타입이라 키가 빠지면 `tsc` 오류, `{자리표시자}` 일치는 테스트가 본다. `t(key, params)`, `count`/`n`이 1이면 `키#one`. 모듈에서 한 번 만드는 이름표는 getter로 둔다(언어를 바꾸면 즉시 바뀐다). 앱 이름도 언어마다 다르다: 한국어 `못지키면 유인원`, 영어 `Start or Ape`, 일본어 `守れなきゃ類人猿`, 중국어 `不守时就变猿`. 앱 안(`app.name`), 폰 홈 화면(`locales/*.json`), 두 스토어 제목을 늘 같이 고친다. 번역하지 않는 것: 사용자가 쓴 글, 저장 키, 개발용 로그, `/gallery`.
 
 ## 코드 규칙
 - 규칙·계산은 순수 함수로 두고 화면은 얇게. 계획표 카드의 내용 계산은 `cardView.ts`, 상수는 `cardLayout.ts`, 애니메이션 훅은 `cardAnimations.ts`, 화면은 `CurrentCard.tsx`.

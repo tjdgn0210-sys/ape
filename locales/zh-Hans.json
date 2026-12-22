@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "不守时就变猿"
+  },
+  "android": {
+    "app_name": "不守时就变猿"
+  }
+}

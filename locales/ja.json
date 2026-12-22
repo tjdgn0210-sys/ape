@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "守れなきゃ類人猿"
+  },
+  "android": {
+    "app_name": "守れなきゃ類人猿"
+  }
+}

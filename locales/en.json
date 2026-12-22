@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Start or Ape"
+  },
+  "android": {
+    "app_name": "Start or Ape"
+  }
+}
