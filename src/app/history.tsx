@@ -14,6 +14,7 @@ import { useHistoryStore } from '@/features/history/historyStore';
 import { isSkippedDay } from '@/features/history/skipped';
 import { recoveryLeftOf, streakLabelOf, streakOf, todayStateOf } from '@/features/history/streak';
 import type { Records } from '@/features/history/types';
+import { EventHero } from '@/features/holidays/EventHero';
 import { nextRestDay } from '@/features/holidays/holidays';
 import { MainTabs } from '@/features/navigation/MainTabs';
 import { usePlanStore } from '@/features/schedule/planStore';
@@ -153,6 +154,7 @@ const HistoryScreen = () => {
             </AppText>
           </View>
         )}
+        <EventHero />
       </ScrollView>
     </Screen>
   );
@@ -161,7 +163,7 @@ const HistoryScreen = () => {
 const styles = StyleSheet.create({
   // 스크롤되는 내용은 화면 끝까지 쓰고, 안쪽에서 좌우 여백 24를 준다.
   scroll: { flex: 1, marginHorizontal: -layout.screenMargin },
-  scrollContent: { paddingTop: 16, paddingHorizontal: layout.screenMargin, paddingBottom: 24 },
+  scrollContent: { flexGrow: 1, paddingTop: 16, paddingHorizontal: layout.screenMargin, paddingBottom: 24 },
   calendar: { marginTop: 8 },
   detail: { marginTop: 16 },
   nextRest: { marginTop: 24, flexDirection: 'row', justifyContent: 'space-between', gap: 12 },

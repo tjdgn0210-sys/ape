@@ -5,6 +5,7 @@ import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, View, type Te
 import { AppHeader, AppText, Button, Icon, ListRow, Screen, TextField } from '@/components/ui';
 import { showConfirm, useConfirmStore } from '@/features/confirm/confirmStore';
 import { useFrequentStore } from '@/features/frequent/frequentStore';
+import { EventHero } from '@/features/holidays/EventHero';
 import { isRestDay } from '@/features/holidays/holidays';
 import { MainTabs } from '@/features/navigation/MainTabs';
 import { resetTo } from '@/features/navigation/resetTo';
@@ -465,6 +466,7 @@ const TasksStep = () => {
             </AppText>
           </Pressable>
         ) : null}
+        {writing || hasText ? null : <EventHero />}
       </ScrollView>
 
       {writing ? null : (
@@ -486,7 +488,7 @@ const TasksStep = () => {
 const styles = StyleSheet.create({
   // 가로로 미는 줄과 [−][+]의 누르는 칸이 잘리지 않게 화면 끝까지 넓히고, 안쪽 여백으로 되돌린다.
   scroll: { flex: 1, marginHorizontal: -layout.screenMargin, marginTop: spacing.lg },
-  content: { paddingHorizontal: layout.screenMargin, paddingBottom: spacing.lg },
+  content: { flexGrow: 1, paddingHorizontal: layout.screenMargin, paddingBottom: spacing.lg },
   // 누르는 칸 48×48, 보이는 동그라미 34. 칸 테두리에서 위아래와 같은 간격이 되게 오른쪽으로 당긴다.
   add: { width: layout.hitTarget, height: layout.hitTarget, marginRight: -11, alignItems: 'center', justifyContent: 'center' },
   addCircle: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },

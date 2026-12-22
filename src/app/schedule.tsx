@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-nat
 
 import { AppHeader, AppText, Screen } from '@/components/ui';
 import { useHistoryStore } from '@/features/history/historyStore';
+import { EventHero } from '@/features/holidays/EventHero';
 import { isRestDay, specialDayLine } from '@/features/holidays/holidays';
 import { MainTabs } from '@/features/navigation/MainTabs';
 import { PermissionNotice } from '@/features/reminders/PermissionNotice';
@@ -71,6 +72,8 @@ const ScheduleScreen = () => {
   const slot = appendSlotOf(plan, Math.floor(nowSec / 60), appendBreakMin);
   // 더 넣을 자리가 없으면 [+ 할 일 추가]를 보이지 않는다(눌러도 안 되는 버튼을 두지 않는다).
   const canAdd = canAppend(slot);
+  // 바로 윗줄이 [+ 할 일 추가]면 그 오른쪽도 비어 있어서 크게, 일정 줄이면 줄 사이 빈 곳까지만.
+  const heroSize = canAdd && past.length === 0 ? HERO_TALL : HERO_SHORT;
 
   return (
     <Screen bottomBar={<MainTabs active="today" onPressActive={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />}>
@@ -117,16 +120,21 @@ const ScheduleScreen = () => {
           </View>
         ) : null}
 
-        <View style={styles.section}>
-          <ExcludedNotice titles={plan.excludedTitles} />
-          {/* 하루에 바꿀 수 있는 횟수를 다 썼으면 버튼 대신 그 말을 보여 준다. */}
-          {rebuildsLeft(plan, todayKey) > 0 ? (
-            <ActionRow label={t('break.replace')} onPress={() => router.push('/?edit=1')} />
-          ) : (
-            <AppText variant="subtitle" color="textTertiary" style={styles.limit}>
-              {t('break.replaceLimitTitle')}
-            </AppText>
-          )}
+        <View style={[styles.section, styles.last]}>
+          <View style={specialDayLine(todayKey) == null ? undefined : styles.lastText}>
+            <ExcludedNotice titles={plan.excludedTitles} />
+            {/* 하루에 바꿀 수 있는 횟수를 다 썼으면 버튼 대신 그 말을 보여 준다. */}
+            {rebuildsLeft(plan, todayKey) > 0 ? (
+              <ActionRow label={t('break.replace')} onPress={() => router.push('/?edit=1')} />
+            ) : (
+              <AppText variant="subtitle" color="textTertiary" style={styles.limit}>
+                {t('break.replaceLimitTitle')}
+              </AppText>
+            )}
+          </View>
+          <View style={styles.hero}>
+            <EventHero size={heroSize} />
+          </View>
         </View>
       </ScrollView>
 
@@ -141,6 +149,10 @@ const SectionTitle = ({ text }: { text: string }) => (
   </AppText>
 );
 
+// 이벤트 날 그림 크기([계획 바꾸기] 오른쪽 빈칸)
+const HERO_TALL = 92;
+const HERO_SHORT = 64;
+
 const styles = StyleSheet.create({
   // 화면 여백만큼 밖으로 넓혀 두고 안쪽 여백으로 되돌린다. 그래야 카드 효과가 여백 밖으로 나가도 잘리지 않는다.
   scroll: { flex: 1, marginHorizontal: -layout.screenMargin },
@@ -148,6 +160,10 @@ const styles = StyleSheet.create({
   // 시작 효과가 아래 목록 위로 나오도록 앞에 그린다.
   card: { marginTop: 16, zIndex: 10 },
   section: { marginTop: 24 },
+  // 마지막 칸은 왼쪽이 글자, 오른쪽이 이벤트 날 그림 자리. 그림은 높이를 늘리지 않아서 버튼을 아래로 밀지 않는다.
+  last: { minHeight: layout.hitTarget },
+  lastText: { marginRight: HERO_TALL + 12 },
+  hero: { position: 'absolute', right: 0, bottom: 0 },
   limit: { paddingVertical: 16 },
 });
 

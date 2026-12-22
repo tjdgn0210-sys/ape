@@ -624,10 +624,10 @@ const styles = StyleSheet.create({
   finishedSub: { marginTop: 6, textAlign: 'center' },
   spacer: { flex: 1, minHeight: 8 },
   // 큰 숫자는 글자 안쪽 여백만큼 당겨서 이름표와 왼쪽 끝·간격을 맞춘다.
-  timer: { marginTop: -6, marginLeft: -1 },
+  timer: { marginTop: -2, marginLeft: -1 },
   lateButton: { marginTop: 10, height: layout.controlHeight, borderRadius: radii.button, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
   // 바 위의 유인원(약 19pt)이 왼쪽에 있는 숫자에 닿지 않는 간격
-  bar: { height: 4, marginTop: 18 },
+  bar: { height: 4, marginTop: 22 },
   track: { position: 'absolute', left: 0, right: 0, top: 0, height: 4, borderRadius: 2 },
   fill: { position: 'absolute', left: 0, top: 0, height: 4, borderRadius: 2 },
   // 발이 진행 바 위에 닿도록 그림 높이의 96.9% 지점(발바닥)을 바 위쪽에 맞춘다.

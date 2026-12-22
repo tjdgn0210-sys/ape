@@ -4,6 +4,7 @@ import { AppState, ScrollView, StyleSheet, View, useWindowDimensions } from 'rea
 
 import { AppHeader, Button, Screen } from '@/components/ui';
 import { showConfirm } from '@/features/confirm/confirmStore';
+import { EventHero } from '@/features/holidays/EventHero';
 import { specialDayLine } from '@/features/holidays/holidays';
 import { MainTabs } from '@/features/navigation/MainTabs';
 import { useFlowGate } from '@/features/plan/useFlowGate';
@@ -138,10 +139,13 @@ const TimeStep = () => {
         showsVerticalScrollIndicator={false}
         onLayout={(event) => setRoom(event.nativeEvent.layout.height)}
       >
+        {/* 위아래 빈 자리를 똑같이 나눠 가져서 시각과 휠이 가운데에 온다. */}
+        <View style={styles.space} />
         <TimeRangeCard startMin={shownStart} endMin={shownEnd} side={side} onSelect={selectSide} />
         <View style={styles.wheels}>
           <TimeWheels value={side === 'start' ? startMin : endMin} onChange={saveTime} onPreview={setTurning} rows={rows} onTouchingChange={setTouching} />
         </View>
+        <EventHero />
       </ScrollView>
       <Button label={t('common.next')} onPress={goNext} style={styles.next} />
     </Screen>
@@ -150,7 +154,8 @@ const TimeStep = () => {
 
 const styles = StyleSheet.create({
   scroll: { flex: 1, marginHorizontal: -layout.screenMargin },
-  content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: layout.screenMargin, paddingVertical: 8 },
+  content: { flexGrow: 1, paddingHorizontal: layout.screenMargin, paddingVertical: 8 },
+  space: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   wheels: { marginTop: 12 },
   next: { marginTop: 8 },
 });
