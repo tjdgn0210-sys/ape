@@ -13,8 +13,8 @@ import { useConfirmStore, type ConfirmButton, type ConfirmRequest } from './conf
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const ICON_HEIGHT = 26;
 
-// 루트 레이아웃에 하나만 둔다. 흰 카드 + 위에 작은 유인원 + 제목·설명 + 앱 버튼(회색 취소 / 검은 확인).
-// 버튼이 2개면 나란히, 3개 이상이면 위아래로 쌓는다(취소는 맨 아래).
+// 루트 레이아웃에 하나만 둔다. 카드 + 위에 작은 유인원 + 제목·설명 + 버튼 한 줄(글자만 있는 [취소] / 검은 버튼).
+// 버튼은 많아야 둘: 그만두기 하나, 하기 하나. 하기 버튼의 글자는 [확인]이 아니라 하는 일 그대로("삭제", "초기화") 쓴다.
 export const ConfirmHost = () => {
   const request = useConfirmStore((state) => state.request);
   const close = useConfirmStore((state) => state.close);
@@ -47,20 +47,19 @@ export const ConfirmHost = () => {
     button.onPress?.();
   };
   const cancel = shown.buttons.find((button) => button.style === 'cancel');
-  const actions = shown.buttons.filter((button) => button.style !== 'cancel');
-  const stacked = shown.buttons.length > 2;
+  const action = shown.buttons.find((button) => button.style !== 'cancel');
   const scale = appear.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] });
 
   return (
     <Modal transparent visible animationType="none" onRequestClose={() => (cancel !== undefined ? press(cancel) : close())}>
       <Animated.View style={[styles.backdrop, narrow && styles.backdropNarrow, { backgroundColor: colors.overlay, opacity: appear }]}>
-        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel={t('common.close')} onPress={() => cancel !== undefined && press(cancel)} />
+        <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => cancel !== undefined && press(cancel)} />
         <Animated.View
           accessibilityViewIsModal
           style={[styles.card, narrow && styles.cardNarrow, { backgroundColor: colors.background, transform: [{ scale }] }]}
         >
           <StageIcon stage={LAST_STAGE} imageSize={imageSizeForInkHeight(LAST_STAGE, ICON_HEIGHT)} />
-          <AppText variant="heading" style={styles.title}>
+          <AppText variant="heading" accessibilityRole="header" style={styles.title}>
             {shown.title}
           </AppText>
           {shown.message !== undefined && shown.message.length > 0 ? (
@@ -69,27 +68,10 @@ export const ConfirmHost = () => {
             </AppText>
           ) : null}
 
-          <View style={[styles.buttons, stacked ? styles.stacked : styles.row]}>
-            {stacked ? null : cancel !== undefined ? (
-              <Button label={cancel.text} variant="secondary" onPress={() => press(cancel)} style={styles.flex} />
-            ) : null}
-            {actions.map((button) => (
-              <Button
-                key={button.text}
-                label={button.text}
-                // 되묻는 창의 확인 버튼은 모두 검은 버튼(사용자 요청: 빨강 말고 검정)
-                variant={stacked && button !== actions[actions.length - 1] ? 'secondary' : 'primary'}
-                onPress={() => press(button)}
-                style={stacked ? undefined : styles.flex}
-              />
-            ))}
-            {stacked && cancel !== undefined ? (
-              <Pressable accessibilityRole="button" onPress={() => press(cancel)} style={styles.textCancel}>
-                <AppText variant="subtitle" color="textSecondary">
-                  {cancel.text}
-                </AppText>
-              </Pressable>
-            ) : null}
+          {/* 하기 버튼은 지우기·초기화도 검은 버튼(사용자 요청: 빨강 말고 검정) */}
+          <View style={styles.buttons}>
+            {cancel !== undefined ? <Button kind="text" label={cancel.text} onPress={() => press(cancel)} style={styles.flex} /> : null}
+            {action !== undefined ? <Button label={action.text} onPress={() => press(action)} style={styles.flex} /> : null}
           </View>
         </Animated.View>
       </Animated.View>
@@ -104,9 +86,6 @@ const styles = StyleSheet.create({
   cardNarrow: { paddingHorizontal: 18 },
   title: { marginTop: 14 },
   message: { marginTop: 6 },
-  buttons: { marginTop: 22, gap: 10 },
-  row: { flexDirection: 'row' },
-  stacked: { flexDirection: 'column' },
+  buttons: { marginTop: 22, flexDirection: 'row', gap: 10 },
   flex: { flex: 1 },
-  textCancel: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16 },
 });

@@ -1,4 +1,4 @@
-import type { Importance } from '@/features/tasks/types';
+import { DEFAULT_DRAFT, type Importance } from '@/features/tasks/types';
 
 import type { Plan, PlanItem } from './types';
 
@@ -38,6 +38,10 @@ export const appendSlotOf = (plan: Plan, nowMin: number, breakMin: number): Appe
 };
 
 export const canAppend = (slot: AppendSlot) => slot.maxMinutes >= APPEND_MIN_MINUTES;
+
+// 시트를 열 때 골라 둘 길이: 평소 기본 길이, 안 들어가면 들어가는 가장 긴 길이(5분 단위).
+export const appendMinutesFor = (slot: AppendSlot) =>
+  Math.max(APPEND_MIN_MINUTES, Math.min(DEFAULT_DRAFT.minutes, Math.floor(slot.maxMinutes / 5) * 5));
 
 type AppendedTask = { taskId: string; title: string; importance: Importance; minutes: number };
 

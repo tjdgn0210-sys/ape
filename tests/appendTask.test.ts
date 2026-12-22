@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { appendSlotOf, appendTask, canAppend } from '@/features/schedule/appendTask';
+import { appendMinutesFor, appendSlotOf, appendTask, canAppend } from '@/features/schedule/appendTask';
 
 import { breakItem, planOf, taskItem } from './helpers';
 
@@ -30,6 +30,16 @@ describe('appendSlotOf — 맨 뒤에 붙일 자리', () => {
     expect(canAppend(appendSlotOf(planOf(items), 605, 10))).toBe(false);
     expect(canAppend(appendSlotOf(planOf(items, { windowEndMin: 680 }), 605, 10))).toBe(false);
     expect(canAppend(appendSlotOf(planOf(items, { windowEndMin: 685 }), 605, 10))).toBe(true);
+  });
+});
+
+describe('appendMinutesFor — 시트를 열 때 골라 둘 길이', () => {
+  const minutesUntil = (windowEndMin: number) => appendMinutesFor(appendSlotOf(planOf(items, { windowEndMin }), 605, 10));
+
+  it('평소에는 30분, 안 들어가면 들어가는 가장 긴 5분 단위', () => {
+    expect(minutesUntil(720)).toBe(30); // 자리 40분
+    expect(minutesUntil(697)).toBe(15); // 자리 17분
+    expect(minutesUntil(685)).toBe(5); // 자리 5분
   });
 });
 

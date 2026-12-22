@@ -1,37 +1,41 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, type AccessibilityActionEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 
 import { AppText } from '@/components/ui';
+import { useLatest } from '@/lib/useLatest';
 
 export const WHEEL_ROW = 48;
-export const WHEEL_VISIBLE_ROWS = 5;
+const WHEEL_VISIBLE_ROWS = 5;
 // 끝없이 도는 휠: 목록을 이만큼 이어 붙인 높이만 만들고, 화면 근처 줄만 그린다(수천 줄을 한꺼번에 그리면 느려지고 꺼진다).
 const REPEAT = 11;
 // 가운데 줄 위아래로 이만큼만 그린다.
 const RENDER_RADIUS = 6;
+// 스크롤이 이만큼(ms) 조용하면 멈춘 것으로 본다.
+const SETTLE_MS = 140;
 
 export type WheelItem = { key: number; label: string };
 
 type WheelColumnProps = {
   items: readonly WheelItem[];
   value: number;
+  // 손으로 돌린 휠이 멈출 때마다 부른다. 바깥에서 그 값을 받아 주지 않으면(예: 지난 시각) 휠이 원래 값으로 돌아간다.
   onChange: (key: number) => void;
+  // 돌리는 동안 가운데 줄이 바뀔 때마다 부른다(위쪽 숫자가 바로 따라 바뀌게).
+  onPreview?: (key: number) => void;
   loop?: boolean;
   width?: number;
   accessibilityLabel: string;
-  // 글자 크기를 한 단계 줄인다("2026년"처럼 글자가 긴 휠)
-  compact?: boolean;
-  // 보이는 줄 수(홀수). 기본 5, 입력 화면처럼 좁은 곳은 3.
+  // 보이는 줄 수(홀수). 기본 5, 낮은 화면은 3.
   rows?: number;
   // 휠을 만지는 동안 true, 놓으면 false. 바깥 화면이 같이 스크롤되지 않게 바깥에서 잠그는 데 쓴다.
   onTouchingChange?: (touching: boolean) => void;
 };
 
-type RowProps = { label: string; distance: number; top: number; compact: boolean };
+type RowProps = { label: string; distance: number; top: number };
 
-const Row = memo(({ label, distance, top, compact }: RowProps) => (
+const Row = memo(({ label, distance, top }: RowProps) => (
   <View style={[styles.row, { top }]}>
-    <AppText numberOfLines={1} variant={distance === 0 ? (compact ? 'title' : 'numberMedium') : compact ? 'body' : 'heading'} color={distance === 0 ? 'ink' : distance === 1 ? 'textTertiary' : 'textMuted'}>
+    <AppText numberOfLines={1} variant={distance === 0 ? 'numberMedium' : 'heading'} color={distance === 0 ? 'ink' : distance === 1 ? 'textTertiary' : 'textMuted'}>
       {label}
     </AppText>
   </View>
@@ -39,66 +43,131 @@ const Row = memo(({ label, distance, top, compact }: RowProps) => (
 Row.displayName = 'WheelRow';
 
 // 상자 없는 휠: 가운데 줄이 진한 큰 글자, 멀어질수록 연해진다. 위아래로 끝없이 돌릴 수 있다.
-export const WheelColumn = ({ items, value, onChange, loop = true, width = 84, accessibilityLabel, compact = false, rows: visibleRows = WHEEL_VISIBLE_ROWS, onTouchingChange }: WheelColumnProps) => {
+export const WheelColumn = ({
+  items,
+  value,
+  onChange,
+  onPreview,
+  loop = true,
+  width = 84,
+  accessibilityLabel,
+  rows: visibleRows = WHEEL_VISIBLE_ROWS,
+  onTouchingChange,
+}: WheelColumnProps) => {
   const count = items.length;
-  const startIndex = Math.max(0, items.findIndex((item) => item.key === value));
+  const valueIndex = Math.max(0, items.findIndex((item) => item.key === value));
   const base = loop ? Math.floor(REPEAT / 2) * count : 0;
   const total = loop ? count * REPEAT : count;
   const ref = useRef<ScrollViewInstance>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const activeRef = useRef(base + startIndex);
-  const [active, setActive] = useState(base + startIndex);
+  // 손가락이 닿아 있는지 / 끌고 있는지
+  const finger = useRef(false);
+  const dragging = useRef(false);
+  // 첫 위치를 맞춘 뒤인지 / 그 뒤로 손으로 돌려 줄이 바뀌었는지
+  const placed = useRef(false);
+  const moved = useRef(false);
+  const activeRef = useRef(base + valueIndex);
+  const [active, setActive] = useState(base + valueIndex);
+  // 휠이 멈춘 횟수. 멈출 때마다 바깥 값과 맞는지 다시 본다.
+  const [settled, setSettled] = useState(0);
+  const latestChange = useLatest(onChange);
+  const latestPreview = useLatest(onPreview);
 
   useEffect(() => {
-    const id = setTimeout(() => ref.current?.scrollTo({ y: (base + startIndex) * WHEEL_ROW, animated: false }), 0);
+    const id = setTimeout(() => {
+      placed.current = true;
+      ref.current?.scrollTo({ y: activeRef.current * WHEEL_ROW, animated: false });
+    }, 0);
     return () => clearTimeout(id);
-    // 열릴 때 한 번만 맞춘다(시트가 열릴 때마다 새로 만들어진다).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 바깥에서 값이 바뀌면(시작 ↔ 종료를 바꿔 누름, 1분이 흐름, 고른 값을 받아 주지 않음) 그 줄로 옮긴다.
+  // 손으로 돌리는 중이거나 아직 구르는 중이면 건드리지 않고, 멈춘 뒤에 다시 본다.
+  useEffect(() => {
+    if (finger.current || timer.current !== null) return;
+    if (activeRef.current % count === valueIndex) return;
+    activeRef.current = base + valueIndex;
+    // 스크롤 위치와 진한 줄을 바깥 값에 같이 맞춘다.
+    setActive(base + valueIndex);
+    ref.current?.scrollTo({ y: (base + valueIndex) * WHEEL_ROW, animated: false });
+  }, [valueIndex, settled, base, count]);
 
   useEffect(() => () => {
     if (timer.current !== null) clearTimeout(timer.current);
   }, []);
 
-  // 만지는 동안은 바로 알리고, 놓은 뒤에는 잠깐 있다가 푼다(드래그가 시작되거나 손가락이 떨어졌다 붙는 사이에 풀리지 않게).
-  const releaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hold = useCallback(() => {
-    if (releaseTimer.current !== null) clearTimeout(releaseTimer.current);
-    onTouchingChange?.(true);
-  }, [onTouchingChange]);
-  const release = useCallback(() => {
-    if (releaseTimer.current !== null) clearTimeout(releaseTimer.current);
-    releaseTimer.current = setTimeout(() => onTouchingChange?.(false), 120);
-  }, [onTouchingChange]);
-  useEffect(() => () => {
-    if (releaseTimer.current !== null) clearTimeout(releaseTimer.current);
-  }, []);
-
   const show = useCallback((index: number) => {
-    if (index !== activeRef.current) {
-      activeRef.current = index;
-      setActive(index);
-    }
+    if (index === activeRef.current) return;
+    activeRef.current = index;
+    setActive(index);
   }, []);
 
   // 멈추면 가장 가까운 줄에 맞추고 값을 알린다. 가장자리에 가까우면 가운데 복사본으로 조용히 옮긴다.
   const settle = useCallback(
     (y: number) => {
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = null;
       let index = Math.min(total - 1, Math.max(0, Math.round(y / WHEEL_ROW)));
       const item = items[index % count];
       if (loop && (index < count * 2 || index > total - count * 2)) index = base + (index % count);
       if (index * WHEEL_ROW !== Math.round(y)) ref.current?.scrollTo({ y: index * WHEEL_ROW, animated: false });
       show(index);
-      if (item !== undefined) onChange(item.key);
+      if (moved.current && item !== undefined) latestChange.current(item.key);
+      moved.current = false;
+      setSettled((times) => times + 1);
     },
-    [base, count, items, loop, onChange, show, total],
+    [base, count, items, latestChange, loop, show, total],
+  );
+  const settleSoon = useCallback(
+    (y: number) => {
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = setTimeout(() => settle(y), SETTLE_MS);
+    },
+    [settle],
   );
 
+  // 만지는 동안은 바로 알리고, 놓은 뒤에는 잠깐 있다가 푼다(드래그가 시작되거나 손가락이 떨어졌다 붙는 사이에 풀리지 않게).
+  const releaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hold = useCallback(() => {
+    finger.current = true;
+    if (releaseTimer.current !== null) clearTimeout(releaseTimer.current);
+    onTouchingChange?.(true);
+  }, [onTouchingChange]);
+  const release = useCallback(() => {
+    finger.current = false;
+    // 돌리지 않고 대기만 했어도, 그 사이 바깥 값이 바뀌었을 수 있어서 한 번 맞춰 본다.
+    if (timer.current === null) settleSoon(activeRef.current * WHEEL_ROW);
+    if (releaseTimer.current !== null) clearTimeout(releaseTimer.current);
+    releaseTimer.current = setTimeout(() => onTouchingChange?.(false), 120);
+  }, [onTouchingChange, settleSoon]);
+  useEffect(() => () => {
+    if (releaseTimer.current !== null) clearTimeout(releaseTimer.current);
+  }, []);
+  // 끄는 중에는 손을 뗀 것을 onScrollEndDrag가 알려 준다(안드로이드는 끌기 시작하면 터치가 취소된 것으로 온다).
+  const touchEnd = useCallback(() => {
+    if (!dragging.current) release();
+  }, [release]);
+
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (!placed.current) return;
     const y = event.nativeEvent.contentOffset.y;
-    show(Math.min(total - 1, Math.max(0, Math.round(y / WHEEL_ROW))));
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = setTimeout(() => settle(y), 140);
+    const index = Math.min(total - 1, Math.max(0, Math.round(y / WHEEL_ROW)));
+    const item = items[index % count];
+    // 코드로 옮길 때는 줄을 먼저 바꿔 두므로, 줄이 다르면 손으로 돌린 것이다.
+    if (index !== activeRef.current && item !== undefined) {
+      moved.current = true;
+      latestPreview.current?.(item.key);
+    }
+    show(index);
+    settleSoon(y);
+  };
+
+  // 화면 읽기: 위아래로 쓸면 한 칸씩 바뀐다.
+  const onAccessibilityAction = (event: AccessibilityActionEvent) => {
+    const step = event.nativeEvent.actionName === 'increment' ? 1 : event.nativeEvent.actionName === 'decrement' ? -1 : 0;
+    const next = loop ? (valueIndex + step + count) % count : Math.min(count - 1, Math.max(0, valueIndex + step));
+    const item = items[next];
+    if (next !== valueIndex && item !== undefined) onChange(item.key);
   };
 
   const pad = WHEEL_ROW * Math.floor(visibleRows / 2);
@@ -106,16 +175,21 @@ export const WheelColumn = ({ items, value, onChange, loop = true, width = 84, a
   const to = Math.min(total - 1, active + RENDER_RADIUS);
   const rowViews = [];
   for (let index = from; index <= to; index += 1) {
-    rowViews.push(<Row key={index} label={items[index % count]?.label ?? ''} distance={Math.abs(index - active)} top={index * WHEEL_ROW} compact={compact} />);
+    rowViews.push(<Row key={index} label={items[index % count]?.label ?? ''} distance={Math.abs(index - active)} top={index * WHEEL_ROW} />);
   }
 
   return (
     <View
       style={{ width, height: WHEEL_ROW * visibleRows }}
+      accessible
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="adjustable"
+      accessibilityValue={{ text: items[valueIndex]?.label ?? '' }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={onAccessibilityAction}
       onTouchStart={hold}
-      onTouchEnd={release}
+      onTouchEnd={touchEnd}
+      onTouchCancel={touchEnd}
     >
       <ScrollView
         ref={ref}
@@ -125,16 +199,17 @@ export const WheelColumn = ({ items, value, onChange, loop = true, width = 84, a
         snapToInterval={WHEEL_ROW}
         decelerationRate="fast"
         scrollEventThrottle={1}
-        onScrollBeginDrag={hold}
+        onScrollBeginDrag={() => {
+          dragging.current = true;
+          hold();
+        }}
         onMomentumScrollEnd={(event) => {
-          settle(event.nativeEvent.contentOffset.y);
-          release();
+          if (!finger.current) settle(event.nativeEvent.contentOffset.y);
         }}
         onScrollEndDrag={(event) => {
+          dragging.current = false;
+          settleSoon(event.nativeEvent.contentOffset.y);
           release();
-          if (timer.current !== null) clearTimeout(timer.current);
-          const y = event.nativeEvent.contentOffset.y;
-          timer.current = setTimeout(() => settle(y), 140);
         }}
         onScroll={onScroll}
         // 웹: 휠 끝에서 바깥 화면으로 스크롤이 넘어가지 않게 한다.

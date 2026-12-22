@@ -1,3 +1,4 @@
+import { isRestDay } from '@/features/holidays/holidays';
 import { START_GRACE_SEC, type Plan } from '@/features/schedule/types';
 
 // 할 일이 시작하기 이만큼(분) 전에 알려 준다.
@@ -32,6 +33,9 @@ export const ALL_REMINDER_KINDS: ReminderKinds = { lead: true, warn: true, miss:
 export const remindersFor = (plan: Plan, now: Date, kinds: ReminderKinds = ALL_REMINDER_KINDS): Reminder[] => {
   const [year = 0, month = 1, day = 1] = plan.dateKey.split('-').map(Number);
 
+  // 쉬는 날은 놓쳐도 실패가 아니라서 "실패로 기록돼요" 알림을 보내지 않는다.
+  const restDay = isRestDay(plan.dateKey);
+
   return plan.items.flatMap((item) => {
     if (item.kind !== 'task' || plan.completedTaskIds.includes(item.taskId)) return [];
     // Date의 분 인자는 범위를 넘어가도 알아서 계산된다(예: 00:03 - 5분 = 전날 23:58).
@@ -48,7 +52,7 @@ export const remindersFor = (plan: Plan, now: Date, kinds: ReminderKinds = ALL_R
       { kind: 'miss', fireAt: at(deadlineMin) },
     ];
     return times
-      .filter(({ kind, fireAt }) => (kind === 'start' || kinds[kind]) && fireAt.getTime() > now.getTime())
+      .filter(({ kind, fireAt }) => (kind === 'start' || kinds[kind]) && !(restDay && kind === 'miss') && fireAt.getTime() > now.getTime())
       .map(({ kind, fireAt }) => ({
         id: `${plan.dateKey}-${item.taskId}-${kind}`,
         taskId: item.taskId,

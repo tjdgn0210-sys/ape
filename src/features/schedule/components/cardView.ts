@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { formatClock } from '@/lib/time';
+import { formatClockLabel } from '@/lib/time';
 
 import type { NowState } from '../resolveNow';
 
@@ -34,74 +34,88 @@ export const EARLY_CONFIRM_SEC = 5 * 60;
 export const needsEarlyConfirm = (state: NowState, nowSec: number) =>
   state.kind === 'before' && state.item.kind === 'task' && state.endSec - nowSec > EARLY_CONFIRM_SEC;
 
+// 누를 때가 된 카드의 높이: 화면 높이의 36%, 268~330(Estimate). 작은 폰에서도 카드 아래로 다음 일정이 보이게 한다.
+export const readyCardHeight = (windowHeight: number) => Math.min(330, Math.max(268, Math.round(windowHeight * 0.36)));
+
 export type CardView = {
   title: string;
-  range: string;
-  label: string | null;
+  // 제목 아래 작은 한 줄. 타이머가 있으면 그 시간이 무엇인지("오후 2:56 시작까지")를 타이머 위에 적는다.
+  label: string;
   // 남은 초. null이면 타이머를 숨긴다.
   seconds: number | null;
   progress: number | null;
-  // 카드 오른쪽 위 버튼: 시작할 시간이 된 할 일 = [시작], 시작 전 = [지금 시작], 5분을 놓친 할 일 = [늦었어도 시작], 휴식 = [건너뛰기]
+  // 할 수 있는 일: 시작할 시간이 된 할 일 = 시작, 시작 전 = 지금 시작, 5분을 놓친 할 일 = 늦었어도 시작, 휴식 = 건너뛰기
   action: 'start' | 'now' | 'late' | 'skip' | null;
-  // 타이머 대신 보여 줄 한 줄(시작을 못 한 일정)
-  note?: string;
+  // 지금이 누를 때인가(시작까지 5분 이하, 또는 시작 시각부터 5분). 이때만 카드가 커지고 흰 ▶가 나온다.
+  ready: boolean;
 };
 
 export const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
-export const viewOf = (state: NowState, nowSec: number): CardView => {
+// 오늘 일을 모두 제때 시작하고 끝났는가(초록 카드와 큰 체크)
+export const isAllStarted = (state: NowState) => state.kind === 'finished' && state.total > 0 && state.done === state.total;
+
+// rest = 오늘이 쉬는 날. 늦게 시작해도 지킨 날이라 "늦게 시작" 표시를 하지 않는다.
+export const viewOf = (state: NowState, nowSec: number, rest = false): CardView => {
   if (state.kind === 'finished') {
-    return { title: t('card.dayDone'), range: t('card.startedCount', { done: state.done, total: state.total }), label: null, seconds: null, progress: null, action: null };
+    const count = { done: state.done, total: state.total };
+    return {
+      title: t('card.dayDone'),
+      label: isAllStarted(state) ? t('card.allStarted', count) : t('card.startedCount', count),
+      seconds: null,
+      progress: null,
+      action: null,
+      ready: false,
+    };
   }
 
-  const range = `${formatClock(state.item.startMin)} - ${formatClock(state.item.endMin)}`;
   const title = state.item.kind === 'task' ? state.item.title : t('common.break');
+  const end = { time: formatClockLabel(state.item.endMin) };
 
   switch (state.kind) {
     case 'task': {
       if (state.status === 'missed') {
-        return { title, range, label: null, seconds: null, progress: null, action: 'late', note: t('card.missedNote') };
+        return { title, label: t('card.missedNote'), seconds: null, progress: null, action: 'late', ready: false };
       }
       if (state.status === 'pending') {
         // 시작 시각부터 5분 동안: 마감까지 줄어드는 시간. 바는 마감을 향해 걷는다.
         const span = state.deadlineSec - state.startSec;
         return {
           title,
-          range,
           label: t('card.untilDeadline'),
           seconds: state.deadlineSec - nowSec,
           progress: clamp01((nowSec - state.startSec) / span),
           action: 'start',
+          ready: true,
         };
       }
       return {
         title,
-        range,
-        label: t('card.remaining'),
+        label: state.status === 'late' && !rest ? t('card.lateUntil', end) : t('card.until', end),
         seconds: state.endSec - nowSec,
         progress: clamp01((nowSec - state.startSec) / (state.endSec - state.startSec)),
         action: null,
-        ...(state.status === 'late' ? { note: t('card.lateNote') } : {}),
+        ready: false,
       };
     }
     case 'break':
       return {
         title,
-        range,
-        label: t('card.remaining'),
+        label: t('card.until', end),
         seconds: state.endSec - nowSec,
         progress: clamp01((nowSec - state.startSec) / (state.endSec - state.startSec)),
         action: 'skip',
+        ready: false,
       };
     case 'before':
       return {
         title,
-        range,
-        label: t('card.untilStart'),
+        label: t('card.untilStart', { time: formatClockLabel(state.item.startMin) }),
         seconds: state.endSec - nowSec,
         progress: 0,
         // 첫 일정이 할 일일 때만 미리 시작할 수 있다.
         action: state.item.kind === 'task' ? 'now' : null,
+        ready: state.item.kind === 'task' && !needsEarlyConfirm(state, nowSec),
       };
   }
 };

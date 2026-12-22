@@ -26,12 +26,7 @@ export const BottomTabs = ({ tabs, activeKey }: BottomTabsProps) => {
   const colors = useColors();
 
   return (
-    <View
-      style={[
-        styles.root,
-        { paddingBottom: insets.bottom, backgroundColor: colors.background },
-      ]}
-    >
+    <View accessibilityRole="tablist" style={[styles.root, { paddingBottom: insets.bottom, backgroundColor: colors.background }]}>
       {tabs.map((tab) => {
         const active = tab.key === activeKey;
         return (

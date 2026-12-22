@@ -13,7 +13,7 @@ type DraftState = TimeDraft & {
   // 사용자가 정한 시간인지(시간을 고쳤거나 1단계 [다음]을 눌렀다). 기본값 그대로면 false.
   chosen: boolean;
   // 2단계 "시간이 모자라요"에서 [진행]으로 이미 확인한, 계획에서 빠지는 할 일 제목(REM-01).
-  // 3단계에서 계획을 만들 때 여기 없는 일이 새로 빠질 때만 다시 알린다.
+  // 계획을 만들 때 여기 없는 일이 새로 빠질 때만 다시 알린다(createPlan).
   acknowledgedExcluded: string[];
   setDraft: (draft: TimeDraft) => void;
   // 지금 시각 기준 기본값(지금 5분 올림부터 4시간)으로 다시 맞춘다.

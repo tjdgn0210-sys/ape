@@ -86,6 +86,3 @@ export const stageDescription = (index: number) =>
 // 그 단계가 되는 조건 안내
 export const stageCondition = (index: number) =>
   index === ALPHA_STAGE ? t('stage.cond.alpha') : t('stage.cond.n', { n: index });
-
-// 단계 이름 앞 번호 안내: 알파메일은 숨겨진 단계라 번호 대신 "이스터에그"
-export const stageOrdinal = (index: number) => (index === ALPHA_STAGE ? t('stage.ordinal.alpha') : t('stage.ordinal', { n: index + 1 }));

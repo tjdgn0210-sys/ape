@@ -13,10 +13,6 @@ export const monthShort = (month: number) => t(`fmt.monthShort.${month}` as Mess
 export const formatMonthYear = (year: number, month: number) => t('fmt.monthYear', { year, month, monthName: monthName(month) });
 // "11월 23일" / "Nov 23"
 export const formatMonthDay = (month: number, day: number) => t('fmt.monthDay', { month, day, monthShort: monthShort(month) });
-// "2026년 11월 23일" / "November 23, 2026"
-export const formatFullDate = (year: number, month: number, day: number) =>
-  t('fmt.fullDate', { year, month, day, monthName: monthName(month) });
-
 const partsOf = (dateKey: string) => {
   const [year = 0, month = 0, day = 0] = dateKey.split('-').map(Number);
   return { year, month, day };

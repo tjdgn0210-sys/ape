@@ -17,6 +17,12 @@ export const formatClock12 = (minuteOfDay: number) => {
   return { period: hour24 >= 12 ? t('fmt.pm') : t('fmt.am'), text: `${hour}:${pad2(minuteOfDay % 60)}`, periodAfter: currentLanguage() === 'en' };
 };
 
+// 1110 -> "오후 6:30", 영어는 "6:30 PM". 화면에 보이는 시각은 어디서나 이걸 쓴다.
+export const formatClockLabel = (minuteOfDay: number) => {
+  const { period, text, periodAfter } = formatClock12(minuteOfDay);
+  return periodAfter ? `${text} ${period}` : `${period} ${text}`;
+};
+
 // 90 -> "1시간 30분", 120 -> "2시간", 45 -> "45분"
 export const formatDuration = (minutes: number) => {
   const hours = Math.floor(minutes / 60);
@@ -37,6 +43,12 @@ export const dateKeyOf = (date: Date) =>
 export const previousDayKey = (dateKey: string) => {
   const [year = 0, month = 1, day = 1] = dateKey.split('-').map(Number);
   return dateKeyOf(new Date(year, month - 1, day - 1));
+};
+
+// "2026-10-31" -> "2026-11-01"
+export const nextDayKey = (dateKey: string) => {
+  const [year = 0, month = 1, day = 1] = dateKey.split('-').map(Number);
+  return dateKeyOf(new Date(year, month - 1, day + 1));
 };
 
 // 3725초 -> "1:02:05", 2538초 -> "42:18"

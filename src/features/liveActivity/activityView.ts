@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { resolveNow } from '@/features/schedule/resolveNow';
 import type { Plan, PlanItem } from '@/features/schedule/types';
-import { formatClock } from '@/lib/time';
+import { formatClockLabel } from '@/lib/time';
 
 // 잠금화면에 보여 줄 내용. endAtMs가 있으면 그 시각까지 남은 시간이 (앱이 꺼져 있어도) 저절로 줄어든다.
 export type ActivityView = {
@@ -22,7 +22,7 @@ const minutesOf = (item: PlanItem) => item.endMin - item.startMin;
 const nextLabel = (items: readonly PlanItem[], afterMin: number): string | null => {
   const next = items.find((item) => item.startMin >= afterMin);
   if (next === undefined) return null;
-  return t('activity.next', { time: formatClock(next.startMin), label: labelOf(next), duration: t('fmt.min', { n: minutesOf(next) }) });
+  return t('activity.next', { time: formatClockLabel(next.startMin), label: labelOf(next), duration: t('fmt.min', { n: minutesOf(next) }) });
 };
 
 const join = (...parts: (string | null)[]) => parts.filter((part): part is string => part !== null).join('  ');
@@ -32,7 +32,7 @@ const join = (...parts: (string | null)[]) => parts.filter((part): part is strin
 export const activityViewFor = (plan: Plan | null, nowSec: number, nowMs: number, todayKey: string): ActivityView | null => {
   if (plan === null || plan.dateKey !== todayKey) return null;
 
-  const state = resolveNow(plan.items, new Set(plan.completedTaskIds), nowSec, new Set(Object.keys(plan.lateStartedAt ?? {})));
+  const state = resolveNow(plan.items, new Set(plan.completedTaskIds), nowSec, new Set(Object.keys(plan.lateStartedAt ?? {})), plan.carried);
   const at = (sec: number) => nowMs + (sec - nowSec) * 1000;
   const make = (title: string, subtitle: string, endSec: number | null): ActivityView => ({
     title,
@@ -41,7 +41,7 @@ export const activityViewFor = (plan: Plan | null, nowSec: number, nowMs: number
     final: endSec === null,
     key: `${title}|${subtitle}|${endSec ?? 'end'}`,
   });
-  const range = (startMin: number, endMin: number) => `${formatClock(startMin)} - ${formatClock(endMin)}`;
+  const range = (startMin: number, endMin: number) => `${formatClockLabel(startMin)} - ${formatClockLabel(endMin)}`;
 
   switch (state.kind) {
     case 'task': {
@@ -60,7 +60,7 @@ export const activityViewFor = (plan: Plan | null, nowSec: number, nowMs: number
       );
     case 'before':
       return make(
-        `${formatClock(state.item.startMin)} ${labelOf(state.item)}`,
+        `${formatClockLabel(state.item.startMin)} ${labelOf(state.item)}`,
         t('activity.untilStart', { duration: t('fmt.min', { n: minutesOf(state.item) }) }),
         state.endSec,
       );

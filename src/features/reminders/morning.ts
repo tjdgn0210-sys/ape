@@ -1,3 +1,4 @@
+import { isRestDay } from '@/features/holidays/holidays';
 import { dateKeyOf } from '@/lib/time';
 
 // 앞으로 이만큼의 날 동안 아침 알림을 미리 예약한다. 앱을 열 때마다 다시 채운다.
@@ -28,6 +29,8 @@ export const morningRemindersFor = ({ enabled, minute, now, hasTodayPlan, endedM
     .filter(({ fireAt, dateKey }) => {
       if (fireAt.getTime() <= now.getTime()) return false;
       if (dateKey === todayKey && hasTodayPlan) return false;
+      // 쉬는 날에는 계획을 짜라고 하지 않는다.
+      if (isRestDay(dateKey)) return false;
       return endedMonthKey === null || dateKey.slice(0, 7) !== endedMonthKey;
     })
     .map(({ id, fireAt }) => ({ id, fireAt }));

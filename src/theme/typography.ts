@@ -10,26 +10,32 @@ export const fontFamily = {
 
 type Variant = Pick<TextStyle, 'fontFamily' | 'fontSize' | 'lineHeight' | 'letterSpacing'>;
 
-// 크기는 디자인의 글자 윤곽 크기에서 역산한 값(Estimate).
+// 크기는 여덟 가지뿐: 54 · 32 · 28 · 24 · 20 · 17 · 15 · 13. 이름은 쓰이는 곳(역할)이고, 같은 줄의 이름은 크기가 같다.
 export const typography = {
-  display: { fontFamily: fontFamily.display, fontSize: 33, lineHeight: 40 },
-  headline: { fontFamily: fontFamily.display, fontSize: 32, lineHeight: 38 },
-  title: { fontFamily: fontFamily.display, fontSize: 25, lineHeight: 30 },
-  heading: { fontFamily: fontFamily.display, fontSize: 24, lineHeight: 30 },
-  label: { fontFamily: fontFamily.display, fontSize: 20, lineHeight: 26 },
-  button: { fontFamily: fontFamily.display, fontSize: 22, lineHeight: 28 },
-  body: { fontFamily: fontFamily.display, fontSize: 17, lineHeight: 22 },
-  subtitle: { fontFamily: fontFamily.display, fontSize: 15, lineHeight: 20 },
-  caption: { fontFamily: fontFamily.display, fontSize: 12.5, lineHeight: 16 },
-  cardTitle: { fontFamily: fontFamily.display, fontSize: 29, lineHeight: 34 },
-  section: { fontFamily: fontFamily.display, fontSize: 18, lineHeight: 24 },
-  itemTitle: { fontFamily: fontFamily.display, fontSize: 19, lineHeight: 24 },
-  numberTiny: { fontFamily: fontFamily.numeric, fontSize: 15, lineHeight: 18 },
-  meta: { fontFamily: fontFamily.display, fontSize: 13.5, lineHeight: 18 },
-  calendarDay: { fontFamily: fontFamily.numeric, fontSize: 14.5, lineHeight: 18 },
-  numberMedium: { fontFamily: fontFamily.numeric, fontSize: 36, lineHeight: 42 },
+  // 카드의 남은 시간
   numberLarge: { fontFamily: fontFamily.numeric, fontSize: 54, lineHeight: 60 },
-  numberSmall: { fontFamily: fontFamily.numeric, fontSize: 16, lineHeight: 20 },
+  // 화면 제목(앱 전체에서 하나), 시트의 큰 시각
+  headline: { fontFamily: fontFamily.display, fontSize: 32, lineHeight: 38 },
+  display: { fontFamily: fontFamily.display, fontSize: 32, lineHeight: 38 },
+  numberMedium: { fontFamily: fontFamily.numeric, fontSize: 32, lineHeight: 38 },
+  // 카드 제목
+  cardTitle: { fontFamily: fontFamily.display, fontSize: 28, lineHeight: 34 },
+  // 확인창·시트 제목, 입력 글자
+  heading: { fontFamily: fontFamily.display, fontSize: 24, lineHeight: 30 },
+  title: { fontFamily: fontFamily.display, fontSize: 24, lineHeight: 30 },
+  // 검은 버튼, 목록에서 눈에 띄는 이름
+  button: { fontFamily: fontFamily.display, fontSize: 20, lineHeight: 26 },
+  label: { fontFamily: fontFamily.display, fontSize: 20, lineHeight: 26 },
+  itemTitle: { fontFamily: fontFamily.display, fontSize: 20, lineHeight: 26 },
+  // 기본 글자
+  body: { fontFamily: fontFamily.display, fontSize: 17, lineHeight: 22 },
+  numberSmall: { fontFamily: fontFamily.numeric, fontSize: 17, lineHeight: 22 },
+  // 보조 설명, 구역 이름
+  subtitle: { fontFamily: fontFamily.display, fontSize: 15, lineHeight: 20 },
+  calendarDay: { fontFamily: fontFamily.numeric, fontSize: 15, lineHeight: 18 },
+  // 가장 작은 글자
+  caption: { fontFamily: fontFamily.display, fontSize: 13, lineHeight: 17 },
+  meta: { fontFamily: fontFamily.display, fontSize: 13, lineHeight: 17 },
 } as const satisfies Record<string, Variant>;
 
 export type TypographyVariant = keyof typeof typography;

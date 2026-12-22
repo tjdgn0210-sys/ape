@@ -1,73 +1,46 @@
-import { t } from '@/i18n';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, BottomSheet, Button } from '@/components/ui';
-import { formatClock12 } from '@/lib/time';
+import { BottomSheet, Button } from '@/components/ui';
+import { t } from '@/i18n';
 
-import { WheelColumn, type WheelItem } from './WheelColumn';
+import { TimeWheels } from './TimeWheels';
 
 type TimePickerSheetProps = {
   visible: boolean;
   title: string;
+  // 제목 아래 회색 한 줄(예: 이 알림이 언제 오는지)
+  hint?: string;
   // 하루 중 분(0~1439)
   value: number;
   onClose: () => void;
   onConfirm: (minuteOfDay: number) => void;
+  // [확인] 바로 아래(예: 알림 끄기)
+  footer?: ReactNode;
 };
 
-// 끝없이 돌아가는 휠 세 개: [오전/오후] [시 1~12] [분 00~59]. 위아래로 밀어 고르고 [확인].
-// 언어가 바뀌면 다시 만들어야 해서 함수로 둔다.
-const periods = (): readonly WheelItem[] => [
-  { key: 0, label: t('fmt.am') },
-  { key: 1, label: t('fmt.pm') },
-];
-const HOURS: readonly WheelItem[] = Array.from({ length: 12 }, (_, i) => ({ key: i + 1, label: String(i + 1) }));
-const MINUTES: readonly WheelItem[] = Array.from({ length: 60 }, (_, i) => ({ key: i, label: String(i).padStart(2, '0') }));
-
-const split = (minuteOfDay: number) => {
-  const hour24 = Math.floor(minuteOfDay / 60);
-  return { period: hour24 >= 12 ? 1 : 0, hour: hour24 % 12 === 0 ? 12 : hour24 % 12, minute: minuteOfDay % 60 };
-};
-const join = (period: number, hour: number, minute: number) => ((hour % 12) + period * 12) * 60 + minute;
-
-export const TimePickerSheet = ({ visible, title, value, onClose, onConfirm }: TimePickerSheetProps) => {
-  const [parts, setParts] = useState(split(value));
-  // 열 때마다 휠을 새로 만들어 위치를 다시 맞춘다.
-  const [openCount, setOpenCount] = useState(0);
+// 시각 하나를 고르는 시트(설정의 아침·저녁 알림). 휠 가운데 줄이 곧 고른 시각이라 위에 숫자를 또 쓰지 않는다.
+export const TimePickerSheet = ({ visible, title, hint, value, onClose, onConfirm, footer }: TimePickerSheetProps) => {
+  const [picked, setPicked] = useState(value);
 
   useEffect(() => {
     if (!visible) return;
-    // 열릴 때(또는 기준 시각이 바뀔 때) 휠 값을 다시 맞춘다.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setParts(split(value));
-    setOpenCount((count) => count + 1);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 열릴 때(또는 기준 시각이 바뀔 때) 휠 값을 다시 맞춘다.
+    setPicked(value);
   }, [visible, value]);
 
-  const confirm = () => onConfirm(join(parts.period, parts.hour, parts.minute));
-  const clock = formatClock12(join(parts.period, parts.hour, parts.minute));
-
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
-      <View style={styles.head}>
-        <AppText variant="body" color="textTertiary">
-          {title}
-        </AppText>
-        <AppText variant="numberMedium" accessibilityLiveRegion="polite">
-          {clock.periodAfter ? `${clock.text} ${clock.period}` : `${clock.period} ${clock.text}`}
-        </AppText>
+    <BottomSheet visible={visible} onClose={onClose} title={title} hint={hint}>
+      <View style={styles.wheels}>
+        {/* 돌리는 동안에도 값을 따라가서, 휠이 멈추기 전에 [확인]을 눌러도 보이는 시각이 저장된다. */}
+        <TimeWheels value={picked} onChange={setPicked} onPreview={setPicked} />
       </View>
-      <View style={styles.wheels} key={openCount}>
-        <WheelColumn items={periods()} value={parts.period} loop={false} width={96} accessibilityLabel={t('time.periodA11y')} onChange={(period) => setParts((p) => ({ ...p, period }))} />
-        <WheelColumn items={HOURS} value={parts.hour} width={96} accessibilityLabel={t('time.hourA11y')} onChange={(hour) => setParts((p) => ({ ...p, hour }))} />
-        <WheelColumn items={MINUTES} value={parts.minute} width={96} accessibilityLabel={t('time.minuteA11y')} onChange={(minute) => setParts((p) => ({ ...p, minute }))} />
-      </View>
-      <Button label={t('common.ok')} onPress={confirm} />
+      <Button label={t('common.ok')} onPress={() => onConfirm(picked)} />
+      {footer}
     </BottomSheet>
   );
 };
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  wheels: { marginVertical: 10, flexDirection: 'row', justifyContent: 'space-between' },
+  wheels: { marginBottom: 12 },
 });

@@ -4,35 +4,37 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
-import { useLatest } from '@/lib/useLatest';
 import { AppText, Icon } from '@/components/ui';
-import { useColors } from '@/theme';
+import { specialDayOf, type SpecialDay } from '@/features/holidays/holidays';
+import { useLatest } from '@/lib/useLatest';
+import { useColors, type ColorToken } from '@/theme';
 
 import { buildMonthGrid, dateKeyFor } from '../calendar';
-import { failuresIn, stageIndexFor } from '../evolution';
+import { failuresIn, isAllDone, stageIndexFor } from '../evolution';
 import { STAGE_ICON_HEIGHT, imageSizeForInkHeight } from '../stages';
-import type { Records } from '../types';
+import type { DayRecord, Records } from '../types';
 
 import { StageIcon } from './StageIcon';
-
 
 // 월요일부터(Date.getDay(): 0=일)
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 // 칸은 달력 폭을 7등분한다(사용자 요청: 양옆으로 넓게). 날짜는 지름 36 원 안에 둔다.
-const CELL_HEIGHT = 46;
+const CELL_HEIGHT = 48;
 const DAY_CIRCLE = 36;
 const MARK_FALLBACK_HEIGHT = 28;
+// 아무것도 안 하고 쉰 날의 옅은 초록 원. doneSoft 토큰은 배경과 밝기가 거의 같아(1.01:1) 원이 안 보여서, 지킨 날의 초록을 옅게 쓴다(Estimate).
+const REST_FILL_OPACITY = 0.22;
 
 type MonthCalendarProps = {
   year: number;
   month: number;
+  todayKey: string;
   selectedKey: string;
   records: Records;
   onSelect: (dateKey: string) => void;
-  onPrevMonth: () => void;
-  onNextMonth: () => void;
-  // 달 제목을 눌렀을 때(날짜 선택 시트를 연다)
-  onPressTitle: () => void;
+  // null이면 그쪽 화살표를 숨긴다(처음 쓴 달보다 앞, 이번 달보다 뒤).
+  onPrevMonth: (() => void) | null;
+  onNextMonth: (() => void) | null;
   // 이 날의 실패 아이콘을 위에서 떨어뜨려 쾅 박는다. 끝나면 onSlamEnd.
   slamKey?: string | null;
   onSlamEnd?: () => void;
@@ -109,14 +111,21 @@ const SlamMark = ({ stage, anim }: { stage: number; anim: SlamAnim }) => {
 // 날짜 숫자 자리에 그린다. 크기는 위 단계 줄의 그림과 같다(사용자 요청: 현대인 최대 → 갈수록 작게, STAGE_ICON_HEIGHT).
 const markSize = (stage: number) => imageSizeForInkHeight(stage, STAGE_ICON_HEIGHT[stage] ?? MARK_FALLBACK_HEIGHT);
 
+// rest = 쉬는 날이라 지킨 날로 친 날(아무것도 안 했거나 못 한 일이 있음). 쉬는 날에도 전부 시작했으면 success다.
 // forgiven = 실패했지만 이후 연속 성공으로 실패 횟수에서 지워진 날(흐린 그림으로 남는다)
-type DayKind = 'plain' | 'success' | 'fail' | 'forgiven' | 'pending';
+type DayKind = 'plain' | 'success' | 'rest' | 'fail' | 'forgiven' | 'pending';
 
-const dayKindOf = (records: Records, dateKey: string, pending: boolean): DayKind => {
-  const record = records[dateKey];
-  if (record === undefined) return pending ? 'pending' : 'plain';
-  if (record.result === 'success') return 'success';
+const dayKindOf = (record: DayRecord | undefined, pending: boolean, restToday: boolean): DayKind => {
+  if (record === undefined) return pending ? 'pending' : restToday ? 'rest' : 'plain';
+  if (record.result === 'success') return record.holiday === true && !isAllDone(record.tasks) ? 'rest' : 'success';
   return record.forgivenOn === undefined ? 'fail' : 'forgiven';
+};
+
+// 화면 읽기용: "12월 25일, 쉬는 날, 크리스마스"
+const labelOf = (date: string, status: string, special: SpecialDay | null) => {
+  const label = t('cal.dayA11y', { date, status });
+  if (special === null) return label;
+  return `${label}, ${special.rest ? t('holiday.a11y', { name: special.name }) : special.name}`;
 };
 
 // 실패한 날의 그림 단계(확정 전이면 다음에 될 단계)
@@ -129,6 +138,7 @@ type DayCellProps = {
   day: number;
   month: number;
   dateKey: string;
+  todayKey: string;
   selected: boolean;
   records: Records;
   pending: boolean;
@@ -139,9 +149,15 @@ type DayCellProps = {
 
 const SKIP_DOT = 6;
 
-const DayCell = ({ day, month, dateKey, selected, records, pending, skipped, slam, onSelect }: DayCellProps) => {
+const DayCell = ({ day, month, dateKey, todayKey, selected, records, pending, skipped, slam, onSelect }: DayCellProps) => {
   const colors = useColors();
-  const kind = dayKindOf(records, dateKey, pending);
+  const record = records[dateKey];
+  const special = specialDayOf(dateKey);
+  const isToday = dateKey === todayKey;
+  const isFuture = dateKey > todayKey;
+  // 빨간 숫자의 뜻은 "쉬는 날" 하나다(쉬는 날이 아닌 일요일은 빨갛게 하지 않는다).
+  const red = special?.rest === true || record?.holiday === true;
+  const kind = dayKindOf(record, pending, isToday && red);
   const hasApe = kind === 'fail' || kind === 'forgiven' || kind === 'pending';
   const status =
     kind === 'success'
@@ -152,31 +168,39 @@ const DayCell = ({ day, month, dateKey, selected, records, pending, skipped, sla
           ? t('cal.status.forgiven')
           : kind === 'pending'
             ? t('cal.status.pending')
-            : skipped
-              ? t('cal.status.skipped')
-              : '';
+            : isToday
+              ? t('cal.status.today')
+              : skipped
+                ? t('cal.status.skipped')
+                : '';
 
-  // 완료한 날 = 숫자를 초록 원으로 감싼다. 고른 날 = 검은 원(완료·실패한 날은 검은 테두리).
-  const fill = kind === 'success' ? colors.doneCard : selected && !hasApe ? colors.ink : 'transparent';
-  const textColor = kind === 'success' ? 'onDone' : selected ? 'onInk' : 'dayText';
-  const ring = selected && kind !== 'plain' ? colors.ink : null;
+  // 지킨 날 = 초록 원, 쉰 날 = 옅은 초록 원 + 빨간 숫자, 고른 날 = 검은 원(이미 뜻이 있는 칸은 검은 테두리만 둘러 그 색을 지킨다).
+  const outlined = selected && (kind !== 'plain' || red);
+  const fill = kind === 'success' || kind === 'rest' ? colors.doneCard : selected && !outlined ? colors.ink : null;
   const stage = hasApe ? failStageOf(records, dateKey, kind) : 0;
+  // 오늘은 진하게, 앞으로 올 날은 흐리게(누를 수 없다는 뜻).
+  const textColor: ColorToken =
+    kind === 'success' ? 'onDone' : red ? 'holiday' : selected ? 'onInk' : isToday ? 'ink' : isFuture ? 'textMuted' : 'dayText';
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t('cal.dayA11y', { date: formatMonthDay(month, day), status })}
+      accessibilityLabel={labelOf(formatMonthDay(month, day), status, special)}
       accessibilityState={{ selected }}
+      // 앞으로 올 날은 볼 것이 없어 누를 수 없다. 쉬는 날·이벤트 날만 눌러서 이름을 볼 수 있다.
+      disabled={isFuture && special === null}
       onPress={() => onSelect(dateKey)}
       style={styles.cell}
     >
       <View style={styles.circle}>
         {/* 원은 SVG로 그린다. 안드로이드에서 View의 borderRadius가 적용되지 않아 네모로 보이는 경우가 있어서(사용자 지적). */}
-        {fill !== 'transparent' || ring !== null ? (
+        {fill !== null || outlined ? (
           <Svg width={DAY_CIRCLE} height={DAY_CIRCLE} style={styles.circleShape} pointerEvents="none">
-            {fill !== 'transparent' ? <Circle cx={DAY_CIRCLE / 2} cy={DAY_CIRCLE / 2} r={DAY_CIRCLE / 2} fill={fill} /> : null}
-            {ring !== null ? (
-              <Circle cx={DAY_CIRCLE / 2} cy={DAY_CIRCLE / 2} r={DAY_CIRCLE / 2 - 1} fill="none" stroke={ring} strokeWidth={2} />
+            {fill !== null ? (
+              <Circle cx={DAY_CIRCLE / 2} cy={DAY_CIRCLE / 2} r={DAY_CIRCLE / 2} fill={fill} fillOpacity={kind === 'rest' ? REST_FILL_OPACITY : 1} />
+            ) : null}
+            {outlined ? (
+              <Circle cx={DAY_CIRCLE / 2} cy={DAY_CIRCLE / 2} r={DAY_CIRCLE / 2 - 1} fill="none" stroke={colors.ink} strokeWidth={2} />
             ) : null}
           </Svg>
         ) : null}
@@ -193,7 +217,7 @@ const DayCell = ({ day, month, dateKey, selected, records, pending, skipped, sla
         )}
       </View>
       {/* 계획을 안 짠 날 = 날짜 밑에 작은 회색 점(원은 SVG로 그린다). 고른 날은 검은 원 위라 점을 숨긴다. */}
-      {skipped && kind === 'plain' && !selected ? (
+      {skipped && kind === 'plain' && !red && !selected ? (
         <Svg width={SKIP_DOT} height={SKIP_DOT} style={styles.skipDot} pointerEvents="none">
           <Circle cx={SKIP_DOT / 2} cy={SKIP_DOT / 2} r={SKIP_DOT / 2} fill={colors.textHint} />
         </Svg>
@@ -213,12 +237,12 @@ const DayCell = ({ day, month, dateKey, selected, records, pending, skipped, sla
 export const MonthCalendar = ({
   year,
   month,
+  todayKey,
   selectedKey,
   records,
   onSelect,
   onPrevMonth,
   onNextMonth,
-  onPressTitle,
   slamKey = null,
   onSlamEnd,
   pendingKey = null,
@@ -235,29 +259,27 @@ export const MonthCalendar = ({
   return (
     <View>
       <View style={styles.monthRow}>
-        {/* 제목을 누르면 년·월·일을 스크롤로 골라 바로 이동한다. 오른쪽 작은 ▾는 눌러지는 칸이라는 표시. */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('cal.headerA11y', { monthYear: formatMonthYear(year, month) })}
-          onPress={onPressTitle}
-          style={styles.titlePress}
-        >
-          <AppText variant={titleVariant} style={styles.monthTitle}>
-            {formatMonthYear(year, month)}
-          </AppText>
-          <View style={styles.down}>
-            <Icon name="chevronRight" size={11} color="textTertiary" />
-          </View>
-        </Pressable>
+        <AppText variant={titleVariant} accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.monthTitle}>
+          {formatMonthYear(year, month)}
+        </AppText>
+        {/* 한쪽을 숨겨도 자리는 남긴다. 자리까지 없애면 ‹ 를 연달아 누를 때 그 자리에 › 가 나타나 되돌아간다. */}
         <View style={styles.arrows}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('cal.prevMonth')} hitSlop={4} onPress={onPrevMonth} style={styles.arrowButton}>
-            <View style={styles.flip}>
+          {onPrevMonth === null ? (
+            <View style={styles.arrowButton} />
+          ) : (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('cal.prevMonth')} onPress={onPrevMonth} style={styles.arrowButton}>
+              <View style={styles.flip}>
+                <Icon name="chevronRight" size={18} color="ink" />
+              </View>
+            </Pressable>
+          )}
+          {onNextMonth === null ? (
+            <View style={styles.arrowButton} />
+          ) : (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('cal.nextMonth')} onPress={onNextMonth} style={styles.arrowButton}>
               <Icon name="chevronRight" size={18} color="ink" />
-            </View>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('cal.nextMonth')} hitSlop={4} onPress={onNextMonth} style={styles.arrowButton}>
-            <Icon name="chevronRight" size={18} color="ink" />
-          </Pressable>
+            </Pressable>
+          )}
         </View>
       </View>
 
@@ -281,6 +303,7 @@ export const MonthCalendar = ({
                   day={day}
                   month={month}
                   dateKey={dateKey}
+                  todayKey={todayKey}
                   selected={dateKey === selectedKey}
                   records={records}
                   pending={dateKey === pendingKey}
@@ -298,18 +321,17 @@ export const MonthCalendar = ({
 };
 
 const styles = StyleSheet.create({
-  monthRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  monthRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center' },
   // 영어 달 이름("September 2026")처럼 제목이 길어도 좌우 화살표가 화면 밖으로 밀리지 않게 제목 쪽이 줄어든다.
-  titlePress: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 8, flexShrink: 1 },
-  monthTitle: { flexShrink: 1 },
-  down: { transform: [{ rotate: '90deg' }] },
+  monthTitle: { flex: 1 },
   arrowButton: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
-  arrows: { flexDirection: 'row', alignItems: 'center', marginRight: -10, flexShrink: 0 },
+  // 화살표 그림(폭 10)의 오른쪽 끝이 화면 여백(24)에 맞는다.
+  arrows: { flexDirection: 'row', marginRight: -21, flexShrink: 0 },
   flip: { transform: [{ scaleX: -1 }] },
   // 요일·날짜 칸은 달력 폭을 7등분해서 양옆 끝까지 쓴다(사용자 요청: 오른쪽 여백이 너무 큼).
-  weekdays: { flexDirection: 'row', marginTop: 17 },
+  weekdays: { flexDirection: 'row', marginTop: 8 },
   weekday: { flex: 1, textAlign: 'center' },
-  grid: { marginTop: 10 },
+  grid: { marginTop: 6 },
   week: { flexDirection: 'row', height: CELL_HEIGHT },
   cell: { flex: 1, height: CELL_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   circle: { width: DAY_CIRCLE, height: DAY_CIRCLE, alignItems: 'center', justifyContent: 'center' },

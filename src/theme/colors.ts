@@ -9,10 +9,10 @@ const light = {
   background: '#F5F5F5',
   onInk: '#F5F5F5',
 
-  textSecondary: '#777777',
-  textTertiary: '#888888',
-  textMuted: '#AAAAAA',
-  textHint: '#999999',
+  textSecondary: '#6E6E6E',
+  textTertiary: '#7C7C7C',
+  textMuted: '#8C8C8C',
+  textHint: '#8C8C8C',
   dayText: '#666666',
   dateText: '#8A8A8A',
 
@@ -29,13 +29,15 @@ const light = {
   // 삭제·초기화처럼 되돌릴 수 없는 동작(빨강, Estimate)
   // 완료한 일정의 카드(초록, Estimate. 사용자 요청으로 살짝 밝게: #1E9E55 → #34C172)와 그 위 글자·바
   doneCard: '#34C172',
-  onDone: '#FFFFFF',
+  // 초록 위 글자는 어두운 초록(흰 글자는 대비가 2:1이라 흐렸다)
+  onDone: '#0B2B19',
   doneSoft: '#EBF9F1',
   doneText: '#22A15A',
-  onDoneMuted: '#E6F8EE',
   doneTrack: '#82D9A8',
-  doneFill: '#FFFFFF',
+  doneFill: '#0B2B19',
   danger: '#E5373D',
+  // 쉬는 날(빨간 날) 날짜·이름
+  holiday: '#D9343A',
   onDanger: '#FFFFFF',
 
   cardBg: '#161616',
@@ -62,7 +64,7 @@ const dark: Palette = {
 
   textSecondary: '#A0A0A0',
   textTertiary: '#8E8E8E',
-  textMuted: '#6B6B6B',
+  textMuted: '#808080',
   textHint: '#7A7A7A',
   dayText: '#A0A0A0',
   dateText: '#8A8A8A',
@@ -78,13 +80,14 @@ const dark: Palette = {
 
   success: '#3CC77A',
   doneCard: '#2BA862',
-  onDone: '#FFFFFF',
+  // 초록 위 글자는 어두운 초록(흰 글자는 대비가 2:1이라 흐렸다)
+  onDone: '#0B2B19',
   doneSoft: '#13291D',
   doneText: '#74DDA1',
-  onDoneMuted: '#DDF5E7',
   doneTrack: '#6CC895',
-  doneFill: '#FFFFFF',
+  doneFill: '#0B2B19',
   danger: '#FF5A5F',
+  holiday: '#FF7074',
   onDanger: '#FFFFFF',
 
   cardBg: '#262626',

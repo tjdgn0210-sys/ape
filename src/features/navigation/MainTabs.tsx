@@ -1,25 +1,33 @@
 import { t } from '@/i18n';
-import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { usePathname, useRouter } from 'expo-router';
 
 import { BottomTabs, type TabItem } from '@/components/ui';
 
-export type MainTabKey = 'tasks' | 'schedule' | 'history';
+import { resetTo, todayHref } from './resetTo';
 
-// 계획 짜기·계획표·달력 탭. 첫 탭(key는 예전 그대로 'tasks')은 시간부터 시작하는 3단계라 이름이 "할 일"이 아니라 "계획 짜기"다. 이 탭은 항상 "오늘의 계획" 화면(/)으로 간다(시간·할 일·쉬는 시간을 한 화면에서 정한다).
-export const MainTabs = ({ active }: { active: MainTabKey }) => {
+export type MainTabKey = 'today' | 'history';
+
+type MainTabsProps = {
+  active: MainTabKey;
+  // 이미 보고 있는 화면의 탭을 다시 눌렀을 때(예: 달력은 오늘로 돌아간다)
+  onPressActive?: () => void;
+};
+
+// 탭은 둘뿐이다: 오늘(계획 만들기·계획표) / 달력. "오늘"이 어디로 가는지는 누르는 순간 정한다(todayHref).
+export const MainTabs = ({ active, onPressActive }: MainTabsProps) => {
   const router = useRouter();
+  const pathname = usePathname();
 
-  const tabs = useMemo<readonly TabItem[]>(() => {
-    const go = (key: MainTabKey, href: '/' | '/schedule' | '/history') => () => {
-      if (key !== active) router.replace(href);
-    };
-    return [
-      { key: 'tasks', label: t('tabs.tasks'), icon: 'tabTodo', iconSize: 22, onPress: go('tasks', '/') },
-      { key: 'schedule', label: t('tabs.schedule'), icon: 'tabTimer', iconSize: 22, onPress: go('schedule', '/schedule') },
-      { key: 'history', label: t('tabs.history'), icon: 'tabCalendar', iconSize: 22, onPress: go('history', '/history') },
-    ];
-  }, [active, router]);
+  const press = (key: MainTabKey) => () => {
+    const href = key === 'history' ? '/history' : todayHref();
+    if (key === active && href === pathname) onPressActive?.();
+    else resetTo(router, href);
+  };
+
+  const tabs: readonly TabItem[] = [
+    { key: 'today', label: t('tabs.today'), icon: 'tabTimer', iconSize: 22, onPress: press('today') },
+    { key: 'history', label: t('tabs.history'), icon: 'tabCalendar', iconSize: 22, onPress: press('history') },
+  ];
 
   return <BottomTabs tabs={tabs} activeKey={active} />;
 };

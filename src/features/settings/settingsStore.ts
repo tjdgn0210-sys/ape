@@ -26,16 +26,6 @@ export const FONT_SIZE_LABEL: Record<FontSizeName, string> = {
   },
 };
 
-export const THEME_ORDER: readonly ThemeName[] = ['light', 'dark'];
-export const THEME_LABEL: Record<ThemeName, string> = {
-  get light() {
-    return t('theme.light');
-  },
-  get dark() {
-    return t('theme.dark');
-  },
-};
-
 type SettingsState = {
   theme: ThemeName;
   fontSize: FontSizeName;

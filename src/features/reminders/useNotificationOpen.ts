@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
+import { resetTo } from '@/features/navigation/resetTo';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { dateKeyOf, secondOfDayOf } from '@/lib/time';
 import { useHydrated } from '@/lib/useHydrated';
@@ -33,6 +34,6 @@ export const useNotificationOpen = (ready: boolean) => {
       const now = new Date();
       if (plan?.dateKey === dateKeyOf(now)) start(data.taskId, secondOfDayOf(now));
     }
-    if (data?.screen === 'schedule') router.replace('/schedule');
+    if (data?.screen === 'schedule') resetTo(router, '/schedule');
   }, [response, ready, planReady, router]);
 };

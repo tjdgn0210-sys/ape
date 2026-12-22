@@ -2,105 +2,117 @@ import { t } from '@/i18n';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
+import { specialDayOf } from '@/features/holidays/holidays';
+import { START_GRACE_SEC } from '@/features/schedule/types';
 import { formatDuration } from '@/lib/time';
+import { keepWordsOnWeb } from '@/theme';
 
 import { formatDayTitle } from '../calendar';
-import type { DayTask } from '../types';
+import { isAllDone } from '../evolution';
+import type { DayRecord, DayTask } from '../types';
 
 type DayDetailProps = {
   dateKey: string;
-  // null이면 그날은 기록이 없다.
-  tasks: readonly DayTask[] | null;
-  // 계획을 아예 안 짠 날이면 true(기록이 없는 이유를 알려 준다)
-  skipped?: boolean;
+  todayKey: string;
+  // 자정에 확정된 기록. 오늘·앞으로 올 날·계획이 없던 날은 없다.
+  record: DayRecord | undefined;
+  // 그날의 할 일(기록이 없으면 오늘 계획표의 할 일). 없으면 빈 목록.
+  tasks: readonly DayTask[];
+  // 오늘 이미 놓친 일이 있어서 자정에 실패로 정해진다(흐린 유인원)
+  pending: boolean;
+  // 계획을 아예 안 짠 날(회색 점)
+  skipped: boolean;
+  // 지금(하루 중 초). 오늘 할 일 중 아직 시작할 때가 안 된 것을 가려낸다.
+  nowSec: number;
 };
 
-// 체크박스·구분선 없이: 시작한 일은 진한 글자, 시작하지 못한 일은 흐린 글자 + 취소선.
-const TaskLine = ({ task }: { task: DayTask }) => {
+// done = 제때 시작함, missed = 시작하지 못함, waiting = 오늘 할 일인데 아직 시작 마감 전
+type TaskState = 'done' | 'missed' | 'waiting';
+
+// 시작 마감은 시작 시각부터 5분, 5분보다 짧은 일은 그 일의 끝(resolveNow의 deadlineOf와 같은 규칙).
+const isWaiting = ({ startMin, minutes, late }: DayTask, nowSec: number) =>
+  late !== true && startMin !== undefined && nowSec < Math.min(startMin * 60 + START_GRACE_SEC, (startMin + minutes) * 60);
+
+// 시작한 일은 진한 글자, 시작하지 못한 일은 흐린 글자 + 취소선, 아직 때가 안 된 일은 회색 글자.
+const TaskLine = ({ task, state }: { task: DayTask; state: TaskState }) => {
+  const time = task.late === true ? t('day.late', { duration: formatDuration(task.minutes) }) : formatDuration(task.minutes);
+  const label = state === 'waiting' ? task.title : t('day.taskA11y', { title: task.title, status: t(state === 'done' ? 'day.statusDone' : 'day.statusNot') });
   return (
-    <View style={styles.row} accessibilityLabel={t('day.taskA11y', { title: task.title, status: task.done ? t('day.statusDone') : t('day.statusNot') })}>
+    <View style={styles.row} accessible accessibilityLabel={`${label}, ${time}`}>
       <AppText
         variant="body"
-        color={task.done ? 'ink' : 'textMuted'}
-        numberOfLines={1}
-        style={[styles.title, !task.done && styles.undone]}
+        color={state === 'done' ? 'ink' : state === 'waiting' ? 'textSecondary' : 'textMuted'}
+        numberOfLines={2}
+        style={[styles.title, state === 'missed' && styles.missed]}
       >
         {task.title}
       </AppText>
-      <AppText variant="meta" color="textMuted">
-        {task.late === true ? t('day.late', { duration: formatDuration(task.minutes) }) : formatDuration(task.minutes)}
+      <AppText variant="subtitle" color="textMuted">
+        {time}
       </AppText>
     </View>
   );
 };
 
-// 고른 날의 결과: 위에 한눈에 보는 요약(성공 n/m, 진행 막대),
-// 아래에 "시작한 일"과 "시작하지 못한 일"을 나눠서 보여 준다. 목록은 화면 전체 스크롤을 쓴다(작은 칸 안 스크롤 없음).
-export const DayDetail = ({ dateKey, tasks, skipped = false }: DayDetailProps) => {
+// 그날에 대한 설명은 많아야 한 줄이다. 할 일 목록만으로 알 수 있는 날은 아무 말도 하지 않는다.
+const noteOf = ({ dateKey, todayKey, record, tasks, pending, skipped }: DayDetailProps, rest: boolean): string | null => {
+  if (record?.forgivenOn !== undefined) return t('day.forgiven');
+  if (pending) return t('day.pending');
+  // 쉬는 날: 앱을 쓰기 전의 쉬는 날(기록 없음)에는 지킨 날이라고 하지 않는다.
+  if (record?.holiday === true || (rest && dateKey >= todayKey)) return isAllDone(tasks) ? null : t('holiday.detail');
+  if (tasks.length > 0 || dateKey > todayKey) return null;
+  if (dateKey === todayKey) return t('day.noPlanYet');
+  return skipped ? t('day.skipped') : t('day.noRecord');
+};
 
-  if (tasks === null || tasks.length === 0) {
-    return (
-      <View>
-        <AppText variant="label">{formatDayTitle(dateKey)}</AppText>
-        <AppText variant="subtitle" color="textMuted" style={styles.empty}>
-          {skipped ? t('day.skipped') : t('day.noRecord')}
-        </AppText>
-      </View>
-    );
-  }
-
-  const done = tasks.filter((task) => task.done);
-  const undone = tasks.filter((task) => !task.done);
-  const ratio = done.length / tasks.length;
+// 고른 날: "12월 22일 화요일 … 2/3" 한 줄 + (쉬는 날·이벤트 이름) + (설명 한 줄) + 할 일 목록.
+export const DayDetail = (props: DayDetailProps) => {
+  const { dateKey, todayKey, record, tasks, nowSec } = props;
+  const special = specialDayOf(dateKey);
+  const note = noteOf(props, special?.rest === true);
+  const done = tasks.filter((task) => task.done).length;
+  // 아직 확정되지 않은 오늘만 "아직 때가 안 된 일"이 있다.
+  const open = record === undefined && dateKey === todayKey;
 
   return (
     <View>
-      <AppText variant="label">{formatDayTitle(dateKey)}</AppText>
-
-      {/* 상자·막대 없이 큰 숫자 하나(이 화면에서 가장 강조할 값) */}
-      <View style={styles.summary} accessibilityLabel={t('day.summaryA11y', { done: done.length, total: tasks.length, percent: Math.round(ratio * 100) })}>
-        <AppText variant="numberLarge">{`${done.length}/${tasks.length}`}</AppText>
-        <AppText variant="subtitle" color="textTertiary">
-          {t('day.successLabel')}
+      <View style={styles.head}>
+        <AppText variant="label" accessibilityRole="header" style={[styles.title, keepWordsOnWeb()]}>
+          {formatDayTitle(dateKey)}
         </AppText>
+        {tasks.length > 0 ? (
+          <AppText variant="label" accessibilityLabel={t('day.summaryA11y', { done, total: tasks.length })}>
+            {`${done}/${tasks.length}`}
+          </AppText>
+        ) : null}
       </View>
-
-      {done.length > 0 ? (
-        <>
-          <AppText variant="caption" color="textTertiary" style={styles.group}>
-            {t('day.startedCount', { count: done.length })}
-          </AppText>
-          {done.map((task, index) => (
-            <TaskLine key={`d-${task.title}-${index}`} task={task} />
+      {/* 빨간 글자는 "쉬는 날"이라는 뜻 하나로만 쓴다. 쉬지 않는 이벤트는 회색 이름만. */}
+      {special === null ? null : (
+        <AppText variant="body" color={special.rest ? 'holiday' : 'textSecondary'} style={styles.line}>
+          {special.name}
+        </AppText>
+      )}
+      {note === null ? null : (
+        <AppText variant="subtitle" color="textSecondary" style={[styles.line, keepWordsOnWeb()]}>
+          {note}
+        </AppText>
+      )}
+      {tasks.length > 0 ? (
+        <View style={styles.list}>
+          {tasks.map((task, index) => (
+            <TaskLine key={`${task.title}-${index}`} task={task} state={task.done ? 'done' : open && isWaiting(task, nowSec) ? 'waiting' : 'missed'} />
           ))}
-        </>
-      ) : null}
-
-      {undone.length > 0 ? (
-        <>
-          <AppText variant="caption" color="textTertiary" style={styles.group}>
-            {t('day.notStartedCount', { count: undone.length })}
-          </AppText>
-          {undone.map((task, index) => (
-            <TaskLine key={`u-${task.title}-${index}`} task={task} />
-          ))}
-        </>
+        </View>
       ) : null}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  empty: { marginTop: 16 },
-  summary: { marginTop: 10 },
-  summaryRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  summaryRight: { alignItems: 'flex-end' },
-  bigNumber: { marginTop: 2 },
-  time: { marginTop: 4, marginBottom: 6 },
-  track: { height: 6, borderRadius: 3, marginTop: 12, overflow: 'hidden' },
-  fill: { height: 6, borderRadius: 3 },
-  group: { marginTop: 22, marginBottom: 2 },
-  row: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  head: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  line: { marginTop: 4 },
+  list: { marginTop: 4 },
+  row: { minHeight: 44, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { flex: 1 },
-  undone: { textDecorationLine: 'line-through' },
+  missed: { textDecorationLine: 'line-through' },
 });

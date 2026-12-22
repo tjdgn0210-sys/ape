@@ -85,27 +85,6 @@ export const STYLE_LABEL: Record<ScheduleStyle, string> = {
   },
 };
 
-export const BREAK_MODE_HINT: Record<BreakMode, string> = {
-  get auto() {
-    return t('breakMode.hint.auto');
-  },
-  get manual() {
-    return t('breakMode.hint.manual');
-  },
-};
-
-export const STYLE_HINT: Record<ScheduleStyle, string> = {
-  get focus() {
-    return t('style.hint.focus');
-  },
-  get balanced() {
-    return t('style.hint.balanced');
-  },
-  get relaxed() {
-    return t('style.hint.relaxed');
-  },
-};
-
 export const STYLE_ORDER: readonly ScheduleStyle[] = ['focus', 'balanced', 'relaxed'];
 
 export const MANUAL_BREAK = { min: 0, max: 60, step: 5 } as const;

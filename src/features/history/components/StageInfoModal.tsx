@@ -1,76 +1,57 @@
 import { t } from '@/i18n';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button } from '@/components/ui';
-import { radii, useColors } from '@/theme';
+import { AppText } from '@/components/ui';
+import { keepWordsOnWeb, radii, useColors } from '@/theme';
 
-import { ALPHA_STAGE, imageSizeForInkHeight, stageAt, stageCondition, stageDescription, stageOrdinal } from '../stages';
+import { imageSizeForInkHeight, stageAt, stageCondition, stageDescription } from '../stages';
 
 import { StageIcon } from './StageIcon';
 
 type StageInfoModalProps = {
   // 보여 줄 단계(null이면 닫힘)
   stage: number | null;
-  // 이번 달 지금 단계
-  current: number;
   onClose: () => void;
 };
 
-const ICON_HEIGHT = 96;
+const ICON_HEIGHT = 132;
 
-// 달력의 퇴화 단계 그림을 누르면 화면 가운데에 뜨는 설명 카드: 큰 그림 + 이름 + 조건 + 지금 상태 + 설명.
-export const StageInfoModal = ({ stage, current, onClose }: StageInfoModalProps) => {
+// 달력의 단계 그림 줄을 누르면 뜨는 설명: 큰 그림 + 이름 + 조건 + 설명. 버튼 없이 아무 데나 누르면 닫힌다.
+export const StageInfoModal = ({ stage, onClose }: StageInfoModalProps) => {
   const colors = useColors();
   if (stage === null) return null;
-
-  // 알파메일 달(current가 알파메일)에는 나머지 단계가 "내려가지 않은 모습"이다.
-  const status =
-    stage === current
-      ? t('stageInfo.current')
-      : current === ALPHA_STAGE
-        ? t('stageInfo.notDescended')
-        : stage < current
-          ? t('stageInfo.passed')
-          : t('stageInfo.future');
+  const name = stageAt(stage).label;
 
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
-      <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
-        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel={t('common.close')} onPress={onClose} />
-        <View style={[styles.card, { backgroundColor: colors.background }]} accessibilityViewIsModal>
-          <View style={[styles.iconBox, { backgroundColor: colors.surface }]}>
-            <StageIcon stage={stage} imageSize={imageSizeForInkHeight(stage, ICON_HEIGHT)} />
-          </View>
-          <View style={styles.tags}>
-            <View style={[styles.tag, { backgroundColor: stage === current ? colors.ink : colors.surface }]}>
-              <AppText variant="caption" color={stage === current ? 'onInk' : 'textSecondary'}>
-                {status}
-              </AppText>
-            </View>
-            <AppText variant="caption" color="textSecondary">
-              {`${stageOrdinal(stage)} · ${stageCondition(stage)}`}
-            </AppText>
-          </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${name}, ${stageCondition(stage)}. ${stageDescription(stage)}`}
+        accessibilityHint={t('common.close')}
+        onPress={onClose}
+        style={[styles.backdrop, { backgroundColor: colors.overlay }]}
+      >
+        <View style={[styles.card, { backgroundColor: colors.background }]}>
+          <StageIcon stage={stage} imageSize={imageSizeForInkHeight(stage, ICON_HEIGHT)} />
           <AppText variant="heading" style={styles.name}>
-            {stageAt(stage).label}
+            {name}
           </AppText>
-          <AppText variant="subtitle" color="textSecondary" style={styles.description}>
+          <AppText variant="subtitle" color="textSecondary" style={styles.condition}>
+            {stageCondition(stage)}
+          </AppText>
+          <AppText variant="body" style={[styles.description, keepWordsOnWeb()]}>
             {stageDescription(stage)}
           </AppText>
-          <Button label={t('common.ok')} onPress={onClose} style={styles.button} />
         </View>
-      </View>
+      </Pressable>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'center', paddingHorizontal: 28 },
-  card: { borderRadius: radii.card, padding: 22 },
-  iconBox: { height: 140, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  tags: { marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  name: { marginTop: 10 },
-  description: { marginTop: 6 },
-  button: { marginTop: 20 },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },
+  card: { width: '100%', maxWidth: 400, borderRadius: radii.card, paddingHorizontal: 24, paddingVertical: 32, alignItems: 'center' },
+  name: { marginTop: 24, textAlign: 'center' },
+  condition: { marginTop: 4, textAlign: 'center' },
+  description: { marginTop: 16, textAlign: 'center' },
 });

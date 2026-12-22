@@ -20,6 +20,8 @@ export const useReminders = () => {
   const eveningEnabled = useSettingsStore((state) => state.eveningEnabled);
   const eveningMinute = useSettingsStore((state) => state.eveningMinute);
   const kinds = useSettingsStore((state) => state.reminderKinds);
+  // 알림 권한은 사용 방법 안내가 끝난 뒤에 묻는다. 안내가 끝나는 순간 이 값이 바뀌어 다시 맞춘다.
+  const mayAsk = useSettingsStore((state) => state.tutorialSeen);
   const { ended } = useEvolution();
   // 언어가 바뀌면 같은 id·같은 시각으로 다시 예약해 알림 글자만 새 언어로 바꾼다(중복 없음).
   const language = useLanguage();
@@ -27,6 +29,6 @@ export const useReminders = () => {
 
   useEffect(() => {
     if (!planReady || !settingsReady) return;
-    void syncReminders(plan, { enabled, minute, endedMonthKey, eveningEnabled, eveningMinute, kinds });
-  }, [planReady, settingsReady, plan, enabled, minute, endedMonthKey, eveningEnabled, eveningMinute, kinds, language]);
+    void syncReminders(plan, { enabled, minute, endedMonthKey, eveningEnabled, eveningMinute, kinds, mayAsk });
+  }, [planReady, settingsReady, plan, enabled, minute, endedMonthKey, eveningEnabled, eveningMinute, kinds, mayAsk, language]);
 };

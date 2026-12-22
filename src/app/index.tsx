@@ -1,55 +1,65 @@
-import { t, useLanguage } from '@/i18n';
-import { Redirect, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { AppState, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { Screen } from '@/components/ui';
+import { AppHeader, Button, Screen } from '@/components/ui';
 import { showConfirm } from '@/features/confirm/confirmStore';
+import { specialDayLine } from '@/features/holidays/holidays';
 import { MainTabs } from '@/features/navigation/MainTabs';
-import { StepFooter } from '@/features/plan/StepFooter';
-import { StepHeader } from '@/features/plan/StepHeader';
 import { useFlowGate } from '@/features/plan/useFlowGate';
 import { usePlanDraft } from '@/features/plan/usePlanDraft';
-import { TimePickerSheet } from '@/features/schedule/components/TimePickerSheet';
-import { TimeRangeCard } from '@/features/schedule/components/TimeRangeCard';
+import { rebuildsLeft } from '@/features/schedule/carryOver';
+import { TimeRangeCard, type TimeSide } from '@/features/schedule/components/TimeRangeCard';
+import { TimeWheels } from '@/features/schedule/components/TimeWheels';
+import { WHEEL_ROW } from '@/features/schedule/components/WheelColumn';
 import { refreshStaleDraft } from '@/features/schedule/draftStore';
 import { usePlanStore } from '@/features/schedule/planStore';
+import { MAX_REBUILDS_PER_DAY } from '@/features/schedule/types';
+import { t, useLanguage } from '@/i18n';
 import { dateKeyOf, formatDuration, minuteOfDayOf } from '@/lib/time';
+import { layout, useFontScale } from '@/theme';
 
-type PickerTarget = 'start' | 'end' | null;
+// 휠 다섯 줄 + 위 숫자가 들어가는 높이. 이보다 낮으면(320×568 등) 세 줄만 보인다.
+const FULL_ROWS = 5;
+const SHORT_ROWS = 3;
+const ABOVE_WHEEL = 104;
+// 높이를 재기 전 첫 그림에 쓰는 짐작(머리글·버튼·탭이 차지하는 높이, Estimate)
+const OUTSIDE_WHEEL = 330;
 
-// 오늘 계획이 있으면 계획표로 보내는 건 앱을 처음 열 때 한 번만 한다(그래야 하단 탭으로 이 화면에 돌아와 계획을 고칠 수 있다).
-// (모듈 변수를 그리는 도중에 바꾸지 않도록 객체에 담아 effect에서만 바꾼다.)
-const launch = { checked: false };
-
-// 1단계 — 오늘 쓸 수 있는 시간(시작·종료)만 정한다. [다음] → 2단계 할 일 → 3단계 쉬는 시간 → 계획표.
-// 누를 곳: 시작, 종료, [다음] (그리고 아래 탭).
+// 1단계 — 오늘 쓸 수 있는 시간. 시작·종료 중 고칠 쪽을 누르고 바로 아래 휠을 돌린다. 휠이 멈추면 그대로 정해진다([확인] 없음).
+// 오늘 계획이 있으면 계획표로 보낸다. 계획표의 [계획 바꾸기](/?edit=1)로 왔을 때만 여기서 다시 고친다.
 const TimeStep = () => {
   // 언어를 바꾸면 이 화면을 다시 그린다.
   useLanguage();
   const router = useRouter();
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
   const gate = useFlowGate();
-  const { now, startMin, endMin, available, timeValid, setDraft } = usePlanDraft();
-  const hasTodayPlan = usePlanStore((state) => state.plan?.dateKey) === dateKeyOf(now);
-  const [picker, setPicker] = useState<PickerTarget>(null);
-  // 시트가 닫히며 내려가는 동안에도 열었던 쪽(시작/종료) 제목·값을 유지한다(닫히는 순간 "시작 시간"으로 바뀌어 보이던 것).
-  const [lastPicker, setLastPicker] = useState<'start' | 'end'>('start');
-  if (picker !== null && picker !== lastPicker) setLastPicker(picker);
-  const shownPicker = picker ?? lastPicker;
-  // 앱을 처음 열 때 계획표로 보낼지(저장값을 다 읽은 뒤 한 번 정한다).
-  const [launchRedirect, setLaunchRedirect] = useState<boolean | null>(null);
-  // 저장값을 다 읽은 뒤(이번 달이 끝나지 않았을 때) 한 번만 정한다. 그리는 도중이 아니라 effect에서 정해서, 결정 전에는 빈 화면을 보여 준다.
-  const decided = useRef(false);
-  const ready = gate.ready && !gate.ended;
-  useEffect(() => {
-    if (!ready || decided.current) return;
-    decided.current = true;
-    const go = !launch.checked && hasTodayPlan;
-    launch.checked = true;
-    setLaunchRedirect(go);
-  }, [ready, hasTodayPlan]);
-  // 마지막으로 누른 쪽이 검은 면이 된다(처음에는 시작).
-  const [active, setActive] = useState<'start' | 'end'>('start');
+  const scale = useFontScale();
+  const windowHeight = useWindowDimensions().height;
+  const { now, nowMin, startMin, endMin, setDraft } = usePlanDraft();
+  const plan = usePlanStore((state) => state.plan);
+  const todayKey = dateKeyOf(now);
+  const hasTodayPlan = plan?.dateKey === todayKey;
+  const editing = hasTodayPlan && edit === '1';
+
+  // 시작은 지금으로 맞춰져 있어서 보통 종료만 고친다. 그래서 처음에는 종료가 골라져 있다.
+  const [side, setSide] = useState<TimeSide>('end');
+  // 휠을 돌리는 동안의 시각(멈추면 저장하고 비운다). 위 숫자와 총 시간이 휠을 바로 따라간다.
+  const [turning, setTurning] = useState<number | null>(null);
+  // 시작은 지금보다 이를 수 없다.
+  const shownStart = side === 'start' && turning !== null ? Math.max(turning, nowMin) : startMin;
+  const shownEnd = side === 'end' && turning !== null ? turning : endMin;
+  const available = shownEnd - shownStart;
+
+  const selectSide = (next: TimeSide) => {
+    setTurning(null);
+    setSide(next);
+  };
+  const saveTime = (minuteOfDay: number) => {
+    setTurning(null);
+    if (side === 'start') setDraft({ startMin: Math.max(minuteOfDay, minuteOfDayOf(new Date())), endMin });
+    else setDraft({ startMin, endMin: minuteOfDay });
+  };
 
   // BUG-01: 화면이 보일 때·앱이 다시 앞으로 나올 때, 지난 시간(종료가 이미 지났거나 날짜가 바뀜)이면 기본값으로 다시 맞춘다.
   useFocusEffect(
@@ -62,72 +72,87 @@ const TimeStep = () => {
     }, []),
   );
 
-  // 시작은 지금보다 이를 수 없다.
-  const confirmTime = (minuteOfDay: number) => {
-    if (picker === 'start') setDraft({ startMin: Math.max(minuteOfDay, minuteOfDayOf(new Date())), endMin });
-    else setDraft({ startMin, endMin: minuteOfDay });
-    setPicker(null);
-  };
+  const backToSchedule = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/schedule');
+  }, [router]);
+
+  // 오늘 바꿀 수 있는 횟수를 다 썼으면 시간과 할 일을 다 고친 뒤가 아니라 여기 들어오자마자 알린다.
+  const limitReached = editing && rebuildsLeft(plan, todayKey) <= 0;
+  const showLimit = useCallback(
+    () =>
+      showConfirm(t('break.replaceLimitTitle'), t('break.replaceLimitBody', { max: MAX_REBUILDS_PER_DAY }), [
+        { text: t('common.ok'), onPress: backToSchedule },
+      ]),
+    [backToSchedule],
+  );
+  useFocusEffect(
+    useCallback(() => {
+      if (limitReached) showLimit();
+    }, [limitReached, showLimit]),
+  );
 
   const goNext = () => {
+    if (limitReached) {
+      showLimit();
+      return;
+    }
     // 지금 시각으로 맞춘 시작을 저장해 두고 넘어간다(그 사이 시작 시각이 지났으면 지금으로).
-    const from = Math.max(startMin, minuteOfDayOf(new Date()));
-    if (endMin <= from) {
+    const from = Math.max(shownStart, minuteOfDayOf(new Date()));
+    if (shownEnd <= from) {
       showConfirm(t('time.checkTitle'), t('time.checkBody'), [{ text: t('common.ok') }]);
       return;
     }
-    setDraft({ startMin: from, endMin });
+    setTurning(null);
+    setDraft({ startMin: from, endMin: shownEnd });
     router.push('/tasks');
   };
 
-  // 저장된 계획표를 읽기 전에는 빈 화면, 오늘 계획이 있으면 앱을 처음 열 때만 바로 계획표로 보낸다(깜빡임 방지).
+  // 휠과 숫자가 놓이는 자리의 높이. 재기 전에는 화면 높이로 짐작한다.
+  const [room, setRoom] = useState<number | null>(null);
+  const rows = (room ?? windowHeight - OUTSIDE_WHEEL) >= WHEEL_ROW * FULL_ROWS + ABOVE_WHEEL * scale ? FULL_ROWS : SHORT_ROWS;
+  // 휠을 만지는 동안에는 바깥이 같이 스크롤되지 않게 잠근다(바깥은 글자를 아주 크게 한 낮은 화면에서만 스크롤된다).
+  const [touching, setTouching] = useState(false);
+
+  // 저장된 값을 다 읽기 전에는 빈 화면(기본값이 잠깐 보였다가 바뀌지 않게).
   if (!gate.ready) return <Screen>{null}</Screen>;
   // 이번 달 5번째 실패가 나면 새 계획을 만들 수 없다.
   if (gate.ended) return <Redirect href="/ended" />;
-  // 한 번 정한 결과는 이 화면이 사라질 때까지 유지한다. 예전엔 첫 그리기에서만 <Redirect>를 돌려줘서,
-  // 바로 이어진 다시 그리기(시간 초안 새로 맞춤 등)가 <Redirect>를 지워 계획표로 가지 않는 경우가 있었다.
-  if (launchRedirect === null) return <Screen>{null}</Screen>;
-  if (launchRedirect) return <Redirect href="/schedule" />;
+  if (hasTodayPlan && !editing) return <Redirect href="/schedule" />;
 
   return (
-    <Screen bottomBar={<MainTabs active="tasks" />}>
-      <View style={styles.body}>
-        <StepHeader step={1} title={t('time.stepTitle')} quiet note={timeValid ? t('time.total', { duration: formatDuration(available) }) : undefined} />
-        <View style={styles.card}>
-          <TimeRangeCard
-            startMin={startMin}
-            endMin={endMin}
-            available={available}
-            active={active}
-            onPressStart={() => {
-              setActive('start');
-              setPicker('start');
-            }}
-            onPressEnd={() => {
-              setActive('end');
-              setPicker('end');
-            }}
-          />
-        </View>
-      </View>
-
-      <StepFooter onNext={goNext} />
-
-      <TimePickerSheet
-        visible={picker !== null}
-        title={shownPicker === 'end' ? t('time.endTitle') : t('time.startTitle')}
-        value={shownPicker === 'end' ? endMin : startMin}
-        onClose={() => setPicker(null)}
-        onConfirm={confirmTime}
+    <Screen bottomBar={<MainTabs active="today" />}>
+      <AppHeader
+        title={t('time.stepTitle')}
+        special={specialDayLine(todayKey)}
+        subtitle={available > 0 ? t('time.total', { duration: formatDuration(available) }) : t('time.checkBody')}
+        subtitleTone={available > 0 ? 'secondary' : 'danger'}
+        onBack={editing ? backToSchedule : undefined}
+        step={{ now: 1, total: 2 }}
       />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        scrollEnabled={!touching}
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        onLayout={(event) => setRoom(event.nativeEvent.layout.height)}
+      >
+        <TimeRangeCard startMin={shownStart} endMin={shownEnd} side={side} onSelect={selectSide} />
+        <View style={styles.wheels}>
+          <TimeWheels value={side === 'start' ? startMin : endMin} onChange={saveTime} onPreview={setTurning} rows={rows} onTouchingChange={setTouching} />
+        </View>
+      </ScrollView>
+      <Button label={t('common.next')} onPress={goNext} style={styles.next} />
     </Screen>
   );
 };
 
 const styles = StyleSheet.create({
-  body: { flex: 1 },
-  // 화면 좌우 여백을 뚫고 가로 전체를 쓴다(반으로 나눈 흰색/검정이 화면 끝까지 닿게).
-  card: { flex: 1, marginTop: 20, marginBottom: 12, marginHorizontal: -24 },
+  scroll: { flex: 1, marginHorizontal: -layout.screenMargin },
+  content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: layout.screenMargin, paddingVertical: 8 },
+  wheels: { marginTop: 12 },
+  next: { marginTop: 8 },
 });
 
 export default TimeStep;

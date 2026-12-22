@@ -1,5 +1,4 @@
-// 계획표 카드(CurrentCard)의 크기·연출 상수와 글자. 값은 모두 Estimate이거나 디자인 값이다.
-import { t } from '@/i18n';
+// 계획표 카드(CurrentCard)의 크기·연출 상수. 값은 모두 Estimate이거나 디자인 값이다.
 import { Platform } from 'react-native';
 
 export const APE_WIDTH = 20; // 유인원 그림 폭(높이 약 19pt). "남은 시간" 글자(바 위 약 23pt)를 가리지 않는 크기
@@ -18,39 +17,9 @@ export const HOLD_LIMIT_MS = 6000; // 누른 뒤 이만큼 지나도 걷어차�
 export const HIP_OFF = 0.427; // 사람 그림에서 엉덩이가 바닥(발)에서 올라온 높이 비율
 export const BURST_RAYS = 10; // 벽이 깨지는 금
 
-// 읽을 때마다 지금 언어로(언어를 바꾸면 바로 바뀐다).
-export const ACTION_TEXT = {
-  get start() {
-    return t('action.start');
-  },
-  get now() {
-    return t('action.now');
-  },
-  get late() {
-    return t('action.late');
-  },
-  get skip() {
-    return t('action.skip');
-  },
-};
-export const ACTION_LABEL = {
-  get start() {
-    return t('action.start');
-  },
-  get now() {
-    return t('action.now');
-  },
-  get late() {
-    return t('action.late');
-  },
-  get skip() {
-    return t('action.skipA11y');
-  },
-};
-
 export const CARD_RADIUS = 20;
-export const CARD_MIN = 185; // 평소 카드 높이(디자인)
-export const CARD_TALL = 330; // 시작하기 전 카드 높이(누를 곳을 넓게)
+export const CARD_MIN = 185; // 평소 카드 높이(디자인). 누를 때가 된 카드는 더 크다(cardView의 readyCardHeight)
+export const PLAY_SIZE = 72; // 누를 때가 된 카드 가운데의 흰 ▶ 원
 export const CARD_PADDING_X = 20;
 export const CARD_PADDING_BOTTOM = 22;
 export const BAR_HEIGHT = 4;

@@ -39,6 +39,8 @@ export const useSettlement = () => {
     // 처음 쓴 날을 한 번 기억해 둔다(달력의 "계획 없음" 표시 기준).
     useHistoryStore.getState().markStarted(todayKey);
     settleStalePlan(todayKey);
+    // 지난 계획을 먼저 확정한 뒤, 계획 없이 지나간 쉬는 날을 지킨 날로 채운다.
+    useHistoryStore.getState().fillRest(todayKey);
     // AUTO-01: 지난 날을 정리한 뒤에 오늘 요일의 반복 할 일을 하루 한 번 넣는다(순서가 중요하다).
     const [year = 0, month = 1, day = 1] = todayKey.split('-').map(Number);
     addDueRoutinesOnce(todayKey, new Date(year, month - 1, day).getDay());

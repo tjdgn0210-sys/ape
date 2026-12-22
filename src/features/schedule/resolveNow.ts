@@ -1,4 +1,4 @@
-import { START_GRACE_SEC, type PlanItem, type PlanTaskItem } from './types';
+import { START_GRACE_SEC, type CarriedTask, type PlanItem, type PlanTaskItem } from './types';
 
 // 지금 할 일 카드의 상태(사용자 요청: 시작만 돕는 앱).
 // - pending: 시작 시각이 됐고 아직 [시작]을 안 눌렀다. 시작 시각부터 5분 안에 눌러야 한다(마감 = deadlineSec).
@@ -15,7 +15,7 @@ export type NowState =
   | { kind: 'break'; item: PlanItem; startSec: number; endSec: number }
   // 첫 일정(또는 다음 일정) 시작 전
   | { kind: 'before'; item: PlanItem; startSec: number; endSec: number }
-  // 마지막 일정이 끝남
+  // 마지막 일정이 끝남. 오늘 계획을 바꾸기 전에 결과가 정해진 일(carried)도 함께 센다.
   | { kind: 'finished'; done: number; total: number };
 
 const secOf = (minutes: number) => minutes * 60;
@@ -28,9 +28,14 @@ export const resolveNow = (
   started: ReadonlySet<string>,
   nowSec: number,
   lateStarted: ReadonlySet<string> = new Set(),
+  // plan.carried. 안 넘기면 계획을 바꾸기 전에 놓친 일이 빠져서, 실패한 날에도 "모두 제때 시작했어요"가 나온다.
+  carried: readonly CarriedTask[] = [],
 ): NowState => {
-  const taskCount = items.filter((item) => item.kind === 'task').length;
-  const doneCount = items.filter((item) => item.kind === 'task' && started.has(item.taskId)).length;
+  // 놓친 일을 새 계획에 다시 넣었으면 먼저 정해진 결과만 센다(자정 정산 tasksOfPlan, 달력과 같은 수).
+  const carriedIds = new Set(carried.map((task) => task.taskId));
+  const counted = items.filter((item): item is PlanTaskItem => item.kind === 'task' && !carriedIds.has(item.taskId));
+  const taskCount = counted.length + carried.length;
+  const doneCount = counted.filter((item) => started.has(item.taskId)).length + carried.filter((task) => task.done).length;
 
   const covering = items.find((item) => secOf(item.startMin) <= nowSec && nowSec < secOf(item.endMin));
   if (covering) {
@@ -59,7 +64,3 @@ export const upcomingItems = (items: readonly PlanItem[], state: NowState, nowSe
     if (secOf(item.startMin) <= nowSec) return false;
     return !(state.kind === 'before' && item === state.item);
   });
-
-// 시작을 못 한 할 일(5분이 지났는데 안 누름). 카드에 보이는 일정은 카드에 있으므로 목록에서 뺀다.
-export const missedTasks = (items: readonly PlanItem[], started: ReadonlySet<string>, nowSec: number): PlanTaskItem[] =>
-  items.flatMap((item) => (item.kind === 'task' && !started.has(item.taskId) && nowSec >= deadlineOf(item) ? [item] : []));

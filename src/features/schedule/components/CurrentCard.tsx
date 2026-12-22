@@ -1,19 +1,20 @@
 import { t } from '@/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View, type GestureResponderEvent, type ViewInstance } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type ViewInstance } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { useLatest } from '@/lib/useLatest';
 import { AppText, Icon } from '@/components/ui';
-import { useColors } from '@/theme';
+import { layout, radii, useColors } from '@/theme';
 import { showConfirm } from '@/features/confirm/confirmStore';
-import { formatClock, formatTimer, secondOfDayOf } from '@/lib/time';
+import { formatClockLabel, formatTimer, secondOfDayOf } from '@/lib/time';
 
 import type { NowState } from '../resolveNow';
 import { HUMAN_ASPECT_W, HumanFigure, type HumanMode } from './HumanFigure';
 import { RunningApe } from './RunningApe';
 import { useFlyStore } from '../flyStore';
-import { APE_WIDTH, APE_HEIGHT, USE_NATIVE_DRIVER, HUMAN_HEIGHT, EMERGE_SCALE, FLY_SPEED, HOLD_LIMIT_MS, HIP_OFF, BURST_RAYS, ACTION_TEXT, ACTION_LABEL, CARD_RADIUS, CARD_MIN, CARD_TALL, CARD_PADDING_X, CARD_PADDING_BOTTOM, BAR_HEIGHT, BAR_HIP, slopeDeg } from './cardLayout';
-import { effortOf, isWalking, needsEarlyConfirm, viewOf } from './cardView';
+import { APE_WIDTH, APE_HEIGHT, USE_NATIVE_DRIVER, HUMAN_HEIGHT, EMERGE_SCALE, FLY_SPEED, HOLD_LIMIT_MS, HIP_OFF, BURST_RAYS, CARD_RADIUS, CARD_MIN, PLAY_SIZE, CARD_PADDING_X, CARD_PADDING_BOTTOM, BAR_HEIGHT, BAR_HIP, slopeDeg } from './cardLayout';
+import { effortOf, isAllStarted, isWalking, needsEarlyConfirm, readyCardHeight, viewOf } from './cardView';
 import { useStartDrop, useSmoothProgress, useDoneTransition, useEnterOnChange } from './cardAnimations';
 
 type CurrentCardProps = {
@@ -27,14 +28,17 @@ type CurrentCardProps = {
   onLateStart: (taskId: string, atSec: number) => void;
   // [건너뛰기]: 지금 휴식을 끝내고 일정을 앞당긴다. 다음 할 일은 지금부터 5분 안에 [시작]을 눌러야 성공이다.
   onSkipBreak: (atSec: number) => void;
-  // UX-06A: 처음 시작에 성공하기 전까지만 긴 안내 문구를 보인다. 그 뒤에는 작은 ▶ 표시만(카드 전체를 누르는 건 그대로).
+  // UX-06A: 처음 시작에 성공하기 전까지만 ▶ 아래에 안내 한 줄을 보인다(카드 전체를 누르는 건 늘 같다).
   showTapHint?: boolean;
+  // 오늘이 쉬는 날: 놓치거나 늦어도 지킨 날이라 늦었다는 표시를 하지 않는다.
+  rest?: boolean;
 };
 
-// 글자 크기 설정에 따라 카드가 커질 수 있어서 위치를 고정하지 않고 위에서부터 쌓는다.
-// 보통 크기에서는 디자인(높이 185)과 같다.
-export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onLateStart, onSkipBreak, showTapHint = true }: CurrentCardProps) => {
+// 모양은 하나: 흰 채움 = 지금 할 일 하나(▶, 늦었어도 시작), 글자만 = 해도 되는 일(지금 시작, 건너뛰기. 되묻는다), 버튼 없음 = 할 것 없음.
+// 누를 때가 됐을 때만(view.ready) 카드가 커진다. 글자 크기 설정에 따라 커질 수 있어서 위에서부터 쌓는다.
+export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onLateStart, onSkipBreak, showTapHint = true, rest = false }: CurrentCardProps) => {
   const colors = useColors();
+  const readyHeight = readyCardHeight(useWindowDimensions().height);
   // 카드를 눌러 시작하면 시작은 누른 순간 바로 저장하고(연출 중 화면을 떠나도 기록이 남게), 사람이 유인원을 걷어차는 순간까지는
   // 누르기 전 모습을 그대로 보여 준다. 걷어차면 실제 상태(시작한 초록 카드)로 바뀐다.
   const [heldState, setHeldState] = useState<NowState | null>(null);
@@ -45,7 +49,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     const id = setTimeout(() => setHeldState(null), HOLD_LIMIT_MS);
     return () => clearTimeout(id);
   }, [heldState]);
-  const view = viewOf(state, nowSec);
+  const view = viewOf(state, nowSec, rest);
   const { percent, raw: progressValue } = useSmoothProgress(view.progress ?? 0);
   const { fall, thud, clipping } = useStartDrop();
   const effort = effortOf(state, view.progress, view.seconds);
@@ -62,17 +66,16 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
   useEffect(() => setApeGone(false), [itemKey]);
   // 휴식 중에는 유인원이 걸을 필요가 없어서 그리지 않고 바만 움직인다(사용자 요청).
   const apeHidden = started || state.kind === 'break' || apeGone;
-  // 시작할 일정이 있는 카드(시작 마감 / 시작 전 / 놓침)는 시작 버튼만 크게 둔다(사용자 요청: 시작하는 느낌이 나게).
-  const bigAction = view.action === 'start' || view.action === 'now' || view.action === 'late';
   // 시작하기 전(시작 마감 중·시작 시각 전)에는 카드 아무 곳이나 눌러도 시작된다(사용자 요청). 놓친 일정([늦었어도 시작])은 실수로 누르지 않게 버튼만.
   const tapStart = view.action === 'start' || view.action === 'now';
-  // 안내 문구가 투명해졌다 돌아오기를 반복한다.
+  // 시작 마감이 줄어드는 5분 동안에만 ▶가 숨 쉬듯 옅어졌다 돌아온다(지금 눌러야 한다는 뜻).
   const [pulse] = useState(() => new Animated.Value(1));
+  const pending = view.action === 'start';
   useEffect(() => {
-    if (!tapStart) return;
+    if (!pending) return;
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 0.15, duration: 1000, easing: Easing.inOut(Easing.sin), useNativeDriver: USE_NATIVE_DRIVER }),
+        Animated.timing(pulse, { toValue: 0.6, duration: 1000, easing: Easing.inOut(Easing.sin), useNativeDriver: USE_NATIVE_DRIVER }),
         Animated.timing(pulse, { toValue: 1, duration: 1000, easing: Easing.inOut(Easing.sin), useNativeDriver: USE_NATIVE_DRIVER }),
       ]),
     );
@@ -81,10 +84,10 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
       loop.stop();
       pulse.setValue(1);
     };
-  }, [tapStart, pulse]);
-  // 시작하기 전 카드는 누를 곳이 넓게 키가 크고(CARD_TALL), 시작을 누르면 원래 크기(CARD_MIN)로 줄어들며 시작한 카드가 된다(사용자 요청).
+  }, [pending, pulse]);
+  // 누를 때가 된 카드는 누를 곳이 넓게 키가 크고(readyHeight), 시작을 누르면 원래 크기(CARD_MIN)로 줄어들며 시작한 카드가 된다(사용자 요청).
   // 처음 그릴 때는 바로 그 크기이고, 이후 바뀔 때만 움직인다. 키(minHeight)는 JS 구동이라 변형(네이티브)을 쓰는 바깥 View와 나눠 둔다.
-  const [cardMin] = useState(() => new Animated.Value(tapStart ? CARD_TALL : CARD_MIN));
+  const [cardMin] = useState(() => new Animated.Value(view.ready ? readyHeight : CARD_MIN));
   const sizeMounted = useRef(false);
   useEffect(() => {
     if (!sizeMounted.current) {
@@ -93,33 +96,29 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     }
     // 줄어들기는 유인원이 날아갈 자리를 재는 시간(measureInWindow)을 주려고 살짝 늦게 시작한다.
     const animation = Animated.timing(cardMin, {
-      toValue: tapStart ? CARD_TALL : CARD_MIN,
-      duration: tapStart ? 450 : 560,
-      delay: tapStart ? 0 : 90,
+      toValue: view.ready ? readyHeight : CARD_MIN,
+      duration: view.ready ? 450 : 560,
+      delay: view.ready ? 0 : 90,
       easing: Easing.inOut(Easing.cubic),
       useNativeDriver: false,
     });
     animation.start();
     return () => animation.stop();
-  }, [tapStart, cardMin]);
+  }, [view.ready, readyHeight, cardMin]);
   // 누른 자리에서 퍼지는 파동(링 두 개) + 초록 확산의 시작점
   const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
   const [ringA] = useState(() => new Animated.Value(0));
   const [ringB] = useState(() => new Animated.Value(0));
   // 시작한 일정(또는 오늘 일을 모두 제때 시작함)이면 카드가 초록색이 되고 제목 옆에 체크가 붙는다.
-  const done = started || (state.kind === 'finished' && state.total > 0 && state.done === state.total);
+  const allStarted = isAllStarted(state);
+  const done = started || allStarted;
   const enterStyle = useEnterOnChange(itemKey);
-  // 오늘 일정이 모두 끝난 카드
-  const finished =
-    state.kind === 'finished'
-      ? { done: state.done, total: state.total, allDone: state.total > 0 && state.done === state.total }
-      : null;
-
   const { fill: doneFill, pop, badge } = useDoneTransition(done);
   const [cardSize, setCardSize] = useState({ width: 0, height: 0 });
   // 오른쪽 위에서 카드의 먼 모서리까지 닿는 원(지름 = 대각선의 2배)
   const ripple = 2 * Math.hypot(cardSize.width, cardSize.height) + 40;
-  const mutedColor = done ? 'onDoneMuted' : 'onCardMuted';
+  const textColor = done ? 'onDone' : 'onCard';
+  const labelColor = done ? 'onDone' : 'onCardMuted';
 
   const startWave = (point: { x: number; y: number } | null) => {
     setOrigin(point);
@@ -148,7 +147,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     });
   };
 
-  // 오른쪽 위 버튼 하나가 상태에 따라 다른 일을 한다. 저장만 하고 화면 연출은 하지 않는다.
+  // 상태에 따라 할 일 하나를 한다. 저장만 하고 화면 연출은 하지 않는다.
   const record = () => {
     if (view.action === 'skip') {
       // 되돌릴 수 없고 다음 일정의 5분이 바로 시작되므로 한 번 되묻는다(카드를 스크롤하다 잘못 닿는 경우 방지).
@@ -166,10 +165,6 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     } else if (view.action === 'late' && state.status === 'missed') {
       onLateStart(state.item.taskId, nowSec);
     }
-  };
-  const press = () => {
-    if (view.action === 'now' || view.action === 'start') launchApe();
-    record();
   };
 
   // ── 사람(슈퍼맨)이 벽을 뚫고 나와 날아가 유인원을 걷어차고 왔던 길로 돌아가는 연출(사용자 요청) ──
@@ -320,11 +315,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
   // 확인창의 [지금 시작]은 나중에 눌리므로, 그때의 최신 상태로 시작하도록 들고 있는다.
   const latestPress = useLatest({ runKick, tapStart });
 
-  // 시작 버튼(키보드·화면 읽기 도구)으로 눌렀을 때는 카드 가운데 위쪽에서 나온다. 카드를 직접 누르면 누른 자리에서 나온다.
-  const pressButton = () => {
-    if (tapStart) runKick(null);
-    else press();
-  };
+  // 사람은 누른 자리에서 나온다. 자리를 모르면(키보드·화면 읽기 도구) 카드 가운데 위쪽에서 나온다.
   const pressCard = (event: GestureResponderEvent) => {
     // 앱은 locationX/Y, 웹은 offsetX/Y(오버레이가 카드 전체라 카드 안 좌표와 같다)
     const ne = event.nativeEvent as unknown as { locationX?: number; locationY?: number; offsetX?: number; offsetY?: number };
@@ -333,7 +324,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     const point = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
     // 시작 시각이 한참 남은 일정은 바로 시작하지 않고 한 번 되묻는다(잘못 닿아 일정 전체가 당겨지는 일 방지).
     if (state.kind === 'before' && needsEarlyConfirm(state, nowSec)) {
-      showConfirm(t('early.title'), t('early.body', { time: formatClock(state.item.startMin) }), [
+      showConfirm(t('early.title'), t('early.body', { time: formatClockLabel(state.item.startMin) }), [
         { text: t('common.cancel'), style: 'cancel' },
         {
           text: t('action.now'),
@@ -420,10 +411,10 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
       </View>
       {/* 내용만 움직인다: 다음 일정으로 바뀌면 오른쪽에서 밀려 들어온다. */}
       <Animated.View style={[styles.content, enterStyle]}>
-      {finished !== null ? (
-        // 오늘 일정 끝: 가운데 정렬, 모두 완료면 큰 체크(사용자 요청: 완료가 분명하게)
+      {state.kind === 'finished' ? (
+        // 오늘 일정 끝: 가운데 정렬, 모두 제때 시작했으면 큰 체크(사용자 요청: 완료가 분명하게)
         <View style={styles.finished}>
-          {finished.allDone ? (
+          {allStarted ? (
             <Animated.View
               accessibilityLabel={t('card.allStartedA11y')}
               style={[
@@ -440,103 +431,105 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
               <Icon name="checkmark" size={34} color="doneCard" />
             </Animated.View>
           ) : null}
-          <AppText variant="cardTitle" color="onCard" style={styles.finishedTitle}>
-            {t('card.dayDone')}
+          <AppText variant="cardTitle" color={textColor} style={styles.finishedTitle}>
+            {view.title}
           </AppText>
-          <AppText variant="subtitle" color={mutedColor} style={styles.finishedSub}>
-            {finished.allDone ? t('card.allStarted', { done: finished.done, total: finished.total }) : t('card.startedCount', { done: finished.done, total: finished.total })}
+          <AppText variant="subtitle" color={labelColor} style={styles.finishedSub}>
+            {view.label}
           </AppText>
         </View>
       ) : (
       <>
-      {/* 시작하기 전(tapStart)에는 일정 이름·시각 줄·시작 버튼을 모두 뺀다(사용자 요청). 안내 문구·타이머·바만 남는다. */}
-      {tapStart ? (
-        // 시작하려는 일정 이름만 왼쪽 위에 둔다(사용자 요청).
-        <AppText variant="cardTitle" color="onCard" numberOfLines={1} style={styles.tapTitle}>
+      <View style={styles.top}>
+        {/* 놓친 일은 무엇을 놓쳤는지가 가장 중요해서 이름을 두 줄까지 보여 준다. */}
+        <AppText variant="cardTitle" color={textColor} numberOfLines={view.action === 'late' ? 2 : 1} style={styles.title}>
           {view.title}
         </AppText>
-      ) : (
-      <View style={styles.top}>
-        <View style={styles.titleBlock}>
-          <View style={styles.titleRow}>
-            <AppText variant="cardTitle" color="onCard" numberOfLines={1} style={styles.titleText}>
-              {view.title}
-            </AppText>
-            {done ? (
-              <Animated.View
-                accessibilityLabel={t('card.startedA11y')}
-                style={[
-                  styles.checkBadge,
-                  {
-                    backgroundColor: colors.onCard,
-                    transform: [
-                      { scale: badge },
-                      { rotate: badge.interpolate({ inputRange: [0, 1], outputRange: ['-120deg', '0deg'] }) },
-                    ],
-                  },
-                ]}
-              >
-                <Icon name="checkmark" size={18} color="doneCard" />
-              </Animated.View>
-            ) : null}
-          </View>
-          <AppText variant="numberSmall" color={mutedColor} style={styles.range}>
-            {view.range}
-          </AppText>
-        </View>
-        {view.action !== null ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={ACTION_LABEL[view.action]}
-            onPress={pressButton}
-            hitSlop={ACTION_HIT_SLOP}
-            style={[styles.startButton, bigAction && styles.startButtonBig, { backgroundColor: colors.onCard }]}
+        {started ? (
+          <Animated.View
+            accessibilityLabel={t('card.startedA11y')}
+            style={[
+              styles.checkBadge,
+              {
+                backgroundColor: colors.onDone,
+                transform: [
+                  { scale: badge },
+                  { rotate: badge.interpolate({ inputRange: [0, 1], outputRange: ['-120deg', '0deg'] }) },
+                ],
+              },
+            ]}
           >
-            <AppText variant={view.action === 'start' ? 'heading' : bigAction ? 'body' : 'subtitle'} color="cardBg" numberOfLines={1}>
-              {ACTION_TEXT[view.action]}
+            <Icon name="checkmark" size={18} color="doneCard" />
+          </Animated.View>
+        ) : null}
+        {view.action === 'now' && !view.ready ? (
+          // 아직 한참 남은 일정: 미리 시작할 수 있다는 글자만. 누르는 곳은 카드 전체(tapLayer)라 읽기 도구에는 숨긴다.
+          <AppText variant="body" color="onCard" numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no" style={styles.topText}>
+            {t('action.now')}
+          </AppText>
+        ) : null}
+        {view.action === 'skip' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('action.skipA11y')} onPress={record} style={({ pressed }) => [styles.topButton, pressed && styles.pressed]}>
+            <AppText variant="body" color="onCard" numberOfLines={1}>
+              {t('action.skip')}
             </AppText>
           </Pressable>
         ) : null}
       </View>
+
+      {view.ready ? (
+        // 카드가 커지는 만큼만 자리가 벌어지며 ▶가 나타난다(카드 키와 같은 값을 쓴다).
+        <Animated.View
+          style={[
+            styles.playArea,
+            {
+              opacity: cardMin.interpolate({ inputRange: [CARD_MIN, readyHeight], outputRange: [0, 1], extrapolate: 'clamp' }),
+              minHeight: cardMin.interpolate({ inputRange: [CARD_MIN, readyHeight], outputRange: [0, showTapHint ? PLAY_AREA + HINT_AREA : PLAY_AREA], extrapolate: 'clamp' }),
+            },
+          ]}
+        >
+          {seqActive ? null : (
+            <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.play, { opacity: pulse }]}>
+              <View style={[styles.playCircle, { backgroundColor: colors.onCard }]}>
+                <Svg width={40} height={40} viewBox="0 0 28 28">
+                  <Path d="M9 5.5L23 14L9 22.5Z" fill={colors.cardBg} stroke={colors.cardBg} strokeWidth={3} strokeLinejoin="round" />
+                </Svg>
+              </View>
+              {showTapHint ? (
+                <AppText variant="subtitle" color="onCard" numberOfLines={1}>
+                  {t('card.tapHint')}
+                </AppText>
+              ) : null}
+            </Animated.View>
+          )}
+        </Animated.View>
+      ) : (
+        <View style={styles.spacer} />
       )}
 
-      <View style={tapStart ? styles.hintSpacer : styles.spacer}>
-        {tapStart && !seqActive ? (
-          <Animated.View style={{ opacity: pulse }}>
-            {showTapHint ? (
-              <AppText variant="title" color={mutedColor} numberOfLines={3} style={styles.hintText}>
-                {t('card.tapHint')}
-              </AppText>
-            ) : (
-              <View style={[styles.tapMark, { borderColor: colors.onCardMuted }]} importantForAccessibility="no-hide-descendants">
-                <Icon name="play" size={20} color="onCard" />
-              </View>
-            )}
-          </Animated.View>
+      {/* 이름표는 타이머 위에: 옆에 나란히 두면 좁은 화면·긴 언어·1시간 넘는 시간에서 서로 밀려 카드 밖으로 나간다. */}
+      <View accessible accessibilityLabel={view.seconds === null ? view.label : `${view.label} ${formatTimer(view.seconds)}`}>
+        <AppText variant="subtitle" color={labelColor}>
+          {view.label}
+        </AppText>
+        {view.seconds !== null ? (
+          <AppText variant="numberLarge" color={textColor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={styles.timer}>
+            {formatTimer(view.seconds)}
+          </AppText>
         ) : null}
       </View>
 
-      {view.note !== undefined ? (
-        <AppText variant="subtitle" color={mutedColor} style={styles.note}>
-          {view.note}
-        </AppText>
-      ) : null}
-
-      {view.seconds !== null ? (
-        <View style={styles.timerRow}>
-          {view.label !== null ? (
-            <AppText variant="subtitle" color={done ? 'onDone' : 'onCard'} style={styles.label}>
-              {view.label}
-            </AppText>
-          ) : null}
-          <AppText
-            variant="numberLarge"
-            color="onCard"
-            accessibilityLabel={`${view.label} ${formatTimer(view.seconds)}`}
-          >
-            {formatTimer(view.seconds)}
+      {view.action === 'late' ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('action.a11y', { title: view.title, action: t('action.late') })}
+          onPress={record}
+          style={({ pressed }) => [styles.lateButton, { backgroundColor: colors.onCard }, pressed && styles.pressed]}
+        >
+          <AppText variant="button" color="cardBg" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+            {t('action.late')}
           </AppText>
-        </View>
+        </Pressable>
       ) : null}
 
       {view.progress !== null ? (
@@ -586,7 +579,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
       {tapStart && !seqActive ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={view.action === null ? t('action.start') : t('action.a11y', { title: view.title, action: ACTION_LABEL[view.action] })}
+          accessibilityLabel={t('action.a11y', { title: view.title, action: t(pending ? 'action.start' : 'action.now') })}
           onPress={pressCard}
           style={styles.tapLayer}
         />
@@ -596,52 +589,45 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
   );
 };
 
-// 작은 버튼(높이 34)의 누르는 칸을 44 이상으로 넓힌다(보이는 모양은 그대로).
-const ACTION_HIT_SLOP = { top: 6, bottom: 6, left: 6, right: 6 } as const;
+// ▶가 들어갈 자리의 최소 높이(위아래 10씩)와 그 아래 안내 한 줄의 높이
+const PLAY_AREA = PLAY_SIZE + 20;
+const HINT_AREA = 28;
+const TITLE_LINE = 34;
 
 const styles = StyleSheet.create({
   outer: { borderRadius: CARD_RADIUS },
   root: { borderRadius: CARD_RADIUS, paddingHorizontal: CARD_PADDING_X, paddingTop: 21, paddingBottom: CARD_PADDING_BOTTOM },
-  top: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  titleBlock: { flex: 1, paddingLeft: 1 },
+  top: { minHeight: TITLE_LINE, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  title: { flexShrink: 1 },
   background: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: CARD_RADIUS, overflow: 'hidden' },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  titleText: { flexShrink: 1 },
   checkBadge: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  range: { marginTop: 4 },
-  startButton: {
-    height: 34,
-    minWidth: 64,
-    paddingHorizontal: 16,
-    borderRadius: 17,
-    alignItems: 'center',
+  topText: { marginLeft: 'auto', flexShrink: 0 },
+  // 글자만 보이지만 누르는 칸은 48. 제목 줄의 높이는 그대로 두려고 넘치는 만큼 위아래를 겹친다.
+  topButton: {
+    marginLeft: 'auto',
+    marginRight: -12,
+    marginVertical: (TITLE_LINE - layout.hitTarget) / 2,
+    minWidth: layout.hitTarget,
+    height: layout.hitTarget,
+    paddingHorizontal: 12,
     justifyContent: 'center',
   },
-  // 시작할 일정이 있는 카드의 시작 버튼만 크게(사용자 요청: 사진 모양 그대로, 버튼만 약 1.6배).
-  startButtonBig: { height: 54, minWidth: 104, paddingHorizontal: 26, borderRadius: 27 },
+  pressed: { opacity: 0.6 },
   content: { flexGrow: 1 },
   tapLayer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: CARD_RADIUS },
-  hintSpacer: { flex: 1, minHeight: 64, justifyContent: 'center' },
-  // 처음 시작한 뒤의 작은 ▶ 표시(카드 가운데, 지름 52)
-  tapMark: { alignSelf: 'center', width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  hintText: { textAlign: 'center' },
-  tapTitle: { paddingLeft: 1 },
+  playArea: { flexGrow: 1, flexShrink: 0, flexBasis: 0, alignItems: 'center', justifyContent: 'center' },
+  play: { alignItems: 'center', gap: 8 },
+  playCircle: { width: PLAY_SIZE, height: PLAY_SIZE, borderRadius: PLAY_SIZE / 2, alignItems: 'center', justifyContent: 'center' },
   finished: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 },
   bigBadge: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   finishedTitle: { textAlign: 'center' },
   finishedSub: { marginTop: 6, textAlign: 'center' },
   spacer: { flex: 1, minHeight: 8 },
-  note: { paddingLeft: 4 },
-  // 글자 가운데가 아니라 아래쪽 기준으로 라벨과 타이머를 맞춘다(디자인: 라벨이 타이머 글자 아래쪽 근처).
-  timerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    paddingLeft: 4,
-    paddingRight: 6,
-  },
-  label: { marginBottom: 12 },
-  bar: { height: 4, marginTop: 11 },
+  // 큰 숫자는 글자 안쪽 여백만큼 당겨서 이름표와 왼쪽 끝·간격을 맞춘다.
+  timer: { marginTop: -6, marginLeft: -1 },
+  lateButton: { marginTop: 10, height: layout.controlHeight, borderRadius: radii.button, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  // 바 위의 유인원(약 19pt)이 왼쪽에 있는 숫자에 닿지 않는 간격
+  bar: { height: 4, marginTop: 18 },
   track: { position: 'absolute', left: 0, right: 0, top: 0, height: 4, borderRadius: 2 },
   fill: { position: 'absolute', left: 0, top: 0, height: 4, borderRadius: 2 },
   // 발이 진행 바 위에 닿도록 그림 높이의 96.9% 지점(발바닥)을 바 위쪽에 맞춘다.

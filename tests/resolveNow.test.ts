@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deadlineOf, missedTasks, resolveNow } from '@/features/schedule/resolveNow';
+import { deadlineOf, resolveNow } from '@/features/schedule/resolveNow';
 
 import { breakItem, sec, taskItem } from './helpers';
 
@@ -31,8 +31,11 @@ describe('resolveNow', () => {
     expect(deadlineOf(items[2]!)).toBe(sec('10:42'));
   });
 
-  it('missedTasks: 마감이 지났는데 안 누른 일만', () => {
-    expect(missedTasks(items, new Set(), sec('10:06')).map((i) => i.taskId)).toEqual(['a']);
-    expect(missedTasks(items, new Set(['a']), sec('10:06'))).toEqual([]);
+  it('끝났을 때의 개수에는 오늘 계획을 바꾸기 전에 정해진 일(carried)도 들어간다', () => {
+    const carried = [
+      { taskId: 'x', title: '시작한 일', minutes: 30, done: true },
+      { taskId: 'y', title: '놓친 일', minutes: 30, done: false },
+    ];
+    expect(resolveNow(items, new Set(['a', 'b']), sec('11:00'), new Set(), carried)).toEqual({ kind: 'finished', done: 3, total: 4 });
   });
 });

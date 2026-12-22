@@ -109,13 +109,13 @@ const RootLayout = () => {
           contentStyle: { backgroundColor: colors.background },
         }}
       >
-        {/* 하단 탭으로 오가는 화면은 옆으로 밀지 않고 부드럽게 바뀐다. */}
+        {/* 계획 만들기 두 단계는 화면이 움직이지 않고 그 자리에서 바뀐다. 위의 진행 막대가 한 칸씩 차오른다. */}
         <Stack.Screen name="index" options={{ animation: 'none' }} />
-        {/* 1~3단계는 화면이 움직이지 않고 그 자리에서 바뀐다. 위의 진행 바가 한 칸씩 차오른다. */}
         <Stack.Screen name="tasks" options={{ animation: 'none' }} />
-        <Stack.Screen name="break" options={{ animation: 'none' }} />
+        {/* 하단 탭으로 오가는 화면은 옆으로 밀지 않고 부드럽게 바뀐다. */}
         <Stack.Screen name="schedule" options={{ animation: 'fade' }} />
         <Stack.Screen name="history" options={{ animation: 'fade' }} />
+        <Stack.Screen name="ended" options={{ animation: 'fade' }} />
       </Stack>
       </View>
       </View>

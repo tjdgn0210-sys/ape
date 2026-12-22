@@ -1,3 +1,4 @@
+import { isRestDay } from '@/features/holidays/holidays';
 import { dateKeyOf } from '@/lib/time';
 
 // 저녁 알림 기본 시각(하루 중 분, 21:00 — Estimate). 설정에서 바꿀 수 있다(settingsStore.eveningMinute).
@@ -31,6 +32,8 @@ export const eveningRemindersFor = ({ enabled, minute = EVENING_MINUTE, now, has
     .filter(({ fireAt, dateKey }) => {
       if (fireAt.getTime() <= now.getTime()) return false;
       if (dateKey === todayKey && hasTodayPlan) return false;
+      // 쉬는 날에는 계획을 짜라고 하지 않는다.
+      if (isRestDay(dateKey)) return false;
       return endedMonthKey === null || dateKey.slice(0, 7) !== endedMonthKey;
     })
     .map(({ id, fireAt }) => ({ id, fireAt }));

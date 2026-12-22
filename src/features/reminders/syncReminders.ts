@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import type { Plan } from '@/features/schedule/types';
-import { dateKeyOf, formatClock } from '@/lib/time';
+import { dateKeyOf, formatClockLabel } from '@/lib/time';
 
 import { eveningRemindersFor } from './evening';
 import { fitToLimit } from './fitToLimit';
@@ -59,9 +59,12 @@ const ensureChannel = async () => {
   }
 };
 
-const ensurePermission = async () => {
-  await ensureChannel();
+// mayAsk가 false면(처음 쓰는 사람이 아직 사용 방법 안내를 보는 중) 묻지 않는다.
+// 채널을 만들기만 해도 권한 창이 뜨는 안드로이드가 있어서 채널도 만들지 않는다. 이미 허용돼 있으면 평소처럼 예약한다.
+const ensurePermission = async (mayAsk: boolean) => {
   const current = await Notifications.getPermissionsAsync();
+  if (!current.granted && !mayAsk) return false;
+  await ensureChannel();
   if (current.granted) return true;
   if (!current.canAskAgain) return false;
   return (await Notifications.requestPermissionsAsync()).granted;
@@ -80,11 +83,19 @@ const ensureStartCategory = async () => {
   }
 };
 
-// enabled/minute = 아침 계획 알림, eveningEnabled = 계획을 안 짠 날 저녁 알림, kinds = 할 일 알림 중 켜 둔 종류
-export type MorningSetting = { enabled: boolean; minute: number; endedMonthKey: string | null; eveningEnabled: boolean; eveningMinute: number; kinds: ReminderKinds };
+// enabled/minute = 아침 계획 알림, eveningEnabled = 계획을 안 짠 날 저녁 알림, kinds = 할 일 알림 중 켜 둔 종류, mayAsk = 지금 권한을 물어도 되는지
+export type MorningSetting = {
+  enabled: boolean;
+  minute: number;
+  endedMonthKey: string | null;
+  eveningEnabled: boolean;
+  eveningMinute: number;
+  kinds: ReminderKinds;
+  mayAsk: boolean;
+};
 
 const contentOf = (reminder: Reminder) => {
-  if (reminder.kind === 'lead') return { title: t('notif.leadTitle', { n: REMINDER_LEAD_MIN }), body: t('notif.leadBody', { time: formatClock(reminder.startMin), title: reminder.title }) };
+  if (reminder.kind === 'lead') return { title: t('notif.leadTitle', { n: REMINDER_LEAD_MIN }), body: t('notif.leadBody', { time: formatClockLabel(reminder.startMin), title: reminder.title }) };
   if (reminder.kind === 'start') return { title: t('notif.startTitle'), body: t('notif.startBody', { title: reminder.title, n: REMINDER_LEAD_MIN }) };
   if (reminder.kind === 'warn') return { title: t('notif.warnTitle', { n: WARN_BEFORE_DEADLINE_MIN }), body: t('notif.warnBody', { title: reminder.title }) };
   return { title: t('notif.missTitle'), body: t('notif.missBody', { title: reminder.title }) };
@@ -109,7 +120,7 @@ const sync = async (plan: Plan | null, morning: MorningSetting, now: Date) => {
     now,
     hasTodayPlan,
   });
-  if (reminders.length + mornings.length + evenings.length === 0 || !(await ensurePermission())) return;
+  if (reminders.length + mornings.length + evenings.length === 0 || !(await ensurePermission(morning.mayAsk))) return;
   await ensureStartCategory();
 
   const trigger = (date: Date): Notifications.DateTriggerInput => ({

@@ -1,5 +1,6 @@
 import { t } from '@/i18n';
 import { deadlineOf } from '@/features/schedule/resolveNow';
+import { isRestDay } from '@/features/holidays/holidays';
 import type { Plan } from '@/features/schedule/types';
 import { previousDayKey } from '@/lib/time';
 
@@ -13,6 +14,8 @@ import type { Records } from './types';
 export type TodayState = 'done' | 'failed' | 'open';
 
 export const todayStateOf = (plan: Plan | null, records: Records, todayKey: string, nowSec: number): TodayState => {
+  // 쉬는 날은 아무것도 안 해도 지킨 날이다.
+  if (isRestDay(todayKey)) return 'done';
   const settled = records[todayKey];
   if (settled !== undefined) return settled.result === 'success' ? 'done' : 'failed';
   if (plan === null || plan.dateKey !== todayKey) return 'open';

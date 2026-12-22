@@ -1,5 +1,6 @@
 import type { Plan } from '@/features/schedule/types';
-import { previousDayKey } from '@/lib/time';
+import { isRestDay } from '@/features/holidays/holidays';
+import { nextDayKey, previousDayKey } from '@/lib/time';
 
 import { dateKeyFor } from './calendar';
 import type { DayRecord, DayTask, DevolutionNotice, RecoveryNotice, Records } from './types';
@@ -94,7 +95,8 @@ export const recoverIfEarned = (records: Records, successKey: string): { records
   const monthFails = Object.values(records).filter((record) => record.result === 'fail' && monthKeyOf(record.dateKey) === month);
   const open = monthFails.filter((record) => record.forgivenOn === undefined).sort((a, b) => a.dateKey.localeCompare(b.dateKey));
   const target = open[open.length - 1];
-  if (target === undefined) return { records, recovery: null };
+  // 이미 끝난 달은 되살리지 않는다(끝난 달에도 쉬는 날은 지킨 날로 기록되므로 여기서 막는다).
+  if (target === undefined || isEnded(open.length)) return { records, recovery: null };
 
   const since = lastRecoveredOn(records, month);
   let run = 0;
@@ -125,8 +127,10 @@ export const settlePlan = (records: Records, plan: Plan, todayKey: string): Sett
   const tasks = tasksOfPlan(plan);
   if (records[plan.dateKey] !== undefined || tasks.length === 0) return { records, notice: null, recovery: null };
 
-  if (isAllDone(tasks)) {
-    const record: DayRecord = { dateKey: plan.dateKey, result: 'success', failNo: null, tasks };
+  // 쉬는 날(공휴일)은 시작 못 한 일이 있어도 지킨 날이다(사용자 결정).
+  const holiday = isRestDay(plan.dateKey);
+  if (holiday || isAllDone(tasks)) {
+    const record: DayRecord = { dateKey: plan.dateKey, result: 'success', failNo: null, tasks, ...(holiday ? { holiday: true as const } : {}) };
     const recovered = recoverIfEarned({ ...records, [plan.dateKey]: record }, plan.dateKey);
     return { records: recovered.records, notice: null, recovery: recovered.recovery };
   }
@@ -146,4 +150,18 @@ export const settlePlan = (records: Records, plan: Plan, todayKey: string): Sett
       ended: isEnded(failNo) && monthKeyOf(plan.dateKey) === monthKeyOf(todayKey),
     },
   };
+};
+
+// 아무 계획 없이 지나간 쉬는 날을 지킨 날로 기록한다(사용자 결정: 쉬는 날은 안 해도 한 날로 인정).
+// fromKey부터 어제까지, 기록이 없는 쉬는 날만 채운다. 날짜 순서대로 채워야 연속 성공 회복이 맞게 계산된다.
+export const fillRestDays = (records: Records, fromKey: string, todayKey: string): { records: Records; recovery: RecoveryNotice | null } => {
+  let filled = records;
+  let recovery: RecoveryNotice | null = null;
+  for (let key = fromKey; key < todayKey; key = nextDayKey(key)) {
+    if (filled[key] !== undefined || !isRestDay(key)) continue;
+    const result = recoverIfEarned({ ...filled, [key]: { dateKey: key, result: 'success', failNo: null, tasks: [], holiday: true } }, key);
+    filled = result.records;
+    recovery = result.recovery ?? recovery;
+  }
+  return { records: filled, recovery };
 };

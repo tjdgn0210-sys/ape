@@ -8,21 +8,27 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { radii, useColors } from '@/theme';
+import { layout, radii, spacing, useColors } from '@/theme';
+
+import { AppText } from './AppText';
 
 type BottomSheetProps = {
   visible: boolean;
   onClose: () => void;
+  // 시트 제목과 그 아래 설명 한 줄. 시트마다 따로 그리지 않고 여기 것을 쓴다.
+  title?: string;
+  hint?: string;
   children: ReactNode;
 };
 
 const DURATION_MS = 220;
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
-export const BottomSheet = ({ visible, onClose, children }: BottomSheetProps) => {
+export const BottomSheet = ({ visible, onClose, title, hint, children }: BottomSheetProps) => {
   const insets = useSafeAreaInsets();
   const colors = useColors();
   const [progress] = useState(() => new Animated.Value(0));
@@ -67,6 +73,7 @@ export const BottomSheet = ({ visible, onClose, children }: BottomSheetProps) =>
           />
         </Animated.View>
         <Animated.View
+          accessibilityViewIsModal
           style={[
             styles.sheet,
             // 디자인: 버튼 아래 여백 = 홈 인디케이터 영역 + 9pt
@@ -77,6 +84,18 @@ export const BottomSheet = ({ visible, onClose, children }: BottomSheetProps) =>
             },
           ]}
         >
+          {title !== undefined ? (
+            <View style={styles.head}>
+              <AppText variant="heading" accessibilityRole="header">
+                {title}
+              </AppText>
+              {hint !== undefined ? (
+                <AppText variant="subtitle" color="textSecondary" style={styles.hint}>
+                  {hint}
+                </AppText>
+              ) : null}
+            </View>
+          ) : null}
           {children}
         </Animated.View>
       </KeyboardAvoidingView>
@@ -93,7 +112,9 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     borderTopLeftRadius: radii.sheet,
     borderTopRightRadius: radii.sheet,
-    paddingTop: 17,
-    paddingHorizontal: 24,
+    paddingTop: spacing.xl,
+    paddingHorizontal: layout.screenMargin,
   },
+  head: { marginBottom: spacing.sm },
+  hint: { marginTop: spacing.xs },
 });

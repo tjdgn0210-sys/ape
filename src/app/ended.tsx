@@ -1,47 +1,48 @@
 import { t, useLanguage } from '@/i18n';
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { AppHeader, AppText, Button, Screen } from '@/components/ui';
-import { LAST_STAGE, MAX_FAILURES } from '@/features/history/evolution';
+import { AppHeader, AppText, Screen } from '@/components/ui';
+import { nextMonthStart } from '@/features/history/components/nextMonthStart';
 import { StageIcon } from '@/features/history/components/StageIcon';
+import { LAST_STAGE } from '@/features/history/evolution';
 import { useHistoryStore } from '@/features/history/historyStore';
+import { imageSizeForInkHeight } from '@/features/history/stages';
 import { useEvolution } from '@/features/history/useEvolution';
+import { MainTabs } from '@/features/navigation/MainTabs';
+import { dateKeyOf } from '@/lib/time';
 import { useHydrated } from '@/lib/useHydrated';
+import { keepWordsOnWeb } from '@/theme';
 
-// 한 달에 5번 실패하면 보이는 화면. 디자인에 없어서 임시로 만든 것이다.
+const APE_HEIGHT = 140;
+
+// 한 달에 5번 실패하면 "오늘" 탭에 보이는 화면. 할 수 있는 일이 없으니 버튼도 없다: 언제 다시 시작하는지만 알려 준다(기록은 달력 탭에서 본다).
 const EndedScreen = () => {
   // 언어를 바꾸면 이 화면을 다시 그린다.
   useLanguage();
-  const router = useRouter();
   const hydrated = useHydrated(useHistoryStore);
   const { ended } = useEvolution();
 
   if (!hydrated) return <Screen>{null}</Screen>;
-  // 달이 바뀌어 다시 시작할 수 있게 되면 할 일 화면으로 돌려보낸다.
+  // 달이 바뀌어 다시 시작할 수 있게 되면 계획 만들기 첫 화면으로 돌려보낸다.
   if (!ended) return <Redirect href="/" />;
 
   return (
-    <Screen>
-      <AppHeader onPressCalendar={() => router.push('/history')} />
+    <Screen bottomBar={<MainTabs active="today" />}>
+      <AppHeader title={t('ended.title')} />
       <View style={styles.center}>
-        <StageIcon stage={LAST_STAGE} imageSize={200} />
-        <AppText variant="headline" style={styles.title}>
-          {t('ended.title')}
-        </AppText>
-        <AppText variant="subtitle" color="textSecondary" style={styles.body}>
-          {t('ended.body', { max: MAX_FAILURES })}
+        <StageIcon stage={LAST_STAGE} imageSize={imageSizeForInkHeight(LAST_STAGE, APE_HEIGHT)} />
+        <AppText variant="heading" style={[styles.restart, keepWordsOnWeb()]}>
+          {t('ended.restart', { date: nextMonthStart(dateKeyOf(new Date())) })}
         </AppText>
       </View>
-      <Button label={t('ended.viewHistory')} onPress={() => router.push('/history')} />
     </Screen>
   );
 };
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { marginTop: 32 },
-  body: { marginTop: 8, textAlign: 'center' },
+  restart: { marginTop: 32, textAlign: 'center' },
 });
 
 export default EndedScreen;

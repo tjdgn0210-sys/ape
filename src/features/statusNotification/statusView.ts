@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { resolveNow } from '@/features/schedule/resolveNow';
 import type { Plan, PlanItem } from '@/features/schedule/types';
-import { formatClock } from '@/lib/time';
+import { formatClockLabel } from '@/lib/time';
 
 // 안드로이드 상단바(알림)에 보여 줄 가장 단순한 내용(사용자 요청: 남은 시간과 휴식 시간만).
 // - 남은 시간은 글자로 박아 두지 않고 알림의 "거꾸로 가는 시계"(시스템이 앱 없이도 1초마다 줄임)가 보여 준다.
@@ -30,7 +30,7 @@ const breakBody = (items: readonly PlanItem[], afterMin: number): string | null 
 // 지금(nowSec, 하루 중 초) 계획표 상태 → 알림 내용. 오늘 계획이 없거나 오늘 일정이 모두 끝났으면 null.
 export const statusViewFor = (plan: Plan | null, nowSec: number, nowMs: number, todayKey: string): StatusView | null => {
   if (plan === null || plan.dateKey !== todayKey) return null;
-  const state = resolveNow(plan.items, new Set(plan.completedTaskIds), nowSec, new Set(Object.keys(plan.lateStartedAt ?? {})));
+  const state = resolveNow(plan.items, new Set(plan.completedTaskIds), nowSec, new Set(Object.keys(plan.lateStartedAt ?? {})), plan.carried);
   const at = (sec: number) => nowMs + (sec - nowSec) * 1000;
 
   switch (state.kind) {
@@ -46,14 +46,14 @@ export const statusViewFor = (plan: Plan | null, nowSec: number, nowMs: number, 
       const next = plan.items.find((item) => item.kind === 'task' && item.startMin >= state.item.endMin);
       return {
         title: t('status.resting'),
-        body: next === undefined ? null : t('status.nextAt', { time: formatClock(next.startMin) }),
+        body: next === undefined ? null : t('status.nextAt', { time: formatClockLabel(next.startMin) }),
         endAtMs: at(state.endSec),
       };
     }
     case 'before':
       return {
         title: t('status.before'),
-        body: t('status.startsAt', { time: formatClock(state.item.startMin) }),
+        body: t('status.startsAt', { time: formatClockLabel(state.item.startMin) }),
         endAtMs: at(state.endSec),
       };
     case 'finished':

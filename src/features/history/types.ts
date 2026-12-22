@@ -15,6 +15,8 @@ export type DayRecord = {
   // 그 달의 몇 번째 실패인지(성공이면 null)
   failNo: number | null;
   tasks: DayTask[];
+  // 쉬는 날(공휴일)이라 지킨 날로 친 날. 할 일이 없어도(tasks []), 시작 못 한 일이 있어도 result는 'success'다.
+  holiday?: true;
   // 실패한 날이 나중에 "연속 성공"으로 회복됐다면 회복이 일어난 날(성공으로 확정된 날). 회복된 실패는 이번 달 실패 횟수에서 빠진다.
   forgivenOn?: string;
 };
