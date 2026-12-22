@@ -1,9 +1,13 @@
 import { t } from '@/i18n';
 import { usePathname, useRouter } from 'expo-router';
+import { useEffect, useRef } from 'react';
 
 import { BottomTabs, type TabItem } from '@/components/ui';
 
 import { resetTo, todayHref } from './resetTo';
+
+// 탭이 나타난 직후의 누름은 무시한다(Estimate). [계획 만들기]를 두 번 누르면 그 자리에 막 나타난 탭이 눌려 달력으로 가 버렸다.
+const IGNORE_TAP_MS = 300;
 
 export type MainTabKey = 'today' | 'history';
 
@@ -18,7 +22,13 @@ export const MainTabs = ({ active, onPressActive }: MainTabsProps) => {
   const router = useRouter();
   const pathname = usePathname();
 
+  const shownAt = useRef(0);
+  useEffect(() => {
+    shownAt.current = Date.now();
+  }, []);
+
   const press = (key: MainTabKey) => () => {
+    if (Date.now() - shownAt.current < IGNORE_TAP_MS) return;
     const href = key === 'history' ? '/history' : todayHref();
     if (key === active && href === pathname) onPressActive?.();
     else resetTo(router, href);

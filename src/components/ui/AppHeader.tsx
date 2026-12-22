@@ -79,7 +79,7 @@ export const AppHeader = ({ title, subtitle = null, subtitleTone = 'secondary', 
           {title}
         </AppText>
         {onBack === undefined ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={t('common.settings')} onPress={() => router.push('/settings')} style={styles.gear}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('common.settings')} onPress={() => router.navigate('/settings')} style={styles.gear}>
             <Icon name="gear" size={22} color="textTertiary" />
           </Pressable>
         ) : null}

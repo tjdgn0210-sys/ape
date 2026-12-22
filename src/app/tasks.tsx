@@ -1,6 +1,6 @@
 import { Redirect, Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, View, type TextInputInstance } from 'react-native';
+import { AppState, BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, View, type TextInputInstance } from 'react-native';
 
 import { AppHeader, AppText, Button, Icon, ListRow, Screen, TextField } from '@/components/ui';
 import { showConfirm, useConfirmStore } from '@/features/confirm/confirmStore';
@@ -19,7 +19,7 @@ import { useRoutineStore } from '@/features/routines/routineStore';
 import { ALL_DAYS } from '@/features/routines/types';
 import { breakPolicyOf } from '@/features/schedule/buildSchedule';
 import { lockedByRebuild, planningTasksOf, rebuildsLeft, startedTodayIds } from '@/features/schedule/carryOver';
-import { useDraftStore } from '@/features/schedule/draftStore';
+import { dropYesterdayDraft, useDraftStore } from '@/features/schedule/draftStore';
 import { useLastPlanStore } from '@/features/schedule/lastPlanStore';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { usePrefsStore } from '@/features/schedule/prefsStore';
@@ -174,6 +174,18 @@ const TasksStep = () => {
     }, [ready]),
   );
 
+  // 이 화면에 둔 채 날이 바뀌면 어제 고른 시간을 버리고 오늘 기본값으로 다시 맞춘다.
+  useFocusEffect(
+    useCallback(() => {
+      dropYesterdayDraft();
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') dropYesterdayDraft();
+      });
+      return () => subscription.remove();
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면을 켜 둔 채 자정이 지나도(todayKey가 바뀌면) 다시 확인한다.
+    }, [todayKey]),
+  );
+
   // ── 뒤로 가기: 1단계로. 쓰던 글이 있으면 한 번 묻는다(글을 조용히 잃지 않게).
   const leave = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -298,12 +310,18 @@ const TasksStep = () => {
 
   // ── 계획 만들기 / 바꾸기
   // 누르는 순간의 시각으로 시간표를 만들어 저장하고, 쌓인 화면을 비우고 계획표로 간다.
+  const made = useRef(false);
   const makePlan = () => {
     const result = createPlan(new Date());
     if (!result.ok) {
+      if (result.reason === 'ended') {
+        resetTo(router, '/ended');
+        return;
+      }
       showConfirm(t('break.cannotStartTitle'), t(result.reason === 'noTimeLeft' ? 'break.noTimeLeft' : 'break.noTaskFits'), [{ text: t('common.ok') }]);
       return;
     }
+    made.current = true;
     resetTo(router, '/schedule');
     if (result.newlyExcluded.length > 0) {
       showConfirm(
@@ -346,6 +364,8 @@ const TasksStep = () => {
     confirmPlan();
   };
   const pressMain = () => {
+    // 이미 만들어 화면이 넘어가는 중이면 또 눌러도 무시한다("계획을 바꿀까요?"가 뜨지 않게).
+    if (made.current) return;
     // 쓰다 만 글이 남아 있으면 먼저 목록에 넣는다(글을 잃지 않게).
     if (textRef.current.trim().length > 0) commitDraft(textRef.current, false);
     const list = useTaskStore.getState().tasks;

@@ -68,3 +68,10 @@ export const refreshStaleDraft = (now: Date = new Date()) => {
   const { endMin, dateKey, resetToDefault } = useDraftStore.getState();
   if (dateKey !== dateKeyOf(now) || endMin <= minuteOfDayOf(now)) resetToDefault(now);
 };
+
+// 2단계나 계획을 만드는 순간에 쓴다: 날짜가 바뀐 어제 시간만 버린다(어제 고른 시간으로 오늘 계획이 짜이지 않게).
+// 오늘 고른 시간이 지난 것은 건드리지 않는다(시간을 다시 확인하라고 알린다).
+export const dropYesterdayDraft = (now: Date = new Date()) => {
+  const { dateKey, resetToDefault } = useDraftStore.getState();
+  if (dateKey !== dateKeyOf(now)) resetToDefault(now);
+};

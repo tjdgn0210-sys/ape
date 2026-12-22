@@ -94,7 +94,8 @@ export const recoverIfEarned = (records: Records, successKey: string): { records
   const month = monthKeyOf(successKey);
   const monthFails = Object.values(records).filter((record) => record.result === 'fail' && monthKeyOf(record.dateKey) === month);
   const open = monthFails.filter((record) => record.forgivenOn === undefined).sort((a, b) => a.dateKey.localeCompare(b.dateKey));
-  const target = open[open.length - 1];
+  // 성공한 날보다 앞선 실패만 지운다. 쉬는 날을 뒤늦게 채울 때 그 뒤에 난 실패가 지워지지 않게.
+  const target = open.filter((record) => record.dateKey < successKey).at(-1);
   // 이미 끝난 달은 되살리지 않는다(끝난 달에도 쉬는 날은 지킨 날로 기록되므로 여기서 막는다).
   if (target === undefined || isEnded(open.length)) return { records, recovery: null };
 

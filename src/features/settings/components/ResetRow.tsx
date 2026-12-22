@@ -28,9 +28,12 @@ export const ResetRow = () => {
   const askFrequent = () => ask(t('settings.clearFrequentTitle'), t('settings.clearFrequentBody'), clearFrequent);
   const askAll = () =>
     ask(t('settings.resetTitle'), t('settings.resetBody'), () => {
-      resetAll();
-      // 처음 화면으로. 아래에 쌓인 화면(지워진 계획표 등)으로 돌아가지 않는다.
-      resetTo(router, '/');
+      // 확인창이 다 닫힌 뒤에 한다. 아이폰은 창이 닫히는 중에 다른 창(처음 안내)을 열면 안 뜬다.
+      afterSheetClosed(() => {
+        resetAll();
+        // 처음 화면으로. 아래에 쌓인 화면(지워진 계획표 등)으로 돌아가지 않는다.
+        resetTo(router, '/');
+      });
     });
   const closeThen = (run: () => void) => () => {
     setOpen(false);

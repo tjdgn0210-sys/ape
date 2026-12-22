@@ -279,7 +279,6 @@ export const en: Messages = {
   'settings.deleteRoutineBody': "{title}\nToday's task already on your list will stay.",
   'settings.tutorial': 'Replay the tutorial',
   'settings.frequentCount': '{count}',
-  'settings.frequentCount#one': 'Remembering 1 task shown as a shortcut on the task screen.',
   'settings.clearFrequent': 'Reset frequent tasks only',
   'settings.clearFrequentTitle': 'Reset frequent tasks?',
   'settings.clearFrequentBody': 'Only the shortcut history is removed.',

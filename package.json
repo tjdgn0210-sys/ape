@@ -1,6 +1,6 @@
 {
   "name": "mot-jikimyeon-yuinwon",
-  "version": "1.1.11",
+  "version": "1.1.12",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/ibm-plex-sans-kr": "^0.4.1",

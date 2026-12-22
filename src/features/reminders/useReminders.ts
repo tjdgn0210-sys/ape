@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 
 import { monthKeyOf } from '@/features/history/evolution';
 import { useEvolution } from '@/features/history/useEvolution';
@@ -29,6 +30,12 @@ export const useReminders = () => {
 
   useEffect(() => {
     if (!planReady || !settingsReady) return;
-    void syncReminders(plan, { enabled, minute, endedMonthKey, eveningEnabled, eveningMinute, kinds, mayAsk });
+    const setting = { enabled, minute, endedMonthKey, eveningEnabled, eveningMinute, kinds };
+    void syncReminders(plan, { ...setting, mayAsk });
+    // 폰 설정에서 알림이나 "알람 및 리마인더"를 켜고 돌아오면 바로 예약한다. 이때는 권한을 다시 묻지 않는다.
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void syncReminders(plan, { ...setting, mayAsk: false });
+    });
+    return () => subscription.remove();
   }, [planReady, settingsReady, plan, enabled, minute, endedMonthKey, eveningEnabled, eveningMinute, kinds, mayAsk, language]);
 };

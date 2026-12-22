@@ -125,7 +125,7 @@ const ScheduleScreen = () => {
             <ExcludedNotice titles={plan.excludedTitles} />
             {/* 하루에 바꿀 수 있는 횟수를 다 썼으면 버튼 대신 그 말을 보여 준다. */}
             {rebuildsLeft(plan, todayKey) > 0 ? (
-              <ActionRow label={t('break.replace')} onPress={() => router.push('/?edit=1')} />
+              <ActionRow label={t('break.replace')} onPress={() => router.navigate('/?edit=1')} />
             ) : (
               <AppText variant="subtitle" color="textTertiary" style={styles.limit}>
                 {t('break.replaceLimitTitle')}

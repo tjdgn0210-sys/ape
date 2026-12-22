@@ -1,7 +1,9 @@
+import { failuresIn, isEnded, monthKeyOf } from '@/features/history/evolution';
+import { useHistoryStore } from '@/features/history/historyStore';
 import { settleStalePlan } from '@/features/history/useSettlement';
 import { breakPolicyOf, buildSchedule } from '@/features/schedule/buildSchedule';
 import { carryOverOf, planningTasksOf } from '@/features/schedule/carryOver';
-import { useDraftStore } from '@/features/schedule/draftStore';
+import { dropYesterdayDraft, useDraftStore } from '@/features/schedule/draftStore';
 import { useLastPlanStore } from '@/features/schedule/lastPlanStore';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { usePrefsStore } from '@/features/schedule/prefsStore';
@@ -13,13 +15,16 @@ import { dateKeyOf, minuteOfDayOf, secondOfDayOf } from '@/lib/time';
 export type CreatePlanResult =
   // newlyExcluded: 시간이 모자라 빠졌는데 아직 사용자에게 알리지 않은 할 일 제목
   | { ok: true; newlyExcluded: string[] }
-  | { ok: false; reason: 'noTimeLeft' | 'noTaskFits' };
+  // ended: 지난 계획을 확정하니 이번 달 5번째 실패였다(새 계획을 만들 수 없다)
+  | { ok: false; reason: 'noTimeLeft' | 'noTaskFits' | 'ended' };
 
 // [계획 만들기]·[계획 바꾸기]를 누른 순간의 시각으로 시간표를 짜서 저장한다. 알림창과 화면 이동은 부르는 화면이 맡는다.
 export const createPlan = (pressed: Date): CreatePlanResult => {
   const todayKey = dateKeyOf(pressed);
   // 자정이 막 지나 아직 정산 전인 지난 계획이 있으면 먼저 확정한다(덮어쓰면 그날 실패가 사라진다).
   settleStalePlan(todayKey, true);
+  if (isEnded(failuresIn(useHistoryStore.getState().records, monthKeyOf(todayKey)))) return { ok: false, reason: 'ended' };
+  dropYesterdayDraft(pressed);
   const previous = usePlanStore.getState().plan;
   const replaced = previous !== null && previous.dateKey === todayKey ? previous : null;
 
@@ -34,6 +39,10 @@ export const createPlan = (pressed: Date): CreatePlanResult => {
 
   // 오늘 계획을 바꾸는 경우: 이미 시작한 일은 성공으로, 시작을 놓친 일은 실패로 넘겨받는다.
   const carried = replaced === null ? [] : carryOverOf(replaced, secondOfDayOf(pressed));
+  // 놓친 뒤 다시 넣어 시작한 일은 그날 실패로 남아서(carried) 새 계획에서 "시작한 일"로 넘어가지 않는다.
+  // 그대로 두면 이미 시작한 일이 할 일 목록에 되살아나므로 여기서 지운다.
+  const restarted = carried.filter((item) => !item.done && replaced?.completedTaskIds.includes(item.taskId)).map((item) => item.taskId);
+  if (restarted.length > 0) useTaskStore.getState().removeMany(restarted);
   // 다음에 "지난 계획"으로 불러올 수 있게 이 계획의 모양을 기억한다.
   useLastPlanStore.getState().save({
     spanMin: endMin - from,

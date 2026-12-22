@@ -106,6 +106,7 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
           label={t('common.save')}
           disabled={!hasTitle || noDays}
           onPress={() => {
+            if (!visible) return;
             Keyboard.dismiss();
             onSave({ ...draft, title: draft.title.trim() });
           }}

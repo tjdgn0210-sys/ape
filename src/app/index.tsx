@@ -106,7 +106,7 @@ const TimeStep = () => {
     }
     setTurning(null);
     setDraft({ startMin: from, endMin: shownEnd });
-    router.push('/tasks');
+    router.navigate('/tasks');
   };
 
   // 휠과 숫자가 놓이는 자리의 높이. 재기 전에는 화면 높이로 짐작한다.

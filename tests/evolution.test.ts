@@ -68,6 +68,11 @@ describe('recoverIfEarned — 3일 연속 성공하면 그 달 실패 1회가 �
     expect(failuresIn(out.records, '2026-10')).toBe(0);
   });
 
+  it('성공한 날보다 뒤에 난 실패는 지우지 않는다(쉬는 날을 뒤늦게 채울 때)', () => {
+    const records = toRecords([rec('2026-10-11', 'success'), rec('2026-10-12', 'success'), rec('2026-10-13', 'success'), rec('2026-10-14', 'fail')]);
+    expect(recoverIfEarned(records, '2026-10-13').recovery).toBeNull();
+  });
+
   it('2일뿐이면 아무 일도 없다', () => {
     const records = { ...base, ...toRecords([rec('2026-10-11', 'success'), rec('2026-10-12', 'success')]) };
     expect(recoverIfEarned(records, '2026-10-12').recovery).toBeNull();

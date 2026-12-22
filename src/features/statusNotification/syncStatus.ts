@@ -30,11 +30,9 @@ const loadNotifee = (): Notifee | null => {
 // 채널을 만든(이름을 붙인) 언어. 언어가 바뀌면 같은 id로 다시 만들어 채널 이름만 바꾼다.
 let channelLanguage: Language | null = null;
 
-export const syncStatusNotification = async (segments: readonly StatusSegment[]) => {
-  const module = loadNotifee();
-  if (module === null) return;
+const sync = async (module: Notifee, segments: readonly StatusSegment[]) => {
   const notifee = module.default;
-  const { AndroidImportance, AndroidVisibility, AndroidCategory, TriggerType } = module;
+  const { AndroidImportance, AndroidVisibility, AndroidCategory, AndroidNotificationSetting, AuthorizationStatus, TriggerType } = module;
 
   try {
     // 예전 예약을 모두 지우고 다시 건다(계획·완료 표시가 바뀔 때마다).
@@ -47,7 +45,12 @@ export const syncStatusNotification = async (segments: readonly StatusSegment[])
     await notifee.cancelDisplayedNotifications(shown.filter((id) => id !== `${ID_PREFIX}0` || segments.length === 0));
     if (segments.length === 0) return;
 
-    await notifee.requestPermission();
+    // 권한은 여기서 묻지 않는다(묻는 곳은 syncReminders 하나). 이 함수는 앱이 앞으로 나올 때마다 불리는데,
+    // 거부한 폰에서 권한을 또 요청하면 요청 창이 앱을 멈췄다 되살려 끝없이 되풀이될 수 있고, 두 라이브러리의 요청도 겹친다.
+    // 나중에 허용하면 앱이 다시 앞으로 나오면서 이 함수가 또 불려 그때 뜬다.
+    const settings = await notifee.getNotificationSettings();
+    if (settings.authorizationStatus === AuthorizationStatus.DENIED) return;
+    const exact = settings.android.alarm !== AndroidNotificationSetting.DISABLED;
     void askExactAlarmOnce(module);
     if (channelLanguage !== currentLanguage()) {
       await notifee.createChannel({
@@ -74,6 +77,7 @@ export const syncStatusNotification = async (segments: readonly StatusSegment[])
           autoCancel: false,
           category: AndroidCategory.PROGRESS,
           visibility: AndroidVisibility.PUBLIC,
+          smallIcon: 'notification_icon', // app.json의 expo-notifications icon이 만드는 흰색 그림
           color: '#111111', // 흑백 톤(작은 아이콘·앱 이름 색)
           showChronometer: true,
           chronometerDirection: 'down' as const,
@@ -89,17 +93,32 @@ export const syncStatusNotification = async (segments: readonly StatusSegment[])
         continue;
       }
       const trigger = { type: TriggerType.TIMESTAMP, timestamp: segment.startMs } as const;
+      // 정확한 알람 권한이 꺼져 있으면 notifee는 오류도 없이 예약을 빼먹는다. 그때는 대략적인 시각(몇 분 늦을 수 있음)으로 예약한다.
+      if (!exact) {
+        await notifee.createTriggerNotification(notification, trigger);
+        continue;
+      }
       try {
-        // 정확한 시각에 바뀌게(정확한 알람 권한이 없는 기기에서는 실패할 수 있다)
+        // 정확한 시각에 바뀌게
         await notifee.createTriggerNotification(notification, { ...trigger, alarmManager: { allowWhileIdle: true } });
       } catch {
-        // 권한이 없으면 대략적인 시각(몇 분 늦을 수 있음)으로 예약한다.
+        // 그래도 실패하면 대략적인 시각으로 예약한다.
         await notifee.createTriggerNotification(notification, trigger);
       }
     }
   } catch (error) {
     console.warn('상단바 진행 표시 실패', error);
   }
+};
+
+// 연달아 불려도(계획이 바뀌면서 앱도 앞으로 나올 때) 지우기와 예약이 서로 섞이지 않게 한 번에 하나씩 순서대로 한다.
+let queue: Promise<void> = Promise.resolve();
+
+export const syncStatusNotification = (segments: readonly StatusSegment[]) => {
+  const module = loadNotifee();
+  if (module === null) return queue;
+  queue = queue.then(() => sync(module, segments));
+  return queue;
 };
 
 // 안드로이드 14부터 꺼져 있는 "알람 및 리마인더" 권한이 지금 꺼져 있는지(설정·계획표의 안내 줄이 쓴다). 개발 빌드(notifee)가 아니면 늘 false.

@@ -29,7 +29,32 @@ describe('createPlan: [계획 만들기]·[계획 바꾸기]', () => {
     useTaskStore.setState({ tasks: THREE });
     useLastPlanStore.getState().clear();
     usePrefsStore.getState().setPrefs({ breakMode: 'manual', manualBreakMin: 10, style: 'balanced' });
-    useDraftStore.setState({ startMin: 10 * 60, endMin: 14 * 60, acknowledgedExcluded: [] });
+    useDraftStore.setState({ startMin: 10 * 60, endMin: 14 * 60, dateKey: TODAY, acknowledgedExcluded: [] });
+  });
+
+  it('어제 고른 시간이 남아 있으면 버리고 지금부터 짠다', () => {
+    useDraftStore.setState({ startMin: 23 * 60, endMin: 24 * 60, dateKey: '2026-10-22' });
+    expect(createPlan(at(9, 0)).ok).toBe(true);
+    expect(currentPlan()?.items[0]?.startMin).toBeLessThan(10 * 60);
+    expect(currentPlan()?.windowEndMin).toBeLessThan(24 * 60);
+  });
+
+  it('놓친 뒤 다시 넣어 시작한 일은 또 바꿀 때 목록에서 지운다(그날 실패는 그대로)', () => {
+    const carried = [{ taskId: 'a', title: '할일-a', minutes: 30, startMin: 540, done: false }];
+    usePlanStore.getState().setPlan(planOf([taskItem('a', 600, 630), taskItem('b', 640, 700)], { dateKey: TODAY, completedTaskIds: ['a'], carried, rebuilds: 1 }));
+    expect(createPlan(at(10, 35)).ok).toBe(true);
+    expect(useTaskStore.getState().tasks.map((item) => item.id)).toEqual(['b', 'c']);
+    expect(plannedIds()).toEqual(['b', 'c']);
+    expect(currentPlan()?.carried?.map(({ taskId, done }) => [taskId, done])).toEqual([['a', false]]);
+  });
+
+  it('지난 계획을 확정하니 이번 달 5번째 실패면 새 계획을 만들지 않는다', () => {
+    const fail = (day: string) => ({ dateKey: day, result: 'fail' as const, failNo: 1, tasks: [] });
+    const days = ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15'];
+    useHistoryStore.setState({ records: Object.fromEntries(days.map((day) => [day, fail(day)])) });
+    usePlanStore.getState().setPlan(planOf([taskItem('a', 600, 630)], { dateKey: '2026-10-22' }));
+    expect(createPlan(at(10, 0))).toEqual({ ok: false, reason: 'ended' });
+    expect(currentPlan()).toBeNull();
   });
 
   it('처음 만들면 첫 할 일은 다음 분부터 시작하고, 바꾼 횟수는 0이다', () => {

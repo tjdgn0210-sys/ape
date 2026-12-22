@@ -82,7 +82,8 @@ export const AppendSheet = ({ visible, slot: liveSlot, breakMin, onClose }: Appe
   const ready = name !== '' && room;
 
   const add = () => {
-    if (!ready || !appendToToday(name, minutes, breakMin)) return;
+    // 닫히는 동안 또 눌러도 같은 일이 두 번 들어가지 않는다.
+    if (!visible || !ready || !appendToToday(name, minutes, breakMin)) return;
     Keyboard.dismiss();
     onClose();
   };
