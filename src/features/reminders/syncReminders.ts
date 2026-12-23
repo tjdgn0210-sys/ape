@@ -14,6 +14,7 @@ import {
   START_CATEGORY_ID,
   WARN_BEFORE_DEADLINE_MIN,
   remindersFor,
+  staleReminderIds,
   type Reminder,
   type ReminderKinds,
 } from './reminders';
@@ -101,8 +102,23 @@ const contentOf = (reminder: Reminder) => {
   return { title: t('notif.missTitle'), body: t('notif.missBody', { title: reminder.title }) };
 };
 
+// 이미 시작했거나 마감이 지난 일의 알림을 알림창에서 지운다(알림의 [시작] 버튼으로 시작하면 안드로이드가 알림을 남겨 둔다).
+const clearStale = async (plan: Plan | null, now: Date) => {
+  try {
+    const shown = (await Notifications.getPresentedNotificationsAsync()).map(({ request }) => ({
+      id: request.identifier,
+      taskId: request.content.data?.taskId,
+    }));
+    await Promise.all(staleReminderIds(shown, plan, now).map((id) => Notifications.dismissNotificationAsync(id)));
+  } catch (error) {
+    // 못 지워도 예약은 계속한다.
+    console.warn('지난 알림 지우기 실패', error);
+  }
+};
+
 const sync = async (plan: Plan | null, morning: MorningSetting, now: Date) => {
   await Notifications.cancelAllScheduledNotificationsAsync();
+  await clearStale(plan, now);
 
   const reminders = plan === null ? [] : remindersFor(plan, now, morning.kinds);
   const hasTodayPlan = plan !== null && plan.dateKey === dateKeyOf(now);

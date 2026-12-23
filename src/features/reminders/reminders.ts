@@ -63,3 +63,20 @@ export const remindersFor = (plan: Plan, now: Date, kinds: ReminderKinds = ALL_R
       }));
   });
 };
+
+// 알림창에 떠 있는 일정 알림 중 이제 맞지 않는 것의 id. 이미 시작했거나 마감이 지난 일의 "지금 시작을 누르면 성공이에요"가 남아 있으면 헷갈린다.
+// 놓침 안내(miss)는 지난 뒤에 읽는 알림이라 남겨 둔다. taskId가 없는 알림(아침·저녁 알림)은 건드리지 않는다.
+export const staleReminderIds = (shown: readonly { id: string; taskId: unknown }[], plan: Plan | null, now: Date): string[] => {
+  const nowMs = now.getTime();
+  const live = new Set(
+    (plan?.items ?? []).flatMap((item) => {
+      if (plan === null || item.kind !== 'task' || plan.completedTaskIds.includes(item.taskId)) return [];
+      const [year = 0, month = 1, day = 1] = plan.dateKey.split('-').map(Number);
+      const deadlineMin = Math.min(item.startMin + START_GRACE_SEC / 60, item.endMin);
+      return nowMs < new Date(year, month - 1, day, 0, deadlineMin).getTime() ? [`${plan.dateKey}-${item.taskId}`] : [];
+    }),
+  );
+  return shown
+    .filter(({ id, taskId }) => typeof taskId === 'string' && !id.endsWith('-miss') && !live.has(id.slice(0, id.lastIndexOf('-'))))
+    .map(({ id }) => id);
+};

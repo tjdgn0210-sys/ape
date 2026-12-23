@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { fitToLimit, type LimitRequest } from '@/features/reminders/fitToLimit';
 import { eveningRemindersFor } from '@/features/reminders/evening';
-import { remindersFor } from '@/features/reminders/reminders';
+import { remindersFor, staleReminderIds } from '@/features/reminders/reminders';
 
 import { planOf, taskItem } from './helpers';
 
@@ -81,5 +81,33 @@ describe('fitToLimit (iOS 64개 제한)', () => {
   it('그래도 넘치면 가까운 순으로 자른다', () => {
     const list = [1, 2, 3, 4, 5].map((n) => req(`d-${n}-start`, true, n));
     expect(fitToLimit(list, 3, timeOf).map((r) => r.time)).toEqual([1, 2, 3]);
+  });
+});
+
+describe('staleReminderIds', () => {
+  const plan = planOf([taskItem('a', 600, 630), taskItem('b', 660, 690)]);
+  const shown = [
+    { id: '2026-10-23-a-start', taskId: 'a' },
+    { id: '2026-10-23-a-warn', taskId: 'a' },
+    { id: '2026-10-23-b-lead', taskId: 'b' },
+    { id: 'morning-2026-10-23', taskId: undefined },
+  ];
+
+  it('아직 시작할 수 있는 일의 알림은 남긴다', () => {
+    expect(staleReminderIds(shown, plan, at('10:04'))).toEqual([]);
+  });
+
+  it('시작한 일의 알림만 지운다', () => {
+    expect(staleReminderIds(shown, { ...plan, completedTaskIds: ['a'] }, at('10:04'))).toEqual(['2026-10-23-a-start', '2026-10-23-a-warn']);
+  });
+
+  it('마감이 지나면 지우되 놓침 안내는 남긴다', () => {
+    const missed = [...shown, { id: '2026-10-23-a-miss', taskId: 'a' }];
+    expect(staleReminderIds(missed, plan, at('10:05'))).toEqual(['2026-10-23-a-start', '2026-10-23-a-warn']);
+  });
+
+  it('계획이 없거나 다른 날 알림이면 지운다', () => {
+    expect(staleReminderIds(shown, null, at('10:00'))).toHaveLength(3);
+    expect(staleReminderIds([{ id: '2026-10-22-a-start', taskId: 'a' }], plan, at('10:00'))).toEqual(['2026-10-22-a-start']);
   });
 });

@@ -9,6 +9,9 @@ import { isExactAlarmOff, openExactAlarmSettings } from '@/features/statusNotifi
 type Problems = { notifOff: boolean; canAsk: boolean; alarmOff: boolean };
 const NONE: Problems = { notifOff: false, canAsk: false, alarmOff: false };
 
+// 권한 창이 떴다면 사람이 이보다 빨리 답할 수 없다(Estimate).
+const NO_DIALOG_MS = 600;
+
 const readProblems = async (): Promise<Problems> => {
   if (Platform.OS === 'web') return NONE;
   try {
@@ -42,8 +45,12 @@ export const PermissionNotice = () => {
   const turnOnNotifications = async () => {
     // 한 번 더 물을 수 있으면 권한 창을 다시 띄우고, 아니면 앱 설정 화면으로 보낸다.
     if (problems.canAsk) {
+      const askedAt = Date.now();
       try {
-        await Notifications.requestPermissionsAsync();
+        const { granted, canAskAgain } = await Notifications.requestPermissionsAsync();
+        // 안드로이드는 두 번 거부하면 창을 띄우지 않고 바로 거부로 답한다. 창이 안 떴으면(순식간에 답이 옴) 설정 화면으로 보낸다.
+        // 방금 창에서 거부한 사람은 설정으로 끌고 가지 않는다.
+        if (!granted && !canAskAgain && Date.now() - askedAt < NO_DIALOG_MS) void Linking.openSettings();
       } catch (error) {
         console.warn('알림 권한 요청 실패', error);
       }
