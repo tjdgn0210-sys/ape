@@ -133,7 +133,7 @@ export const DayCell = ({ day, month, dateKey, todayKey, selected, records, pend
       {/* 유인원이 숫자 자리를 차지하므로 날짜는 오른쪽 아래 작은 숫자로 남긴다. */}
       {hasApe ? (
         <View style={[styles.dayBadge, { backgroundColor: colors.background }]} pointerEvents="none">
-          <AppText variant="calendarDay" color="textTertiary" maxFontSizeMultiplier={1} style={styles.dayBadgeText}>
+          <AppText variant="calendarDay" color="textSecondary" maxFontSizeMultiplier={1} style={styles.dayBadgeText}>
             {day}
           </AppText>
         </View>
@@ -149,6 +149,6 @@ const styles = StyleSheet.create({
   // 글자 크기 설정과 상관없이 원 안에 들어가게 크기를 고정한다.
   dayText: { fontSize: 15, lineHeight: 18, includeFontPadding: false, textAlign: 'center' },
   dayBadge: { position: 'absolute', right: '50%', bottom: 1, marginRight: -24, minWidth: 14, paddingHorizontal: 2, borderRadius: 7, alignItems: 'center' },
-  dayBadgeText: { fontSize: 9, lineHeight: 11, includeFontPadding: false, textAlign: 'center' },
+  dayBadgeText: { fontSize: 13, lineHeight: 14, includeFontPadding: false, textAlign: 'center' },
   skipDot: { position: 'absolute', bottom: 0, alignSelf: 'center' },
 });

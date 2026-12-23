@@ -96,7 +96,7 @@ export const ja: Messages = {
   'routine.weekdays': '平日',
   'routine.weekend': '週末',
 
-  'time.stepTitle': 'いつやりますか？',
+  'time.stepTitle': '時間を選ぶ',
   'time.total': '合計 {duration}',
   'time.checkTitle': '時間を確認してください',
   'time.checkBody': '終了時刻は開始時刻より後にしてください。',
@@ -292,11 +292,11 @@ export const ja: Messages = {
   'tut.sampleTask': '勉強',
   'tut.skip': 'スキップ',
   'tut.begin': 'はじめる',
-  'tut.slide1.title': '時間になったらカードをタップ',
+  'tut.slide1.title': '時間になったら\nカードをタップ',
   'tut.slide1.desc': '開始時刻から5分以内にタップすれば成功です。',
-  'tut.slide2.title': 'できないと1段階ずつ退化',
+  'tut.slide2.title': 'できないと\n1段階ずつ退化',
   'tut.slide2.desc': '1つでも逃すとその日は失敗。月に5回でその月は終わりです。',
-  'tut.slide3.title': '3日連続成功で回復',
+  'tut.slide3.title': '3日連続で\n成功すると回復',
   'tut.slide3.desc': '今月の失敗が1回消えます。',
 
   'notif.channel': '予定の通知',
