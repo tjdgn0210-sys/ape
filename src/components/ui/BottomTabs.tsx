@@ -59,7 +59,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: 17,
   },
-  tab: { flex: 1, height: 57, alignItems: 'center' },
+  // 높이를 못 박지 않는다: 글자가 커지면 같이 늘어나야 글자와 밑줄이 안드로이드 내비게이션 바에 가려지지 않는다.
+  tab: { flex: 1, minHeight: 57, paddingBottom: 4, alignItems: 'center' },
   iconSlot: { marginTop: 8, height: 22, justifyContent: 'center' },
   label: { marginTop: 5 },
   indicator: { marginTop: 3, width: 16, height: 3, borderRadius: 2 },
