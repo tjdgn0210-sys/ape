@@ -55,15 +55,16 @@ export const TaskRow = ({ task, onPress, onLongPress }: TaskRowProps) => {
   );
 };
 
-// 오늘 이미 제때 시작한 일: 흐린 글자 + 초록 체크. 성공으로 정해져 새 계획에 다시 들어가지 않으므로 누를 수 없다.
-export const StartedTaskRow = ({ task }: { task: Task }) => (
-  <View style={styles.row} accessible accessibilityLabel={t('day.taskA11y', { title: task.title, status: t('day.statusDone') })}>
+// 오늘 이미 시작한 일: 흐린 글자. 제때 시작했으면 초록 체크, 늦게 시작했으면 시간 앞에 "늦게 시작".
+// 결과가 정해져 새 계획에 다시 들어가지 않으므로 누를 수 없다.
+export const StartedTaskRow = ({ task, late }: { task: Task; late: boolean }) => (
+  <View style={styles.row} accessible accessibilityLabel={t('day.taskA11y', { title: task.title, status: t(late ? 'schedule.lateMark' : 'day.statusDone') })}>
     <RowContent
       title={task.title}
-      value={formatDuration(task.minutes)}
+      value={late ? `${t('schedule.lateMark')} · ${formatDuration(task.minutes)}` : formatDuration(task.minutes)}
       titleColor="textTertiary"
       valueColor="textTertiary"
-      icon={<Icon name="checkmark" size={16} color="doneText" />}
+      icon={late ? null : <Icon name="checkmark" size={16} color="doneText" />}
     />
   </View>
 );

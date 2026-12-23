@@ -64,4 +64,13 @@ describe('planningTasksOf', () => {
     expect(planningTasksOf(tasks, planOf(items, { completedTaskIds: ['a'] }), '2026-10-23').map((t) => t.id)).toEqual(['b']);
     expect(planningTasksOf(tasks, planOf(items, { completedTaskIds: ['a'] }), '2026-10-24').map((t) => t.id)).toEqual(['a', 'b']);
   });
+
+  it('늦게라도 시작한 일도 다시 짜지 않는다(바꾼 계획에서 또 바꿔도 같다)', () => {
+    const tasks = [task('a', 30), task('b', 30)];
+    const late = planOf(items, { lateStartedAt: { a: sec('10:10') } });
+    const carried = carryOverOf(late, sec('10:12'));
+    expect(carried).toMatchObject([{ taskId: 'a', done: false, late: true }]);
+    expect(planningTasksOf(tasks, late, '2026-10-23').map((t) => t.id)).toEqual(['b']);
+    expect(planningTasksOf(tasks, planOf(items, { carried }), '2026-10-23').map((t) => t.id)).toEqual(['b']);
+  });
 });

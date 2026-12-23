@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, type TextInputInstance } from 'react-native';
 
 import { useFrequentStore } from '@/features/frequent/frequentStore';
-import { useRoutineStore } from '@/features/routines/routineStore';
-import { ALL_DAYS } from '@/features/routines/types';
+import { addDailyTask } from '@/features/routines/saveRoutine';
+import { dateKeyOf } from '@/lib/time';
 
 import { useTaskStore } from './taskStore';
 import { DEFAULT_DRAFT, type Importance } from './types';
@@ -12,7 +12,6 @@ import { useKeyboardHeight } from './useKeyboardHeight';
 // 할 일 입력 칸의 상태: 글·중요도·시간·매일 반복, 키보드, 목록에 넣기.
 export const useTaskDraft = () => {
   const addTask = useTaskStore((state) => state.addTask);
-  const addRoutine = useRoutineStore((state) => state.addRoutine);
   const recordFrequent = useFrequentStore((state) => state.record);
 
   const [text, setText] = useState('');
@@ -59,7 +58,8 @@ export const useTaskDraft = () => {
       if (title.length > 0 && !repeated) {
         lastCommit.current = { title, at: pressedAt };
         const draft = { title, importance, minutes };
-        addTask(draft, repeatDaily ? addRoutine(draft, [...ALL_DAYS]) : undefined);
+        if (repeatDaily) addDailyTask(draft, dateKeyOf(new Date()));
+        else addTask(draft);
         recordFrequent(draft);
         resetDraft();
       }
@@ -70,7 +70,7 @@ export const useTaskDraft = () => {
         inputRef.current?.blur();
       }
     },
-    [importance, minutes, repeatDaily, addTask, addRoutine, recordFrequent, resetDraft],
+    [importance, minutes, repeatDaily, addTask, recordFrequent, resetDraft],
   );
   // 키보드 [완료]: 키보드가 준 최신 글(한글 조합 중인 마지막 글자 포함)을 넣고 키보드를 내린다.
   const submitFromKeyboard = useCallback(

@@ -84,7 +84,7 @@ const RootLayout = () => {
   useSettlement();
   // 할 일 시작 5분 전 알림과 아침 계획 알림을 계획표에 맞춰 예약한다.
   useReminders();
-  // 일정 알림을 누르면 계획표 화면으로 간다.
+  // 일정 알림을 누르면 계획표, 아침·저녁 알림을 누르면 계획 만들기 화면으로 간다.
   useNotificationOpen(ready);
   // 안드로이드: 계획이 진행 중이면 상단바·잠금화면에 지금 일정·남은 시간·다음 일정을 계속 띄운다(개발 빌드).
   useStatusNotification();

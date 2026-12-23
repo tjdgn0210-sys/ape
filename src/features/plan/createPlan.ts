@@ -31,7 +31,7 @@ export const createPlan = (pressed: Date): CreatePlanResult => {
   const previous = usePlanStore.getState().plan;
   const replaced = previous !== null && previous.dateKey === todayKey ? previous : null;
 
-  // 오늘 이미 제때 시작한 할 일은 다시 짜지 않는다(성공으로 남는다).
+  // 오늘 이미 시작한 할 일은 다시 짜지 않는다(제때 시작했으면 성공, 늦게 시작했으면 실패로 남는다).
   const planTasks = planningTasksOf(useTaskStore.getState().tasks, previous, todayKey);
   const { startMin, endMin, acknowledgedExcluded } = useDraftStore.getState();
   // 첫 할 일은 다음 분부터 시작한다. 지금 분에서 시작하면 이미 지난 초만큼 5분 시작 시간이 줄어든다(최대 59초).

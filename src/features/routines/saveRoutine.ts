@@ -1,0 +1,55 @@
+import { settledTodayIds } from '@/features/schedule/carryOver';
+import { usePlanStore } from '@/features/schedule/planStore';
+import { useTaskStore } from '@/features/tasks/taskStore';
+import type { TaskDraft } from '@/features/tasks/types';
+import { createId } from '@/lib/id';
+
+import { putRoutine, relinkTasks } from './mergeRoutines';
+import { useRoutineStore } from './routineStore';
+import { ALL_DAYS, type Routine } from './types';
+
+const relink = (mergedIds: readonly string[], routineId: string) => {
+  if (mergedIds.length === 0) return;
+  const plan = usePlanStore.getState().plan;
+  const plannedIds = new Set([
+    ...(plan?.items ?? []).flatMap((item) => (item.kind === 'task' ? [item.taskId] : [])),
+    ...(plan?.carried ?? []).map((task) => task.taskId),
+  ]);
+  const { tasks, replaceAll } = useTaskStore.getState();
+  replaceAll(relinkTasks(tasks, mergedIds, routineId, plannedIds));
+};
+
+// 반복 할 일을 저장한다(id가 null이면 새로 만들기). 제목이 같은 반복은 하나로 합치고, 목록에 있는 그 반복의 할 일도 같이 고친다.
+export const saveRoutine = (id: string | null, draft: TaskDraft, days: readonly number[]): string => {
+  const routineId = id ?? createId();
+  const { routines, setRoutines } = useRoutineStore.getState();
+  const result = putRoutine(routines, { ...draft, id: routineId, days: [...days] });
+  setRoutines(result.routines);
+  relink(result.mergedIds, routineId);
+  const { tasks, updateTask } = useTaskStore.getState();
+  tasks.filter((task) => task.routineId === routineId).forEach((task) => updateTask(task.id, draft));
+  return routineId;
+};
+
+// 할 일 화면에서 "매일 반복"을 켜고 넣을 때. 같은 반복의 할 일이 아직 시작 전으로 목록에 있으면 그것을 고치고 또 넣지 않는다.
+export const addDailyTask = (draft: TaskDraft, todayKey: string) => {
+  const routineId = saveRoutine(null, draft, ALL_DAYS);
+  const { tasks, addTask } = useTaskStore.getState();
+  const settled = settledTodayIds(usePlanStore.getState().plan, todayKey);
+  if (!tasks.some((task) => task.routineId === routineId && !settled.has(task.id))) addTask(draft, routineId);
+};
+
+// 예전 버전에서 이미 겹쳐 저장된 반복을 합친다(나중에 만든 것의 중요도·시간을 쓴다).
+export const mergeSavedRoutines = () => {
+  const { routines, setRoutines } = useRoutineStore.getState();
+  let merged: Routine[] = [];
+  const links: { mergedIds: string[]; routineId: string }[] = [];
+  for (const routine of routines) {
+    const result = putRoutine(merged, routine);
+    merged = result.routines;
+    if (result.mergedIds.length > 0) links.push({ mergedIds: result.mergedIds, routineId: routine.id });
+  }
+  if (links.length === 0) return;
+  setRoutines(merged);
+  links.forEach(({ mergedIds, routineId }) => relink(mergedIds, routineId));
+};

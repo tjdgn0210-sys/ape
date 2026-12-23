@@ -4,9 +4,9 @@ import { t } from '@/i18n';
 import { AppText, ListRow } from '@/components/ui';
 import { showConfirm } from '@/features/confirm/confirmStore';
 import { useRoutineStore } from '@/features/routines/routineStore';
+import { saveRoutine } from '@/features/routines/saveRoutine';
 import { ALL_DAYS, describeDays, type Routine } from '@/features/routines/types';
 import { TaskSheet } from '@/features/tasks/components/TaskSheet';
-import { useTaskStore } from '@/features/tasks/taskStore';
 import { DEFAULT_FORM, type TaskForm } from '@/features/tasks/types';
 import { formatDuration } from '@/lib/time';
 
@@ -17,8 +17,6 @@ import { SettingsSection } from './SettingsSection';
 export const RoutineSection = () => {
   const routines = useRoutineStore((state) => state.routines);
   const removeRoutine = useRoutineStore((state) => state.removeRoutine);
-  const addRoutine = useRoutineStore((state) => state.addRoutine);
-  const updateRoutine = useRoutineStore((state) => state.updateRoutine);
   // editing: null = 새로 만들기. 닫히는 동안 내용이 바뀌지 않게 열림과 따로 둔다.
   const [sheet, setSheet] = useState<{ open: boolean; editing: Routine | null }>({ open: false, editing: null });
   const { open, editing } = sheet;
@@ -26,15 +24,9 @@ export const RoutineSection = () => {
   const close = () => setSheet((prev) => ({ ...prev, open: false }));
 
   // 새 반복은 규칙만 만든다(오늘 요일이 들어 있으면 오늘 할 일 맨 아래에 회색으로 나오고, + 를 눌러 넣는다).
-  // 고친 반복이면 목록에 있는 그 반복의 오늘 할 일도 같이 고친다.
+  // 고친 반복이면 목록에 있는 그 반복의 오늘 할 일도 같이 고친다. 제목이 같은 반복이 있으면 하나로 합쳐진다.
   const save = ({ days, ...draft }: TaskForm) => {
-    if (editing === null) {
-      addRoutine(draft, days);
-    } else {
-      updateRoutine(editing.id, draft, days);
-      const { tasks, updateTask } = useTaskStore.getState();
-      tasks.filter((task) => task.routineId === editing.id).forEach((task) => updateTask(task.id, draft));
-    }
+    saveRoutine(editing?.id ?? null, draft, days);
     close();
   };
 

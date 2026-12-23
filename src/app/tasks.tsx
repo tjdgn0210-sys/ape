@@ -12,7 +12,7 @@ import { useFlowGate } from '@/features/plan/useFlowGate';
 import { useMakePlan } from '@/features/plan/useMakePlan';
 import { usePlanDraft } from '@/features/plan/usePlanDraft';
 import { breakPolicyOf } from '@/features/schedule/buildSchedule';
-import { planningTasksOf, startedTodayIds } from '@/features/schedule/carryOver';
+import { planningTasksOf, settledTodayIds, startedTodayIds } from '@/features/schedule/carryOver';
 import { dropYesterdayDraft } from '@/features/schedule/draftStore';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { usePrefsStore } from '@/features/schedule/prefsStore';
@@ -53,13 +53,16 @@ const TasksStep = () => {
   const breaks = useMemo(() => breakPolicyOf({ breakMode, manualBreakMin, style }), [breakMode, manualBreakMin, style]);
 
   const tasks = useTaskStore((state) => state.tasks);
-  // 오늘 이미 제때 시작한 일은 다시 짜지 않는다. 목록 아래쪽에 초록 체크와 흐린 글자로 따로 보인다.
+  // 오늘 이미 시작한 일은 다시 짜지 않는다. 목록 아래쪽에 흐린 글자로 따로 보인다(제때 = 초록 체크, 늦게 = "늦게 시작").
   const plan = usePlanStore((state) => state.plan);
   const todayKey = dateKeyOf(now);
   const hasTodayPlan = plan?.dateKey === todayKey;
   const planTasks = useMemo(() => planningTasksOf(tasks, plan, todayKey), [tasks, plan, todayKey]);
   const startedIds = useMemo(() => startedTodayIds(plan, todayKey), [plan, todayKey]);
-  const startedTasks = useMemo(() => tasks.filter((task) => startedIds.has(task.id)), [tasks, startedIds]);
+  const startedTasks = useMemo(() => {
+    const settledIds = settledTodayIds(plan, todayKey);
+    return tasks.filter((task) => settledIds.has(task.id));
+  }, [tasks, plan, todayKey]);
   // 중요도 높은 순으로 위에서 아래로(같으면 입력 순). 위에 있을수록 오늘 꼭 해야 할 일이다.
   const sortedTasks = useMemo(
     () => [...planTasks].sort((a, b) => IMPORTANCE_ORDER.indexOf(a.importance) - IMPORTANCE_ORDER.indexOf(b.importance)),
@@ -186,7 +189,7 @@ const TasksStep = () => {
             <TaskRow key={task.id} task={task} onPress={openEdit} onLongPress={confirmRemove} />
           ))}
           {startedTasks.map((task) => (
-            <StartedTaskRow key={task.id} task={task} />
+            <StartedTaskRow key={task.id} task={task} late={!startedIds.has(task.id)} />
           ))}
         </View>
 

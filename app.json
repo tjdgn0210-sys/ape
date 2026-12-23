@@ -21,13 +21,15 @@
         "CFBundleAllowMixedLocalizations": true,
         "NSSupportsLiveActivities": true,
         "NSSupportsLiveActivitiesFrequentUpdates": false,
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "RCTAsyncStorageExcludeFromBackup": false
       },
       "entitlements": {}
     },
     "android": {
       "predictiveBackGestureEnabled": false,
       "package": "com.yuinwon.app",
+      "allowBackup": true,
       "versionCode": 112,
       "adaptiveIcon": {
         "foregroundImage": "./assets/app/adaptive-foreground.png",

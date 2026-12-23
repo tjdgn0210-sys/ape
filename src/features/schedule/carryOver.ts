@@ -37,10 +37,19 @@ export const startedTodayIds = (plan: Plan | null, todayKey: string): Set<string
   return new Set([...plan.completedTaskIds, ...(plan.carried ?? []).filter((task) => task.done).map((task) => task.taskId)]);
 };
 
-// 계획을 짤 할 일 = 목록에서 오늘 이미 시작에 성공한 일을 뺀 것.
+// 오늘 이미 시작해서 다시 짜지 않는 할 일 id: 제때 시작한 일 + 늦게라도 시작한 일([늦었어도 시작], 실패는 그대로).
+export const settledTodayIds = (plan: Plan | null, todayKey: string): Set<string> => {
+  const settled = startedTodayIds(plan, todayKey);
+  if (plan === null || plan.dateKey !== todayKey) return settled;
+  Object.keys(plan.lateStartedAt ?? {}).forEach((id) => settled.add(id));
+  (plan.carried ?? []).forEach((task) => task.late && settled.add(task.taskId));
+  return settled;
+};
+
+// 계획을 짤 할 일 = 목록에서 오늘 이미 시작한 일(늦게 시작한 일 포함, 사용자 결정)을 뺀 것.
 export const planningTasksOf = (tasks: readonly Task[], plan: Plan | null, todayKey: string): Task[] => {
-  const startedIds = startedTodayIds(plan, todayKey);
-  return startedIds.size === 0 ? [...tasks] : tasks.filter((task) => !startedIds.has(task.id));
+  const settledIds = settledTodayIds(plan, todayKey);
+  return settledIds.size === 0 ? [...tasks] : tasks.filter((task) => !settledIds.has(task.id));
 };
 
 // 지금 계획을 바꾸면 실패로 남게 되는, 시작 시각이 됐는데 아직 시작하지 않은 할 일(마감 전이라 아직은 실패가 아닌 것만).

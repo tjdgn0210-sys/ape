@@ -9,6 +9,7 @@ import { contentOf, eveningContentOf } from './content';
 import { eveningRemindersFor } from './evening';
 import { fitToLimit } from './fitToLimit';
 import { morningRemindersFor } from './morning';
+import type { NotificationScreen } from './openTarget';
 import {
   REMINDER_CHANNEL_ID,
   START_ACTION_ID,
@@ -142,13 +143,15 @@ const sync = async (plan: Plan | null, morning: MorningSetting, now: Date) => {
       content: {
         title: t('notif.morningTitle'),
         body: t('notif.morningBody'),
+        // 누르면 오늘 계획을 만드는 화면으로 간다(openTarget).
+        data: { screen: 'today' satisfies NotificationScreen },
       },
       trigger: trigger(reminder.fireAt),
     })),
     // 계획을 안 짠 날 저녁: 자정 전에 하나만 시작해도 오늘 연속 기록이 이어진다.
     ...evenings.map((reminder) => ({
       identifier: reminder.id,
-      content: eveningContentOf(morning.eveningMinute),
+      content: { ...eveningContentOf(morning.eveningMinute), data: { screen: 'today' satisfies NotificationScreen } },
       trigger: trigger(reminder.fireAt),
     })),
     ...reminders.map((reminder) => ({
@@ -158,7 +161,7 @@ const sync = async (plan: Plan | null, morning: MorningSetting, now: Date) => {
         // 알림을 누르면 계획표 화면으로 간다(useNotificationOpen). 시작 시한이 5분뿐이라 바로 [시작]을 누를 수 있게.
         // 시작 시각·마감 2분 전 알림에는 알림 안에 [시작] 버튼도 붙는다(5분 전·놓침 알림은 누를 수 있는 때가 아니라서 없다).
         // startMin: 계획을 바꾼 뒤 옛 시각의 알림을 알림창에서 골라 지우는 데 쓴다(staleReminderIds).
-        data: { screen: 'schedule', taskId: reminder.taskId, startMin: reminder.startMin },
+        data: { screen: 'schedule' satisfies NotificationScreen, taskId: reminder.taskId, startMin: reminder.startMin },
         ...(reminder.kind === 'start' || reminder.kind === 'warn' ? { categoryIdentifier: START_CATEGORY_ID } : {}),
       },
       trigger: trigger(reminder.fireAt),

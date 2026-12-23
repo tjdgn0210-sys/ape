@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createPlan } from '@/features/plan/createPlan';
 import { useRoutineStore } from '@/features/routines/routineStore';
+import { saveRoutine } from '@/features/routines/saveRoutine';
 import { useDraftStore } from '@/features/schedule/draftStore';
 import { lastPlanTasksOf, useLastPlanStore } from '@/features/schedule/lastPlanStore';
 import { usePlanStore } from '@/features/schedule/planStore';
@@ -72,7 +73,7 @@ describe('계획 만들기', () => {
     const now = new Date(2026, 11, 16, 0, 0, 5);
     vi.useFakeTimers({ now });
     resetAll();
-    useRoutineStore.getState().addRoutine({ title: '물 마시기', importance: 'medium', minutes: 10 }, [0, 1, 2, 3, 4, 5, 6]);
+    saveRoutine(null, { title: '물 마시기', importance: 'medium', minutes: 10 }, [0, 1, 2, 3, 4, 5, 6]);
     useRoutineStore.setState({ lastAddedOn: '2026-12-15' });
     useTaskStore.setState({ tasks: [task('a', 30)] });
     expect(createPlan(now).ok).toBe(true);
