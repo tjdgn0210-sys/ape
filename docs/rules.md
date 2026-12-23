@@ -94,7 +94,7 @@
 한국어 / English / 日本語 / 简体中文. 지원하지 않는 기기 언어(중국어 번체 포함)는 영어(사용자 결정). `src/i18n/ko.ts`가 기준 키이고 나머지는 `Messages` 타입이라 키가 빠지면 `tsc` 오류, `{자리표시자}` 일치는 테스트가 본다. `t(key, params)`, `count`/`n`이 1이면 `키#one`. 모듈에서 한 번 만드는 이름표는 getter로 둔다(언어를 바꾸면 즉시 바뀐다). 앱 이름도 언어마다 다르다: 한국어 `못지키면 유인원`, 영어 `Start or Ape`, 일본어 `守れなきゃ類人猿`, 중국어 `不守时就变猿`. 앱 안(`app.name`), 폰 홈 화면(`locales/*.json`), 두 스토어 제목을 늘 같이 고친다. 번역하지 않는 것: 사용자가 쓴 글, 저장 키, 개발용 로그, `/gallery`.
 
 ## 코드 규칙
-- 규칙·계산은 순수 함수로 두고 화면은 얇게. 계획표 카드의 내용 계산은 `cardView.ts`, 상수는 `cardLayout.ts`, 애니메이션 훅은 `cardAnimations.ts`, 화면은 `CurrentCard.tsx`.
+- 규칙·계산은 순수 함수로 두고 화면은 얇게. 계획표 카드의 내용 계산은 `cardView.ts`, 상수는 `cardLayout.ts`, 애니메이션 훅은 `cardAnimations.ts`, 화면은 `CurrentCard.tsx`(내용 `CardBody`, 배경·파동 `CardBackground`, 진행 바 `CardProgressBar`, 걷어차기 연출 `useKickSequence`·`KickingHuman`). 할 일 화면(`app/tasks.tsx`)은 조립만 하고 입력·빠른 추가·고치기·나가기 확인은 `features/tasks/use*.ts`, [계획 만들기]는 `features/plan/useMakePlan.ts`.
 - `Animated.Value`는 `useState(() => new Animated.Value(..))`로 만든다(`useRef(..).current`는 린트 오류). 콜백이 최신 값을 읽어야 하면 `useLatest`(`lib/useLatest.ts`). 저장소 읽기 완료는 `useHydrated`.
 - 예외(린트 끄기)는 한 줄 이유를 적는다.
 - `apeFrames.ts`·`humanFrames.ts`는 `scripts/make-*-frames.mjs`가 만든다(직접 고치지 않고 스크립트를 다시 돌린다).

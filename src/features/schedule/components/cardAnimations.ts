@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing } from 'react-native';
 
 import { useStartEffectStore } from '../startEffectStore';
-import { DROP_DELAY_MS, DROP_FROM, USE_NATIVE_DRIVER } from './cardLayout';
+import { CARD_MIN, DROP_DELAY_MS, DROP_FROM, USE_NATIVE_DRIVER } from './cardLayout';
 
-// 계획표 카드의 애니메이션 훅들(시작 때 떨어지기, 진행률 부드럽게, 시작 성공 전환, 내용 밀려 들어오기).
+// 계획표 카드의 애니메이션 훅들(시작 때 떨어지기, 진행률 부드럽게, 시작 성공 전환, 내용 밀려 들어오기, ▶ 숨쉬기, 카드 키).
 
 export const useStartDrop = () => {
   const [armed] = useState(() => useStartEffectStore.getState().armed);
@@ -122,3 +122,46 @@ export const useEnterOnChange = (key: string) => {
   };
 };
 
+// 시작 마감이 줄어드는 5분 동안에만 ▶가 숨 쉬듯 옅어졌다 돌아온다(지금 눌러야 한다는 뜻).
+export const usePulse = (pending: boolean) => {
+  const [pulse] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (!pending) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 0.6, duration: 1000, easing: Easing.inOut(Easing.sin), useNativeDriver: USE_NATIVE_DRIVER }),
+        Animated.timing(pulse, { toValue: 1, duration: 1000, easing: Easing.inOut(Easing.sin), useNativeDriver: USE_NATIVE_DRIVER }),
+      ]),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+      pulse.setValue(1);
+    };
+  }, [pending, pulse]);
+  return pulse;
+};
+
+// 누를 때가 된 카드는 누를 곳이 넓게 키가 크고(readyHeight), 시작을 누르면 원래 크기(CARD_MIN)로 줄어들며 시작한 카드가 된다(사용자 요청).
+// 처음 그릴 때는 바로 그 크기이고, 이후 바뀔 때만 움직인다. 키(minHeight)는 JS 구동이라 변형(네이티브)을 쓰는 바깥 View와 나눠 둔다.
+export const useCardGrow = (ready: boolean, readyHeight: number) => {
+  const [cardMin] = useState(() => new Animated.Value(ready ? readyHeight : CARD_MIN));
+  const sizeMounted = useRef(false);
+  useEffect(() => {
+    if (!sizeMounted.current) {
+      sizeMounted.current = true;
+      return;
+    }
+    // 줄어들기는 유인원이 날아갈 자리를 재는 시간(measureInWindow)을 주려고 살짝 늦게 시작한다.
+    const animation = Animated.timing(cardMin, {
+      toValue: ready ? readyHeight : CARD_MIN,
+      duration: ready ? 450 : 560,
+      delay: ready ? 0 : 90,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [ready, readyHeight, cardMin]);
+  return cardMin;
+};
