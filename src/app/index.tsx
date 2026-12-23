@@ -1,5 +1,5 @@
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { AppState, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AppHeader, Button, Screen } from '@/components/ui';
@@ -13,7 +13,7 @@ import { rebuildsLeft } from '@/features/schedule/carryOver';
 import { TimeRangeCard, type TimeSide } from '@/features/schedule/components/TimeRangeCard';
 import { TimeWheels } from '@/features/schedule/components/TimeWheels';
 import { WHEEL_ROW } from '@/features/schedule/components/WheelColumn';
-import { refreshStaleDraft } from '@/features/schedule/draftStore';
+import { refreshStaleDraft, useDraftStore } from '@/features/schedule/draftStore';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { MAX_REBUILDS_PER_DAY } from '@/features/schedule/types';
 import { t, useLanguage } from '@/i18n';
@@ -52,10 +52,41 @@ const TimeStep = () => {
   const shownEnd = side === 'end' && turning !== null ? turning : endMin;
   const available = shownEnd - shownStart;
 
-  const selectSide = (next: TimeSide) => {
-    setTurning(null);
-    setSide(next);
+  // 휠이 구르는 중에 [다음]이나 시작·종료를 누르면, 멈춰서 값이 정해진 뒤에 한다.
+  // (구르는 중의 값으로 넘어가면 맞는 시간인데도 막히거나 다른 시각이 저장된다.)
+  const rolling = useRef(false);
+  const waiting = useRef<(() => void) | null>(null);
+  const whenStill = (action: () => void) => {
+    if (rolling.current) waiting.current = action;
+    else action();
   };
+  const onRollingChange = (moving: boolean) => {
+    rolling.current = moving;
+    if (moving) return;
+    const action = waiting.current;
+    waiting.current = null;
+    action?.();
+  };
+  // 휠을 다시 만지면 앞서 누른 것은 없던 일로 한다.
+  const onTouchingChange = (next: boolean) => {
+    if (next) waiting.current = null;
+    setTouching(next);
+  };
+  // 기다리는 사이 다른 화면으로 가면 [다음]이 뒤늦게 눌리지 않게 비운다.
+  useFocusEffect(
+    useCallback(() => {
+      rolling.current = false;
+      return () => {
+        waiting.current = null;
+      };
+    }, []),
+  );
+
+  const selectSide = (next: TimeSide) =>
+    whenStill(() => {
+      setTurning(null);
+      setSide(next);
+    });
   const saveTime = (minuteOfDay: number) => {
     setTurning(null);
     if (side === 'start') setDraft({ startMin: Math.max(minuteOfDay, minuteOfDayOf(new Date())), endMin });
@@ -99,13 +130,15 @@ const TimeStep = () => {
       return;
     }
     // 지금 시각으로 맞춘 시작을 저장해 두고 넘어간다(그 사이 시작 시각이 지났으면 지금으로).
-    const from = Math.max(shownStart, minuteOfDayOf(new Date()));
-    if (shownEnd <= from) {
+    // 휠이 막 멈춘 직후에도 불리므로 화면 값이 아니라 저장된 값을 읽는다.
+    const draft = useDraftStore.getState();
+    const from = Math.max(draft.startMin, minuteOfDayOf(new Date()));
+    if (draft.endMin <= from) {
       showConfirm(t('time.checkTitle'), t('time.checkBody'), [{ text: t('common.ok') }]);
       return;
     }
     setTurning(null);
-    setDraft({ startMin: from, endMin: shownEnd });
+    setDraft({ startMin: from, endMin: draft.endMin });
     router.navigate('/tasks');
   };
 
@@ -143,11 +176,11 @@ const TimeStep = () => {
         <View style={styles.space} />
         <TimeRangeCard startMin={shownStart} endMin={shownEnd} side={side} onSelect={selectSide} />
         <View style={styles.wheels}>
-          <TimeWheels value={side === 'start' ? startMin : endMin} onChange={saveTime} onPreview={setTurning} rows={rows} onTouchingChange={setTouching} />
+          <TimeWheels value={side === 'start' ? startMin : endMin} onChange={saveTime} onPreview={setTurning} rows={rows} onTouchingChange={onTouchingChange} onRollingChange={onRollingChange} />
         </View>
         <EventHero />
       </ScrollView>
-      <Button label={t('common.next')} onPress={goNext} style={styles.next} />
+      <Button label={t('common.next')} onPress={() => whenStill(goNext)} style={styles.next} />
     </Screen>
   );
 };

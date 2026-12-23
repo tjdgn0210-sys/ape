@@ -53,6 +53,9 @@ export const pastRowsOf = (plan: Plan, state: NowState, nowSec: number, rest: bo
   return [...carried, ...settled].sort((a, b) => (a.startMin ?? -1) - (b.startMin ?? -1));
 };
 
+// [계획 바꾸기] 줄을 보일지. 할 일이 다 끝났으면 [+ 할 일 추가]와 하는 일이 같아서 숨기고, 추가할 자리가 없을 때만 남긴다.
+export const showsReplace = (state: NowState, canAdd: boolean) => state.kind !== 'finished' || !canAdd;
+
 export type HeaderLine = { text: string | null; tone: 'secondary' | 'danger' };
 
 // 제목 아래 한 줄: 오늘이 실패로 정해졌으면 그 말부터, 아니면 연속 기록(달력과 같은 값). 둘 다 없으면 null.

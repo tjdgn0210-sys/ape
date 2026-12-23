@@ -2,7 +2,7 @@
   "expo": {
     "name": "못지키면 유인원",
     "slug": "mot-jikimyeon-yuinwon",
-    "version": "1.1.13",
+    "version": "1.1.14",
     "scheme": "yuinwon",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -15,7 +15,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.yuinwon.app",
-      "buildNumber": "12",
+      "buildNumber": "13",
       "icon": "./assets/app/icon-ios.png",
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
@@ -28,7 +28,7 @@
     "android": {
       "predictiveBackGestureEnabled": false,
       "package": "com.yuinwon.app",
-      "versionCode": 111,
+      "versionCode": 112,
       "adaptiveIcon": {
         "foregroundImage": "./assets/app/adaptive-foreground.png",
         "monochromeImage": "./assets/app/monochrome.png",

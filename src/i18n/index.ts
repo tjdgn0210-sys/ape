@@ -10,10 +10,10 @@ import { zhHans } from './zhHans';
 
 export type { MessageKey } from './ko';
 
-// 지원하는 언어. 한국어가 기본(지원하지 않는 기기 언어일 때 쓰는 값)이다.
+// 지원하는 언어. 지원하지 않는 기기 언어면 영어로 보여 준다(사용자 결정).
 export type Language = 'ko' | 'en' | 'ja' | 'zh-Hans';
 export const LANGUAGES: readonly Language[] = ['ko', 'en', 'ja', 'zh-Hans'];
-export const FALLBACK_LANGUAGE: Language = 'ko';
+export const FALLBACK_LANGUAGE: Language = 'en';
 
 // 언어 이름은 그 언어로 쓴다(어느 언어로 보고 있어도 자기 언어를 찾을 수 있게).
 export const LANGUAGE_NAME: Record<Language, string> = {
@@ -25,8 +25,8 @@ export const LANGUAGE_NAME: Record<Language, string> = {
 
 const MESSAGES: Record<Language, Messages> = { ko, en, ja, 'zh-Hans': zhHans };
 
-// 기기 언어 → 지원 언어. 기기의 첫 번째(대표) 언어만 본다. 지원하지 않으면 한국어.
-// 중국어는 간체(Hans)만 지원한다: 번체(Hant)·대만·홍콩·마카오는 지원하지 않는 언어로 보고 한국어로 둔다.
+// 기기 언어 → 지원 언어. 기기의 첫 번째(대표) 언어만 본다. 지원하지 않으면 영어.
+// 중국어는 간체(Hans)만 지원한다: 번체(Hant)·대만·홍콩·마카오는 지원하지 않는 언어로 보고 영어로 둔다.
 export const matchLanguage = (locale: { languageCode: string | null; languageScriptCode: string | null; regionCode: string | null } | undefined): Language => {
   const code = locale?.languageCode?.toLowerCase();
   if (code === 'ko') return 'ko';

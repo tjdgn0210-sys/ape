@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui';
 import { t } from '@/i18n';
 import { formatClock12, formatClockLabel } from '@/lib/time';
-import { useColors } from '@/theme';
+import { scaledTypography, useColors, useFontScale } from '@/theme';
 
 export type TimeSide = 'start' | 'end';
 
@@ -20,10 +20,12 @@ type TimeBlockProps = {
 
 const TimeBlock = ({ label, minuteOfDay, selected, invalid, right = false, onPress }: TimeBlockProps) => {
   const colors = useColors();
+  const scale = useFontScale();
   const { period, text, periodAfter } = formatClock12(minuteOfDay);
   const tone = invalid ? 'danger' : selected ? 'ink' : 'textTertiary';
+  // 안드로이드는 안에 든 작은 글자의 줄 높이를 한 줄 전체에 써서 큰 숫자 윗부분이 잘린다. 숫자와 같은 줄 높이를 준다.
   const periodText = (
-    <AppText variant="body" color={tone}>
+    <AppText variant="body" color={tone} style={{ lineHeight: scaledTypography('numberMedium', scale).lineHeight }}>
       {periodAfter ? ` ${period}` : `${period} `}
     </AppText>
   );

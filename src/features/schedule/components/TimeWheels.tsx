@@ -17,6 +17,8 @@ type TimeWheelsProps = {
   // 보이는 줄 수(홀수)
   rows?: number;
   onTouchingChange?: (touching: boolean) => void;
+  // 휠 세 개 중 하나라도 구르면 true, 모두 멈추고 값을 알린 뒤 false
+  onRollingChange?: (rolling: boolean) => void;
 };
 
 type Parts = { period: number; hour: number; minute: number };
@@ -34,7 +36,7 @@ const join = ({ period, hour, minute }: Parts) => ((hour % 12) + period * 12) * 
 const COLUMN_MAX = 96;
 
 // 시각 고르기는 앱 전체에 이 모양뿐: [오전/오후] [시 1~12] [분 00~59] 휠 세 개. 영어는 "2:30 PM"처럼 오전/오후가 끝에 온다.
-export const TimeWheels = ({ value, onChange, onPreview, rows, onTouchingChange }: TimeWheelsProps) => {
+export const TimeWheels = ({ value, onChange, onPreview, rows, onTouchingChange, onRollingChange }: TimeWheelsProps) => {
   const language = useLanguage();
   const { width } = useWindowDimensions();
   const column = Math.min(COLUMN_MAX, Math.floor((width - layout.screenMargin * 2) / 3));
@@ -63,6 +65,15 @@ export const TimeWheels = ({ value, onChange, onPreview, rows, onTouchingChange 
   };
   const preview = (part: Partial<Parts>) => onPreview?.(join({ ...split(latest.current), ...part }));
 
+  const rolling = useRef(new Set<keyof Parts>());
+  const roll = (part: keyof Parts, moving: boolean) => {
+    const before = rolling.current.size > 0;
+    if (moving) rolling.current.add(part);
+    else rolling.current.delete(part);
+    const after = rolling.current.size > 0;
+    if (before !== after) onRollingChange?.(after);
+  };
+
   const shared = { width: column, rows, onTouchingChange };
   const period = (
     <WheelColumn
@@ -74,6 +85,7 @@ export const TimeWheels = ({ value, onChange, onPreview, rows, onTouchingChange 
       accessibilityLabel={t('time.periodA11y')}
       onChange={(next) => pick({ period: next })}
       onPreview={(next) => preview({ period: next })}
+      onRollingChange={(moving) => roll('period', moving)}
     />
   );
   const periodLast = formatClock12(value).periodAfter;
@@ -89,6 +101,7 @@ export const TimeWheels = ({ value, onChange, onPreview, rows, onTouchingChange 
         accessibilityLabel={t('time.hourA11y')}
         onChange={(next) => pick({ hour: next })}
         onPreview={(next) => preview({ hour: next })}
+        onRollingChange={(moving) => roll('hour', moving)}
       />
       <WheelColumn
         key="minute"
@@ -98,6 +111,7 @@ export const TimeWheels = ({ value, onChange, onPreview, rows, onTouchingChange 
         accessibilityLabel={t('time.minuteA11y')}
         onChange={(next) => pick({ minute: next })}
         onPreview={(next) => preview({ minute: next })}
+        onRollingChange={(moving) => roll('minute', moving)}
       />
       {periodLast ? period : null}
     </View>

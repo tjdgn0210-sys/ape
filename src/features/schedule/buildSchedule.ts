@@ -41,6 +41,10 @@ export const AUTO_MIN_BREAK = 5;
 // 비율은 Estimate. 남는 시간이 같아도 정한 시간(시작~종료)이 다르면 쉬는 시간이 달라진다.
 export const STYLE_SHARE: Record<ScheduleStyle, number> = { focus: 0.25, balanced: 0.6, relaxed: 1 };
 
+// 쉬는 시간 하나의 상한(사용자 결정: 보통은 한 번에 최대 30분). 할 일이 적고 시간이 많으면 몇 시간씩 쉬게 되던 것을 막는다.
+// 빠르게는 보통보다 늦게 끝나지 않게 15분(Estimate). 여유는 종료 시각에 딱 끝나야 해서 상한이 없다.
+export const STYLE_MAX_BREAK: Record<ScheduleStyle, number> = { focus: 15, balanced: 30, relaxed: Infinity };
+
 const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 
 // 자동 쉬는 시간: 스타일만큼의 쉬는 시간 예산을 사이마다 나눈다.
@@ -76,7 +80,7 @@ const fitBreaks = (included: readonly Task[], available: number, style: Schedule
       breaks[breaks.indexOf(longest)] = longest + rest;
     }
   }
-  return breaks;
+  return breaks.map((minutes) => Math.min(minutes, STYLE_MAX_BREAK[style]));
 };
 
 // 규칙
@@ -84,7 +88,7 @@ const fitBreaks = (included: readonly Task[], available: number, style: Schedule
 // 2. 할 일 사이에만 휴식을 넣는다. 첫 할 일 앞, 마지막 할 일 뒤에는 넣지 않는다.
 // 3. 쓸 수 있는 시간보다 길면 중요도가 낮은 일부터(같으면 나중에 입력한 일부터) 하나씩 빼서 들어가게 한다(사용자 요청).
 //    다 들어간 뒤 남는 시간에 들어가는 뺀 일(짧은 일)은 중요도 높은 순으로 다시 넣는다. 사이 쉬는 시간은 가장 짧은 값으로 계산.
-// 4. 쉬는 시간이 "자동"이면 남는 시간 중 스타일 비율만큼을 쉬는 시간으로 쓰고, 앞 할 일 길이에 비례해 나눈다.
+// 4. 쉬는 시간이 "자동"이면 남는 시간 중 스타일 비율만큼을 쉬는 시간으로 쓰고, 앞 할 일 길이에 비례해 나눈다(스타일마다 상한 있음).
 export const buildSchedule = ({ tasks, startMin, endMin, breaks }: BuildInput): BuildResult => {
   const sorted = orderByImportance(tasks);
 

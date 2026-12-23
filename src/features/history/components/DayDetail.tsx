@@ -24,6 +24,8 @@ type DayDetailProps = {
   skipped: boolean;
   // 지금(하루 중 초). 오늘 할 일 중 아직 시작할 때가 안 된 것을 가려낸다.
   nowSec: number;
+  // 이번 달이 5번 실패로 끝남(새 계획을 만들 수 없다)
+  ended: boolean;
 };
 
 // done = 제때 시작함, missed = 시작하지 못함, waiting = 오늘 할 일인데 아직 시작 마감 전
@@ -55,13 +57,13 @@ const TaskLine = ({ task, state }: { task: DayTask; state: TaskState }) => {
 };
 
 // 그날에 대한 설명은 많아야 한 줄이다. 할 일 목록만으로 알 수 있는 날은 아무 말도 하지 않는다.
-const noteOf = ({ dateKey, todayKey, record, tasks, pending, skipped }: DayDetailProps, rest: boolean): string | null => {
+const noteOf = ({ dateKey, todayKey, record, tasks, pending, skipped, ended }: DayDetailProps, rest: boolean): string | null => {
   if (record?.forgivenOn !== undefined) return t('day.forgiven');
   if (pending) return t('day.pending');
   // 쉬는 날: 앱을 쓰기 전의 쉬는 날(기록 없음)에는 지킨 날이라고 하지 않는다.
   if (record?.holiday === true || (rest && dateKey >= todayKey)) return isAllDone(tasks) ? null : t('holiday.detail');
   if (tasks.length > 0 || dateKey > todayKey) return null;
-  if (dateKey === todayKey) return t('day.noPlanYet');
+  if (dateKey === todayKey) return t(ended ? 'ended.title' : 'day.noPlanYet');
   return skipped ? t('day.skipped') : t('day.noRecord');
 };
 

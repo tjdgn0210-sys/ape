@@ -29,6 +29,8 @@ type WheelColumnProps = {
   rows?: number;
   // 휠을 만지는 동안 true, 놓으면 false. 바깥 화면이 같이 스크롤되지 않게 바깥에서 잠그는 데 쓴다.
   onTouchingChange?: (touching: boolean) => void;
+  // 휠이 구르기 시작하면 true, 멈춰서 값을 알린 뒤 false. 멈추기 전의 값으로 다음 일을 하지 않게 바깥에서 기다리는 데 쓴다.
+  onRollingChange?: (rolling: boolean) => void;
 };
 
 type RowProps = { label: string; distance: number; top: number };
@@ -53,6 +55,7 @@ export const WheelColumn = ({
   accessibilityLabel,
   rows: visibleRows = WHEEL_VISIBLE_ROWS,
   onTouchingChange,
+  onRollingChange,
 }: WheelColumnProps) => {
   const count = items.length;
   const valueIndex = Math.max(0, items.findIndex((item) => item.key === value));
@@ -72,6 +75,7 @@ export const WheelColumn = ({
   const [settled, setSettled] = useState(0);
   const latestChange = useLatest(onChange);
   const latestPreview = useLatest(onPreview);
+  const latestRolling = useLatest(onRollingChange);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -115,15 +119,17 @@ export const WheelColumn = ({
       if (moved.current && item !== undefined) latestChange.current(item.key);
       moved.current = false;
       setSettled((times) => times + 1);
+      latestRolling.current?.(false);
     },
-    [base, count, items, latestChange, loop, show, total],
+    [base, count, items, latestChange, latestRolling, loop, show, total],
   );
   const settleSoon = useCallback(
     (y: number) => {
       if (timer.current !== null) clearTimeout(timer.current);
+      else latestRolling.current?.(true);
       timer.current = setTimeout(() => settle(y), SETTLE_MS);
     },
-    [settle],
+    [latestRolling, settle],
   );
 
   // 만지는 동안은 바로 알리고, 놓은 뒤에는 잠깐 있다가 푼다(드래그가 시작되거나 손가락이 떨어졌다 붙는 사이에 풀리지 않게).

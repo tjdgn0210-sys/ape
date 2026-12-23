@@ -60,11 +60,20 @@ describe('buildSchedule', () => {
     expect(run('relaxed').at(-1)?.endMin).toBe(840);
     expect(run('focus').at(-1)?.endMin).toBeLessThan(run('balanced').at(-1)?.endMin ?? 0);
     expect(run('balanced').at(-1)?.endMin).toBeLessThan(840);
-    // 문서의 예시: 60·30·15분을 4시간에 → 집중 [20, 10], 균형 [55, 25], 여유 [90, 45]
+    // 문서의 예시: 60·30·15분을 4시간에 → 집중 [20, 10], 균형 [55, 25], 여유 [90, 45]. 상한(집중 15분, 균형 30분)을 넘는 것은 줄인다.
     const gaps = (style: 'focus' | 'balanced' | 'relaxed') => run(style).flatMap((i) => (i.kind === 'break' ? [i.endMin - i.startMin] : []));
-    expect(gaps('focus')).toEqual([20, 10]);
-    expect(gaps('balanced')).toEqual([55, 25]);
+    expect(gaps('focus')).toEqual([15, 10]);
+    expect(gaps('balanced')).toEqual([30, 25]);
     expect(gaps('relaxed')).toEqual([90, 45]);
+  });
+
+  it('할 일이 적고 시간이 많아도 빠르게는 15분, 보통은 30분까지만 쉰다', () => {
+    const tasks = [task('1', 30), task('2', 30)];
+    for (const hours of [4, 8, 12]) {
+      const secondStart = (style: 'focus' | 'balanced' | 'relaxed') =>
+        buildSchedule({ tasks, startMin: 600, endMin: 600 + hours * 60, breaks: { kind: 'auto', style } }).items.at(-1)?.startMin;
+      expect([hours, secondStart('focus'), secondStart('balanced'), secondStart('relaxed')]).toEqual([hours, 645, 660, 570 + hours * 60]);
+    }
   });
 
   it('자동 쉬는 시간은 사이마다 최소 5분', () => {

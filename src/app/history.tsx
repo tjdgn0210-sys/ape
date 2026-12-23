@@ -142,6 +142,7 @@ const HistoryScreen = () => {
             pending={selectedKey === pendingKey}
             skipped={isSkipped(selectedKey)}
             nowSec={nowSec}
+            ended={isThisMonth && isEnded(failures)}
           />
         </View>
         {nextRest === null ? null : (

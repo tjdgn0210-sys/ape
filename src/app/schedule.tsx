@@ -20,7 +20,7 @@ import { TimelineRow } from '@/features/schedule/components/TimelineRow';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { usePrefsStore } from '@/features/schedule/prefsStore';
 import { resolveNow, upcomingItems } from '@/features/schedule/resolveNow';
-import { headerLineOf, pastRowsOf } from '@/features/schedule/scheduleView';
+import { headerLineOf, pastRowsOf, showsReplace } from '@/features/schedule/scheduleView';
 import { useNow } from '@/features/schedule/useNow';
 import { dateKeyOf, secondOfDayOf } from '@/lib/time';
 import { useHydrated } from '@/lib/useHydrated';
@@ -124,7 +124,7 @@ const ScheduleScreen = () => {
           <View style={specialDayLine(todayKey) == null ? undefined : styles.lastText}>
             <ExcludedNotice titles={plan.excludedTitles} />
             {/* 하루에 바꿀 수 있는 횟수를 다 썼으면 버튼 대신 그 말을 보여 준다. */}
-            {rebuildsLeft(plan, todayKey) > 0 ? (
+            {!showsReplace(state, canAdd) ? null : rebuildsLeft(plan, todayKey) > 0 ? (
               <ActionRow label={t('break.replace')} onPress={() => router.navigate('/?edit=1')} />
             ) : (
               <AppText variant="subtitle" color="textTertiary" style={styles.limit}>

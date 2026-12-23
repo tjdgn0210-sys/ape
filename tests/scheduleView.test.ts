@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { streakLabelOf } from '@/features/history/streak';
 import type { Records } from '@/features/history/types';
 import { resolveNow } from '@/features/schedule/resolveNow';
-import { headerLineOf, pastRowsOf } from '@/features/schedule/scheduleView';
+import { headerLineOf, pastRowsOf, showsReplace } from '@/features/schedule/scheduleView';
 import type { Plan } from '@/features/schedule/types';
 
 import { breakItem, planOf, sec, taskItem } from './helpers';
@@ -35,6 +35,15 @@ describe('pastRowsOf — 지난 일정', () => {
     const plan = planOf(items, { lateStartedAt: { a: sec('10:08') }, carried: [missedBefore] });
     expect(past(plan, '11:15').map((row) => row.mark)).toEqual(['missed', 'late', 'missed']);
     expect(past(plan, '11:15', true).map((row) => row.mark)).toEqual([null, null, null]);
+  });
+});
+
+describe('showsReplace — [계획 바꾸기] 줄', () => {
+  it('할 일이 다 끝났고 추가할 자리가 있으면 숨긴다', () => {
+    const at = (clock: string) => resolveNow(items, new Set(), sec(clock));
+    expect(showsReplace(at('11:00'), true)).toBe(true);
+    expect(showsReplace(at('11:55'), true)).toBe(false);
+    expect(showsReplace(at('11:55'), false)).toBe(true);
   });
 });
 

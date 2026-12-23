@@ -108,8 +108,8 @@ describe('createPlan: [계획 만들기]·[계획 바꾸기]', () => {
 describe('breakChoicesOf: 쉬는 시간 시트의 네 줄', () => {
   it('빠르게 · 보통 · 여유 · 직접 순서로, 그렇게 하면 끝나는 시각을 준다', () => {
     expect(breakChoicesOf({ tasks: THREE, startMin: 600, endMin: 840, manualBreakMin: 10 })).toEqual([
-      { key: 'focus', endMin: 750, dropped: 0 },
-      { key: 'balanced', endMin: 790, dropped: 0 },
+      { key: 'focus', endMin: 745, dropped: 0 },
+      { key: 'balanced', endMin: 775, dropped: 0 },
       { key: 'relaxed', endMin: 840, dropped: 0 },
       { key: 'manual', endMin: 740, dropped: 0 },
     ]);
