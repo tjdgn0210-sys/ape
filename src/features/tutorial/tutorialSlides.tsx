@@ -8,6 +8,7 @@ import { StageIcon } from '@/features/history/components/StageIcon';
 import { STAGE_ICON_HEIGHT, imageSizeForInkHeight } from '@/features/history/stages';
 import { APE_HEIGHT, APE_WIDTH, CARD_PADDING_BOTTOM, CARD_PADDING_X, CARD_RADIUS, PLAY_SIZE, USE_NATIVE_DRIVER } from '@/features/schedule/components/cardLayout';
 import { RunningApe } from '@/features/schedule/components/RunningApe';
+import { useReduceMotion } from '@/lib/reduceMotion';
 import { useColors } from '@/theme';
 
 // 1. 시작 — 계획표의 큰 카드(CurrentCard)와 같은 모양·크기: 제목, 가운데 흰 ▶ 원, 이름표 위·타이머 아래, 유인원이 선 바.
@@ -15,7 +16,9 @@ import { useColors } from '@/theme';
 const StartSlide = () => {
   const colors = useColors();
   const [ring] = useState(() => new Animated.Value(0));
+  const reduce = useReduceMotion();
   useEffect(() => {
+    if (reduce) return;
     const wave = Animated.loop(
       Animated.sequence([
         Animated.delay(600),
@@ -24,8 +27,11 @@ const StartSlide = () => {
       ]),
     );
     wave.start();
-    return () => wave.stop();
-  }, [ring]);
+    return () => {
+      wave.stop();
+      ring.setValue(0);
+    };
+  }, [reduce, ring]);
   return (
     <View style={[styles.card, { backgroundColor: colors.cardBg }]}>
       <AppText variant="cardTitle" color="onCard" numberOfLines={1}>

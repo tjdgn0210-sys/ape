@@ -19,6 +19,7 @@ import { nextRestDay } from '@/features/holidays/holidays';
 import { MainTabs } from '@/features/navigation/MainTabs';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { useNow } from '@/features/schedule/useNow';
+import { isReduceMotion } from '@/lib/reduceMotion';
 import { dateKeyOf, secondOfDayOf } from '@/lib/time';
 import { layout } from '@/theme';
 
@@ -73,7 +74,7 @@ const HistoryScreen = () => {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const goToday = () => {
     setSelectedKey(todayKey);
-    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    scrollRef.current?.scrollTo({ y: 0, animated: !isReduceMotion() });
   };
 
   // 오늘 시작 시각부터 5분이 지났는데 [시작]을 못 누른 일이 있으면, 자정에 실패로 확정되기 전이라도 흐린 유인원으로 미리 보여 준다.

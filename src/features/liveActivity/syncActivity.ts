@@ -1,10 +1,12 @@
 import { t } from '@/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
-import { nextActivityAction, type ActivityView } from './activityView';
+import { ACTIVITY_RENEW_MS, nextActivityAction, type ActivityView } from './activityView';
 
 const ID_KEY = 'yuinwon.liveActivityId';
+// 표시를 띄운 시각(ms). 예전 판이 띄운 표시에는 없어서 오래된 것으로 본다.
+const STARTED_KEY = 'yuinwon.liveActivityStartedAt';
 const IMAGE_PREFIX = 'ape';
 
 // 잠금화면 카드 색: 디자인의 어두운 카드(#242424), 흰 글자, 회색 보조 글자.
@@ -44,7 +46,7 @@ const toState = (view: ActivityView, stageIndex: number) => ({
 });
 
 // 지금 떠 있는 활동(앱을 다시 켜도 이어 쓰도록 id를 저장해 둔다)
-let current: { id: string; key: string | null } | null = null;
+let current: { id: string; key: string | null; startedAtMs: number } | null = null;
 let restored = false;
 // 연달아 호출돼도 순서대로 처리한다.
 let queue: Promise<void> = Promise.resolve();
@@ -53,12 +55,17 @@ const restore = async () => {
   if (restored) return;
   restored = true;
   const id = await AsyncStorage.getItem(ID_KEY);
-  if (id !== null) current = { id, key: null };
+  if (id !== null) current = { id, key: null, startedAtMs: Number(await AsyncStorage.getItem(STARTED_KEY)) || 0 };
 };
 
-const remember = async (id: string | null) => {
-  if (id === null) await AsyncStorage.removeItem(ID_KEY);
-  else await AsyncStorage.setItem(ID_KEY, id);
+const remember = async (id: string | null, startedAtMs = 0) => {
+  if (id === null) {
+    await AsyncStorage.removeItem(ID_KEY);
+    await AsyncStorage.removeItem(STARTED_KEY);
+    return;
+  }
+  await AsyncStorage.setItem(STARTED_KEY, String(startedAtMs));
+  await AsyncStorage.setItem(ID_KEY, id);
 };
 
 const run = async (view: ActivityView | null, stageIndex: number) => {
@@ -66,10 +73,12 @@ const run = async (view: ActivityView | null, stageIndex: number) => {
   if (module === null) return;
   await restore();
 
-  const action = nextActivityAction(current?.key ?? null, current !== null, view);
+  // 새 표시는 앱이 앞에 있을 때만 띄울 수 있다.
+  const renew = current !== null && AppState.currentState === 'active' && Date.now() - current.startedAtMs >= ACTIVITY_RENEW_MS;
+  const action = nextActivityAction(current?.key ?? null, current !== null, view, renew);
   if (action === 'none') return;
 
-  if (action === 'stop') {
+  if (action === 'stop' || action === 'restart') {
     if (current !== null) {
       try {
         module.stopActivity(current.id, view === null ? { title: t('activity.noPlan') } : toState(view, stageIndex));
@@ -79,7 +88,7 @@ const run = async (view: ActivityView | null, stageIndex: number) => {
     }
     current = null;
     await remember(null);
-    return;
+    if (action === 'stop') return;
   }
 
   if (view === null) return;
@@ -88,7 +97,7 @@ const run = async (view: ActivityView | null, stageIndex: number) => {
   if (action === 'update' && current !== null) {
     try {
       module.updateActivity(current.id, state);
-      current = { id: current.id, key: view.key };
+      current = { ...current, key: view.key };
       return;
     } catch {
       // 사용자가 지웠거나 이미 끝난 활동이면 새로 시작한다.
@@ -97,8 +106,9 @@ const run = async (view: ActivityView | null, stageIndex: number) => {
   }
 
   const id = module.startActivity(state, CONFIG);
-  current = id === undefined ? null : { id, key: view.key };
-  await remember(id ?? null);
+  const startedAtMs = Date.now();
+  current = id === undefined ? null : { id, key: view.key, startedAtMs };
+  await remember(id ?? null, startedAtMs);
 };
 
 // 잠금화면 표시를 지금 계획표에 맞춘다. 켜져 있지 않거나 권한이 없어도 앱은 계속 동작한다.

@@ -1,4 +1,5 @@
 import { t } from '@/i18n';
+import { isRestDay } from '@/features/holidays/holidays';
 import { resolveNow } from '@/features/schedule/resolveNow';
 import type { Plan, PlanItem } from '@/features/schedule/types';
 import { formatClockLabel } from '@/lib/time';
@@ -39,7 +40,8 @@ export const statusViewFor = (plan: Plan | null, nowSec: number, nowMs: number, 
       // 시작 시각부터 5분: 시작 마감까지 줄어드는 시간
       if (state.status === 'pending') return { title: t('status.pending'), body, endAtMs: at(state.deadlineSec) };
       if (state.status === 'missed') return { title: t('status.missed'), body, endAtMs: at(state.endSec) };
-      if (state.status === 'late') return { title: t('status.late'), body, endAtMs: at(state.endSec) };
+      // 쉬는 날은 늦게 시작해도 지킨 날이라 앱 카드처럼 "늦게 시작"이라고 하지 않는다.
+      if (state.status === 'late' && !isRestDay(plan.dateKey)) return { title: t('status.late'), body, endAtMs: at(state.endSec) };
       return { title: t('status.working'), body, endAtMs: at(state.endSec) };
     }
     case 'break': {

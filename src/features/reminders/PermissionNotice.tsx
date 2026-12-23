@@ -6,29 +6,37 @@ import { AppState, Linking, Platform, Pressable, StyleSheet } from 'react-native
 import { AppText } from '@/components/ui';
 import { isExactAlarmOff, openExactAlarmSettings } from '@/features/statusNotification/syncStatus';
 
-type Problems = { notifOff: boolean; canAsk: boolean; alarmOff: boolean };
-const NONE: Problems = { notifOff: false, canAsk: false, alarmOff: false };
+import { NO_PROBLEMS, problemsOf, type Problems } from './permissionProblems';
+import { REMINDER_CHANNEL_ID } from './reminders';
+
 
 // 권한 창이 떴다면 사람이 이보다 빨리 답할 수 없다(Estimate).
 const NO_DIALOG_MS = 600;
 
+// 안드로이드 설정에서 "일정 알림" 채널만 꺼 두었는지. 아직 채널을 만들지 않았으면(null) 꺼진 것이 아니다.
+const isReminderChannelOff = async () => {
+  const channel = await Notifications.getNotificationChannelAsync(REMINDER_CHANNEL_ID);
+  // eslint-disable-next-line import/namespace -- 린트 플러그인이 expo-notifications의 내보내기를 찾지 못하는 오탐이다.
+  return channel?.importance === Notifications.AndroidImportance.NONE;
+};
+
 const readProblems = async (): Promise<Problems> => {
-  if (Platform.OS === 'web') return NONE;
+  if (Platform.OS === 'web') return NO_PROBLEMS;
   try {
     const permission = await Notifications.getPermissionsAsync();
-    const alarmOff = Platform.OS === 'android' ? await isExactAlarmOff() : false;
-    return { notifOff: !permission.granted, canAsk: permission.canAskAgain, alarmOff };
+    const [channelOff, alarmOff] = Platform.OS === 'android' ? await Promise.all([isReminderChannelOff(), isExactAlarmOff()]) : [false, false];
+    return problemsOf({ granted: permission.granted, canAskAgain: permission.canAskAgain, channelOff, alarmOff });
   } catch {
-    return NONE;
+    return NO_PROBLEMS;
   }
 };
 
-// 알림이 꺼져 있거나(권한 거부) 안드로이드 "알람 및 리마인더"가 꺼져 있으면 한 줄로 알리고, 누르면 켜는 곳으로 보낸다.
+// 알림이 꺼져 있거나(권한 거부, 안드로이드 "일정 알림" 채널 끔) 안드로이드 "알람 및 리마인더"가 꺼져 있으면 한 줄로 알리고, 누르면 켜는 곳으로 보낸다.
 // 시작 시한이 5분뿐인 앱이라 알림이 안 오면 이유도 모른 채 실패가 쌓이기 때문이다. 다른 앱에 갔다 돌아오면 다시 확인한다.
 // 줄은 한 번에 하나만: 알림이 꺼져 있으면 그것부터. 켜고 나면 다음 문제가 보인다.
 export const PermissionNotice = () => {
   useLanguage();
-  const [problems, setProblems] = useState<Problems>(NONE);
+  const [problems, setProblems] = useState<Problems>(NO_PROBLEMS);
 
   const refresh = useCallback(() => {
     void readProblems().then(setProblems);

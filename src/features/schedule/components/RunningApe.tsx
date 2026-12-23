@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
+import { useReduceMotion } from '@/lib/reduceMotion';
 import { useLatest } from '@/lib/useLatest';
 
 import { gaitParams } from '../apePose';
@@ -34,7 +35,9 @@ const setIndexFor = (u: number) => {
 };
 
 // 걷는 유인원. 세기가 오르면 걸음이 빨라지고 어느 지점부터 통통 튀며 뛴다(그림에 구워져 있다).
-export const RunningApe = ({ effort, moving, color, width }: RunningApeProps) => {
+// 기기의 "동작 줄이기"가 켜져 있으면 늘 서 있는다.
+export const RunningApe = ({ effort, moving: wantsMoving, color, width }: RunningApeProps) => {
+  const moving = !useReduceMotion() && wantsMoving;
   // 보여 줄 그림 번호(묶음 안 순서). 서 있을 때는 원래 아이콘 그대로의 쉬는 자세 칸이다.
   const [index, setIndex] = useState<number>(restIndex);
   const target = useLatest(effort);

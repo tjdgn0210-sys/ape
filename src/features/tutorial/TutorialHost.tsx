@@ -19,6 +19,7 @@ import { AppText, Button } from '@/components/ui';
 import { useIntroStore } from '@/features/intro/introStore';
 import { USE_NATIVE_DRIVER } from '@/features/schedule/components/cardLayout';
 import { useSettingsStore } from '@/features/settings/settingsStore';
+import { useReduceMotion } from '@/lib/reduceMotion';
 import { useHydrated } from '@/lib/useHydrated';
 import { keepWordsOnWeb, layout, useColors } from '@/theme';
 
@@ -28,6 +29,7 @@ import { SLIDES } from './tutorialSlides';
 // (시간·할 일·쉬는 시간은 그 화면에서 바로 보이므로 설명하지 않는다.)
 // 옆으로 밀거나 [다음]으로 넘긴다. 첫 화면(걷는 유인원)이 끝난 뒤에 뜨고, 설정에서 다시 볼 수 있다.
 const ENTER_MS = 380; // 안내가 떠오르는 시간
+const NEXT_LOCK_MS = 500; // [다음]을 누른 뒤 다음 누름을 받기까지(Estimate)
 const EXIT_MS = 420; // 끝낼 때 사라지는 시간(살짝만)
 // 넓은 화면에서는 앱과 같은 폭으로 가운데에 둔다(_layout의 MAX_APP_WIDTH와 같은 값).
 const MAX_WIDTH = 520;
@@ -42,6 +44,8 @@ const Tutorial = () => {
   const pager = useRef<ScrollViewInstance>(null);
   const [index, setIndex] = useState(0);
   const last = index === LAST;
+  // "동작 줄이기"면 옆으로 밀지 않고 바로 다음 장을 보인다.
+  const reduce = useReduceMotion();
 
   // 보일 때 살짝 떠오르고, 끝낼 때 앞으로 살짝 다가오며 사라진다(사용자 요청: 너무 딱딱함).
   const [appear] = useState(() => new Animated.Value(0)); // 0 → 1 보이는 정도
@@ -56,7 +60,18 @@ const Tutorial = () => {
   };
 
   // 지금 몇 장째인지는 실제로 밀린 거리로만 정한다. 손으로 밀든 [다음]을 누르든 같은 값이 된다.
-  const goTo = (page: number) => pager.current?.scrollTo({ x: page * width, animated: true });
+  // 넘어가는 중에 또 누르면 한 장을 건너뛰거나 마지막 장을 못 보고 끝나므로 무시한다.
+  const moving = useRef(false);
+  const pressNext = () => {
+    if (moving.current) return;
+    moving.current = true;
+    setTimeout(() => {
+      moving.current = false;
+    }, NEXT_LOCK_MS);
+    if (last) finish();
+    else goTo(index + 1);
+  };
+  const goTo = (page: number) => pager.current?.scrollTo({ x: page * width, animated: !reduce });
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) =>
     setIndex(Math.min(LAST, Math.max(0, Math.round(event.nativeEvent.contentOffset.x / width))));
 
@@ -72,7 +87,7 @@ const Tutorial = () => {
             paddingBottom: Math.max(insets.bottom + 9, 16),
             opacity: appear,
             // 사라질 때 살짝 커지며(앞으로 다가오며) 열린다. 처음 나타날 때는 반대로 살짝 큰 데서 제자리로 온다.
-            transform: [{ scale: appear.interpolate({ inputRange: [0, 1], outputRange: [1.04, 1] }) }],
+            transform: [{ scale: appear.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 1 : 1.04, 1] }) }],
           },
         ]}
       >
@@ -118,7 +133,7 @@ const Tutorial = () => {
         </ScrollView>
 
         <View style={styles.controls}>
-          <Button label={t(last ? 'tut.begin' : 'common.next')} onPress={last ? finish : () => goTo(index + 1)} />
+          <Button label={t(last ? 'tut.begin' : 'common.next')} onPress={pressNext} />
         </View>
       </Animated.View>
     </Modal>

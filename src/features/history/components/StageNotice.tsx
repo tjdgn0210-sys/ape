@@ -2,6 +2,7 @@ import { t } from '@/i18n';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
+import { useOpenWindows } from '@/lib/openWindows';
 import { keepWordsOnWeb, radii, useColors } from '@/theme';
 
 import { stageAt } from '../stages';
@@ -25,6 +26,9 @@ type StageNoticeProps = {
 // 단계가 바뀐 것을 한 번 알리는 카드(퇴화·회복이 같이 쓴다): 제목 + 이유 한 줄 + 그림 두 개 + 버튼 하나. 바깥을 누르면 닫힌다.
 export const StageNotice = ({ title, body, fromStage, toStage, action, onAction, onClose }: StageNoticeProps) => {
   const colors = useColors();
+  // 시트나 확인창을 연 채 날이 바뀌면, 그 창이 닫힌 뒤에 보여 준다(아이폰은 창 위에 창이 안 떠서 안내를 놓친다).
+  const covered = useOpenWindows((state) => state.count > 0);
+  if (covered) return null;
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>

@@ -10,6 +10,7 @@ import { useHydrated } from '@/lib/useHydrated';
 import { useLanguage } from '@/i18n';
 
 import { syncReminders } from './syncReminders';
+import { refreshTimeZone } from './timeZone';
 
 // 계획표·알림 설정·종료 상태가 바뀔 때마다(만들기, 완료 체크, 비우기 …) 알림 예약을 다시 맞춘다.
 export const useReminders = () => {
@@ -34,7 +35,10 @@ export const useReminders = () => {
     void syncReminders(plan, { ...setting, mayAsk });
     // 폰 설정에서 알림이나 "알람 및 리마인더"를 켜고 돌아오면 바로 예약한다. 이때는 권한을 다시 묻지 않는다.
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void syncReminders(plan, { ...setting, mayAsk: false });
+      if (state !== 'active') return;
+      // 그사이 시간대가 바뀌었으면 새 시간대의 시각으로 다시 예약되게 한다.
+      refreshTimeZone();
+      void syncReminders(plan, { ...setting, mayAsk: false });
     });
     return () => subscription.remove();
   }, [planReady, settingsReady, plan, enabled, minute, endedMonthKey, eveningEnabled, eveningMinute, kinds, mayAsk, language]);

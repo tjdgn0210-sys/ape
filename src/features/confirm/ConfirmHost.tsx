@@ -6,6 +6,8 @@ import { AppText, Button } from '@/components/ui';
 import { StageIcon } from '@/features/history/components/StageIcon';
 import { LAST_STAGE } from '@/features/history/evolution';
 import { imageSizeForInkHeight } from '@/features/history/stages';
+import { useCountWindow } from '@/lib/openWindows';
+import { useReduceMotion } from '@/lib/reduceMotion';
 import { radii, useColors } from '@/theme';
 
 import { useConfirmStore, type ConfirmButton, type ConfirmRequest } from './confirmStore';
@@ -23,8 +25,10 @@ export const ConfirmHost = () => {
   const colors = useColors();
   // 좁은 화면(360 미만)에서는 여백을 줄여 버튼 두 개가 나란히 들어갈 자리를 만든다(예: 일본어 "キャンセル").
   const narrow = useWindowDimensions().width < 360;
+  const reduce = useReduceMotion();
   // 닫히는 동안에도 내용이 보이도록 마지막 요청을 들고 있는다.
   const [shown, setShown] = useState<ConfirmRequest | null>(request);
+  useCountWindow(shown !== null);
   const openedAt = useRef(0);
   const [appear] = useState(() => new Animated.Value(0));
 
@@ -54,14 +58,21 @@ export const ConfirmHost = () => {
   };
   const cancel = shown.buttons.find((button) => button.style === 'cancel');
   const action = shown.buttons.find((button) => button.style !== 'cancel');
-  const scale = appear.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] });
+  // 뒤로 가기와 바깥 누르기: 그만두기 버튼을 누른 것과 같다. 버튼이 하나뿐인 안내창이면 그 버튼을 누른 것과 같다
+  // (그냥 닫기만 하면 "오늘은 더 바꿀 수 없어요" 뒤에 계획표로 돌아가지 않고 그 화면에 갇힌다).
+  const dismiss = () => {
+    const button = cancel ?? (shown.buttons.length === 1 ? action : undefined);
+    if (button !== undefined) press(button);
+  };
+  const scale = appear.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 1 : 0.94, 1] });
 
   return (
-    <Modal transparent visible animationType="none" onRequestClose={() => (cancel !== undefined ? press(cancel) : close())}>
+    <Modal transparent visible animationType="none" onRequestClose={dismiss}>
       <Animated.View style={[styles.backdrop, narrow && styles.backdropNarrow, { backgroundColor: colors.overlay, opacity: appear }]}>
-        <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={() => cancel !== undefined && press(cancel)} />
+        <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={dismiss} />
         <Animated.View
           accessibilityViewIsModal
+          onAccessibilityEscape={dismiss}
           style={[styles.card, narrow && styles.cardNarrow, { backgroundColor: colors.background, transform: [{ scale }] }]}
         >
           <StageIcon stage={LAST_STAGE} imageSize={imageSizeForInkHeight(LAST_STAGE, ICON_HEIGHT)} />

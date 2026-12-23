@@ -56,6 +56,7 @@
           "resizeMode": "contain",
           "backgroundColor": "#F5F5F5",
           "dark": {
+            "image": "./assets/app/splash-dark.png",
             "backgroundColor": "#0B0B0B"
           }
         }
@@ -71,6 +72,7 @@
       "expo-live-activity",
       "expo-status-bar",
       "expo-localization",
+      "./plugins/withDefaultAppName.js",
       [
         "expo-build-properties",
         {

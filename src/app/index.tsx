@@ -13,11 +13,12 @@ import { rebuildsLeft } from '@/features/schedule/carryOver';
 import { TimeRangeCard, type TimeSide } from '@/features/schedule/components/TimeRangeCard';
 import { TimeWheels } from '@/features/schedule/components/TimeWheels';
 import { WHEEL_ROW } from '@/features/schedule/components/WheelColumn';
-import { refreshStaleDraft, useDraftStore } from '@/features/schedule/draftStore';
+import { dropYesterdayDraft, refreshStaleDraft, useDraftStore } from '@/features/schedule/draftStore';
 import { usePlanStore } from '@/features/schedule/planStore';
+import { LATEST_END, clampEnd, isTooLateToday } from '@/features/schedule/presets';
 import { MAX_REBUILDS_PER_DAY } from '@/features/schedule/types';
 import { t, useLanguage } from '@/i18n';
-import { dateKeyOf, formatDuration, minuteOfDayOf } from '@/lib/time';
+import { dateKeyOf, formatClockLabel, formatDuration, minuteOfDayOf } from '@/lib/time';
 import { layout, useFontScale } from '@/theme';
 
 // 휠 다섯 줄 + 위 숫자가 들어가는 높이. 이보다 낮으면(320×568 등) 세 줄만 보인다.
@@ -49,8 +50,10 @@ const TimeStep = () => {
   const [turning, setTurning] = useState<number | null>(null);
   // 시작은 지금보다 이를 수 없다.
   const shownStart = side === 'start' && turning !== null ? Math.max(turning, nowMin) : startMin;
-  const shownEnd = side === 'end' && turning !== null ? turning : endMin;
+  const shownEnd = side === 'end' && turning !== null ? clampEnd(turning) : endMin;
   const available = shownEnd - shownStart;
+  // 밤 11시 50분쯤부터는 무엇을 골라도 할 일이 들어가지 않는다. 시간을 고치라고 하지 않고 그 이유를 말한다.
+  const checkText = t(isTooLateToday(nowMin) ? 'time.tooLate' : 'time.checkBody');
 
   // 휠이 구르는 중에 [다음]이나 시작·종료를 누르면, 멈춰서 값이 정해진 뒤에 한다.
   // (구르는 중의 값으로 넘어가면 맞는 시간인데도 막히거나 다른 시각이 저장된다.)
@@ -89,8 +92,18 @@ const TimeStep = () => {
     });
   const saveTime = (minuteOfDay: number) => {
     setTurning(null);
-    if (side === 'start') setDraft({ startMin: Math.max(minuteOfDay, minuteOfDayOf(new Date())), endMin });
-    else setDraft({ startMin, endMin: minuteOfDay });
+    // 이 화면을 켜 둔 채 자정이 지났으면 어제 시간부터 버린다(다른 쪽 시각이 어제 값으로 저장되지 않게).
+    dropYesterdayDraft();
+    const draft = useDraftStore.getState();
+    const from = minuteOfDayOf(new Date());
+    if (side === 'start') {
+      setDraft({ startMin: Math.max(minuteOfDay, from), endMin: draft.endMin });
+      return;
+    }
+    const end = clampEnd(minuteOfDay);
+    setDraft({ startMin: Math.max(draft.startMin, from), endMin: end });
+    // 고른 시각이 말없이 바뀌지 않게 이유를 알린다.
+    if (end !== minuteOfDay) showConfirm(t('time.latestTitle', { time: formatClockLabel(LATEST_END) }), undefined, [{ text: t('common.ok') }]);
   };
 
   // BUG-01: 화면이 보일 때·앱이 다시 앞으로 나올 때, 지난 시간(종료가 이미 지났거나 날짜가 바뀜)이면 기본값으로 다시 맞춘다.
@@ -101,7 +114,8 @@ const TimeStep = () => {
         if (state === 'active') refreshStaleDraft();
       });
       return () => subscription.remove();
-    }, []),
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면을 켜 둔 채 자정이 지나도(todayKey가 바뀌면) 다시 확인한다.
+    }, [todayKey]),
   );
 
   const backToSchedule = useCallback(() => {
@@ -131,10 +145,11 @@ const TimeStep = () => {
     }
     // 지금 시각으로 맞춘 시작을 저장해 두고 넘어간다(그 사이 시작 시각이 지났으면 지금으로).
     // 휠이 막 멈춘 직후에도 불리므로 화면 값이 아니라 저장된 값을 읽는다.
+    dropYesterdayDraft();
     const draft = useDraftStore.getState();
     const from = Math.max(draft.startMin, minuteOfDayOf(new Date()));
     if (draft.endMin <= from) {
-      showConfirm(t('time.checkTitle'), t('time.checkBody'), [{ text: t('common.ok') }]);
+      showConfirm(t('time.checkTitle'), checkText, [{ text: t('common.ok') }]);
       return;
     }
     setTurning(null);
@@ -159,7 +174,7 @@ const TimeStep = () => {
       <AppHeader
         title={t('time.stepTitle')}
         special={specialDayLine(todayKey)}
-        subtitle={available > 0 ? t('time.total', { duration: formatDuration(available) }) : t('time.checkBody')}
+        subtitle={available > 0 ? t('time.total', { duration: formatDuration(available) }) : checkText}
         subtitleTone={available > 0 ? 'secondary' : 'danger'}
         onBack={editing ? backToSchedule : undefined}
         step={{ now: 1, total: 2 }}

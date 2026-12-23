@@ -1,8 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg from 'react-native-svg';
 
+import { useReduceMotion } from '@/lib/reduceMotion';
 import { layout } from '@/theme/layout';
 
 import { specialDayOf } from './holidays';
@@ -62,6 +63,7 @@ export const EventBackdrop = () => {
   const todayKey = useTodayStore((state) => state.todayKey);
   const motif = specialDayOf(todayKey)?.motif ?? null;
   const [progress] = useState(() => new Animated.Value(0));
+  const reduce = useReduceMotion();
 
   useFocusEffect(
     useCallback(() => {
@@ -74,22 +76,16 @@ export const EventBackdrop = () => {
 
   useFocusEffect(
     useCallback(() => {
-      if (motif === null) return;
-      let active = true;
+      if (motif === null || reduce) return;
       const loop = Animated.loop(
         Animated.timing(progress, { toValue: 1, duration: LOOP_MS, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }),
       );
-      AccessibilityInfo.isReduceMotionEnabled()
-        .catch(() => false)
-        .then((reduce) => {
-          if (active && !reduce) loop.start();
-        });
+      loop.start();
       return () => {
-        active = false;
         loop.stop();
         progress.setValue(0);
       };
-    }, [motif, progress]),
+    }, [motif, reduce, progress]),
   );
 
   if (motif === null) return null;

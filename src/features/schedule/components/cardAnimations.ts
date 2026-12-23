@@ -1,20 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing } from 'react-native';
 
+import { isReduceMotion, useReduceMotion } from '@/lib/reduceMotion';
+
 import { useStartEffectStore } from '../startEffectStore';
 import { CARD_MIN, DROP_DELAY_MS, DROP_FROM, USE_NATIVE_DRIVER } from './cardLayout';
 
 // 계획표 카드의 애니메이션 훅들(시작 때 떨어지기, 진행률 부드럽게, 시작 성공 전환, 내용 밀려 들어오기, ▶ 숨쉬기, 카드 키).
+// 기기의 "동작 줄이기"가 켜져 있으면 움직이지 않고 끝 모습으로 바로 바뀐다(내용이 바뀔 때만 흐려지며 바뀐다).
 
 export const useStartDrop = () => {
-  const [armed] = useState(() => useStartEffectStore.getState().armed);
+  const [armed] = useState(() => useStartEffectStore.getState().armed && !isReduceMotion());
   // 떨어지는 동안만 카드 밖(위쪽)을 잘라 낸다. 끝나면 완료 효과의 유인원이 카드 밖으로 나갈 수 있게 푼다.
   const [clipping, setClipping] = useState(armed);
   const [fall] = useState(() => new Animated.Value(armed ? DROP_FROM : 0));
   const [thud] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
-    if (!armed) return;
+    if (!armed) {
+      // 동작 줄이기로 건너뛴 효과가 다음에 나오지 않게 끈다.
+      if (useStartEffectStore.getState().armed) useStartEffectStore.getState().disarm();
+      return;
+    }
     const animation = Animated.sequence([
       Animated.delay(DROP_DELAY_MS),
       Animated.timing(fall, {
@@ -81,6 +88,11 @@ export const useDoneTransition = (done: boolean) => {
   useEffect(() => {
     if (done === wasDone.current) return;
     wasDone.current = done;
+    if (isReduceMotion()) {
+      fill.setValue(done ? 1 : 0);
+      badge.setValue(done ? 1 : 0);
+      return;
+    }
     if (!done) {
       // 다음 일정으로 넘어갈 때 초록이 오른쪽 위로 빠르게 걷힌다.
       badge.setValue(0);
@@ -110,6 +122,7 @@ export const useDoneTransition = (done: boolean) => {
 export const useEnterOnChange = (key: string) => {
   const [enter] = useState(() => new Animated.Value(1));
   const lastKey = useRef(key);
+  const reduce = useReduceMotion();
   useEffect(() => {
     if (key === lastKey.current) return;
     lastKey.current = key;
@@ -118,15 +131,16 @@ export const useEnterOnChange = (key: string) => {
   }, [key, enter]);
   return {
     opacity: enter,
-    transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }) }],
+    transform: [{ translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : 60, 0] }) }],
   };
 };
 
 // 시작 마감이 줄어드는 5분 동안에만 ▶가 숨 쉬듯 옅어졌다 돌아온다(지금 눌러야 한다는 뜻).
 export const usePulse = (pending: boolean) => {
   const [pulse] = useState(() => new Animated.Value(1));
+  const reduce = useReduceMotion();
   useEffect(() => {
-    if (!pending) return;
+    if (!pending || reduce) return;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, { toValue: 0.6, duration: 1000, easing: Easing.inOut(Easing.sin), useNativeDriver: USE_NATIVE_DRIVER }),
@@ -138,7 +152,7 @@ export const usePulse = (pending: boolean) => {
       loop.stop();
       pulse.setValue(1);
     };
-  }, [pending, pulse]);
+  }, [pending, reduce, pulse]);
   return pulse;
 };
 
@@ -150,6 +164,10 @@ export const useCardGrow = (ready: boolean, readyHeight: number) => {
   useEffect(() => {
     if (!sizeMounted.current) {
       sizeMounted.current = true;
+      return;
+    }
+    if (isReduceMotion()) {
+      cardMin.setValue(ready ? readyHeight : CARD_MIN);
       return;
     }
     // 줄어들기는 유인원이 날아갈 자리를 재는 시간(measureInWindow)을 주려고 살짝 늦게 시작한다.

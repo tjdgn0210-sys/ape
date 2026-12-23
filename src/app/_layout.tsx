@@ -20,6 +20,7 @@ import { useStatusNotification } from '@/features/statusNotification/useStatusNo
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { IntroWalk } from '@/features/intro/IntroWalk';
 import { TutorialHost } from '@/features/tutorial/TutorialHost';
+import { useReduceMotion } from '@/lib/reduceMotion';
 import { useHydrated } from '@/lib/useHydrated';
 import { useColors } from '@/theme';
 
@@ -75,6 +76,7 @@ const RootLayout = () => {
   useLanguage();
   const theme = useSettingsStore((state) => state.theme);
   const colors = useColors();
+  const reduce = useReduceMotion();
   // 저장된 화면 모드를 읽기 전에 그리면 다크 모드 사용자에게 흰 화면이 번쩍 보인다.
   const ready = (fontsLoaded || fontError !== null) && settingsHydrated && languageHydrated;
 
@@ -105,7 +107,7 @@ const RootLayout = () => {
         screenOptions={{
           headerShown: false,
           // 단계가 넘어갈 때 옆으로 밀려 들어온다(안드로이드 기본값은 아래에서 올라오는 효과라서 지정한다).
-          animation: 'slide_from_right',
+          animation: reduce ? 'fade' : 'slide_from_right',
           contentStyle: { backgroundColor: colors.background },
         }}
       >

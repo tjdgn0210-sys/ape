@@ -9,11 +9,12 @@ import { lockedByRebuild, planningTasksOf, rebuildsLeft } from '@/features/sched
 import { useDraftStore } from '@/features/schedule/draftStore';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { usePrefsStore } from '@/features/schedule/prefsStore';
+import { isTooLateToday } from '@/features/schedule/presets';
 import { overloadOf, timeFitOf } from '@/features/schedule/timeFit';
 import { MAX_REBUILDS_PER_DAY } from '@/features/schedule/types';
 import { useTaskStore } from '@/features/tasks/taskStore';
 import { t } from '@/i18n';
-import { dateKeyOf, formatDuration, secondOfDayOf } from '@/lib/time';
+import { dateKeyOf, formatDuration, minuteOfDayOf, secondOfDayOf } from '@/lib/time';
 
 import { createPlan } from './createPlan';
 
@@ -54,6 +55,15 @@ export const useMakePlan = ({ todayKey, startMin, endMin, timeValid, breaks, com
       );
     }
   };
+  // 확인창을 띄워 둔 사이 시작 시각이 되면, 알리지 않은 일이 실패로 남는다. 누른 순간에 다시 보고 새로 생겼으면 다시 묻는다.
+  // warned = 창에서 "실패로 남아요"라고 이미 알린 할 일 id
+  const replaceOrAskAgain = (warned: ReadonlySet<string>) => {
+    const pressed = new Date();
+    const pressKey = dateKeyOf(pressed);
+    const locked = isRestDay(pressKey) ? [] : lockedByRebuild(usePlanStore.getState().plan, pressKey, secondOfDayOf(pressed));
+    if (locked.some((item) => !warned.has(item.taskId))) confirmPlan();
+    else makePlan();
+  };
   // 오늘 계획이 이미 있으면 바꿀지 한 번 묻는다. 이미 시작한 일·놓친 일의 결과는 그대로 남는다.
   const confirmPlan = () => {
     const pressed = new Date();
@@ -72,13 +82,14 @@ export const useMakePlan = ({ todayKey, startMin, endMin, timeValid, breaks, com
     // 시작 시각이 됐는데 아직 시작하지 않은 일은 바꾸면 실패로 남는다. 미리 알린다. 쉬는 날에는 놓쳐도 실패가 아니라서 그 말을 하지 않는다.
     const locked = lockedByRebuild(current, pressKey, secondOfDayOf(pressed));
     const body = isRestDay(pressKey)
-      ? t('break.replaceRestBody', { n: left - 1 })
+      ? t('break.replaceRestBody')
       : locked.length > 0
-        ? t('break.replaceLockedBody', { titles: locked.map((item) => item.title).join(', '), n: left - 1 })
-        : t('break.replaceBody', { n: left - 1 });
-    showConfirm(t('break.replaceTitle'), body, [
+        ? t('break.replaceLockedBody', { titles: locked.map((item) => item.title).join(', ') })
+        : t('break.replaceBody');
+    const after = left > 1 ? t('break.replaceLeft', { n: left - 1 }) : t('break.replaceLast');
+    showConfirm(t('break.replaceTitle'), `${body}\n${after}`, [
       { text: t('common.cancel'), style: 'cancel' },
-      { text: t('break.replaceConfirm'), style: 'destructive', onPress: makePlan },
+      { text: t('break.replaceConfirm'), style: 'destructive', onPress: () => replaceOrAskAgain(new Set(locked.map((item) => item.taskId))) },
     ]);
   };
   // REM-01: 여기서 [진행]으로 확인한 "빠지는 일"을 기억해 두고, 계획을 만들 때 같은 내용을 또 묻지 않는다.
@@ -94,7 +105,7 @@ export const useMakePlan = ({ todayKey, startMin, endMin, timeValid, breaks, com
     const list = useTaskStore.getState().tasks;
     const target = planningTasksOf(list, plan, todayKey);
     if (!timeValid) {
-      showConfirm(t('time.checkTitle'), t('time.checkBody'), [{ text: t('common.ok') }]);
+      showConfirm(t('time.checkTitle'), t(isTooLateToday(minuteOfDayOf(new Date())) ? 'time.tooLate' : 'time.checkBody'), [{ text: t('common.ok') }]);
       return;
     }
     if (target.length === 0) {

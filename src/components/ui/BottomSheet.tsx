@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useCountWindow } from '@/lib/openWindows';
+import { useReduceMotion } from '@/lib/reduceMotion';
 import { layout, radii, spacing, useColors } from '@/theme';
 
 import { AppText } from './AppText';
@@ -31,9 +33,12 @@ const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 export const BottomSheet = ({ visible, onClose, title, hint, children }: BottomSheetProps) => {
   const insets = useSafeAreaInsets();
   const colors = useColors();
+  // "동작 줄이기"면 아래에서 올라오지 않고 제자리에서 흐려지며 나타난다.
+  const reduce = useReduceMotion();
   const [progress] = useState(() => new Animated.Value(0));
   // 닫는 애니메이션이 끝날 때까지 Modal을 유지한다.
   const [mounted, setMounted] = useState(visible);
+  useCountWindow(mounted);
 
   useEffect(() => {
     if (visible) {
@@ -57,7 +62,7 @@ export const BottomSheet = ({ visible, onClose, title, hint, children }: BottomS
 
   const translateY = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [Dimensions.get('window').height, 0],
+    outputRange: [reduce ? 0 : Dimensions.get('window').height, 0],
   });
 
   return (
@@ -74,12 +79,15 @@ export const BottomSheet = ({ visible, onClose, title, hint, children }: BottomS
         </Animated.View>
         <Animated.View
           accessibilityViewIsModal
+          // 화면 읽기(VoiceOver)로는 바깥 어두운 곳을 누를 수 없어서, 두 손가락 문지르기로 닫을 수 있게 한다.
+          onAccessibilityEscape={onClose}
           style={[
             styles.sheet,
             // 디자인: 버튼 아래 여백 = 홈 인디케이터 영역 + 9pt
             {
               backgroundColor: colors.background,
               paddingBottom: Math.max(insets.bottom + 9, 16),
+              opacity: reduce ? progress : 1,
               transform: [{ translateY }],
             },
           ]}

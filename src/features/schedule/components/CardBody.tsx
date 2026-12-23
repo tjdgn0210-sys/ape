@@ -83,8 +83,8 @@ export const CardBody = ({
   return (
     <>
       <View style={styles.top}>
-        {/* 놓친 일은 무엇을 놓쳤는지가 가장 중요해서 이름을 두 줄까지 보여 준다. */}
-        <AppText variant="cardTitle" color={textColor} numberOfLines={view.action === 'late' ? 2 : 1} style={styles.title}>
+        {/* 무슨 일인지가 가장 중요해서 긴 이름은 두 줄까지 보여 준다. */}
+        <AppText variant="cardTitle" color={textColor} numberOfLines={2} style={styles.title}>
           {view.title}
         </AppText>
         {started ? (
@@ -179,7 +179,8 @@ const TITLE_LINE = 34;
 
 const styles = StyleSheet.create({
   top: { minHeight: TITLE_LINE, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { flexShrink: 1 },
+  // minWidth: 웹에서 긴 영어 단어가 옆의 [지금 시작]을 카드 밖으로 밀지 않게 한다.
+  title: { flexShrink: 1, minWidth: 0 },
   checkBadge: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   topText: { marginLeft: 'auto', flexShrink: 0 },
   // 글자만 보이지만 누르는 칸은 48. 제목 줄의 높이는 그대로 두려고 넘치는 만큼 위아래를 겹친다.

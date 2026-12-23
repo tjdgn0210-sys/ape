@@ -13,7 +13,8 @@ type PlanState = {
   // 누른 분부터 정한 길이 그대로 진행되도록 그 할 일과 뒤 일정을 민다. 5분이 지났거나 이미 기록된 할 일이면 아무것도 하지 않는다.
   start: (taskId: string, atSec: number) => void;
   // 시작 시각 전에 미리 시작한다(첫 일정이 아직 안 됐을 때 [지금 시작]): 일정 전체를 지금으로 당기고 그 할 일을 시작한 것으로 기록한다.
-  startNow: (atSec: number) => void;
+  // taskId를 주면 다음 할 일이 그 일일 때만 시작한다(확인창을 띄워 둔 사이 다른 일로 넘어갔으면 아무것도 하지 않는다).
+  startNow: (atSec: number, taskId?: string) => void;
   // 5분이 지난 뒤 [늦었어도 시작]: 성공은 아니고(실패 그대로) 늦게라도 시작했다는 기록만 남긴다.
   lateStart: (taskId: string, atSec: number) => void;
   // 지금 휴식을 건너뛴다: 휴식을 지금에서 끊고 뒤 일정을 앞당긴다. 다음 할 일은 지금부터 5분 안에 [시작]을 눌러야 성공이다(자동으로 시작 처리하지 않는다).
@@ -46,13 +47,13 @@ export const usePlanStore = create<PlanState>()(
             },
           };
         }),
-      startNow: (atSec) =>
+      startNow: (atSec, taskId) =>
         set((state) => {
           if (state.plan === null) return state;
           const nowMin = Math.floor(atSec / 60);
           const index = state.plan.items.findIndex((item) => item.startMin * 60 > atSec);
           const next = state.plan.items[index];
-          if (next === undefined || next.kind !== 'task' || state.plan.completedTaskIds.includes(next.taskId)) return state;
+          if (next === undefined || next.kind !== 'task' || (taskId !== undefined && next.taskId !== taskId) || state.plan.completedTaskIds.includes(next.taskId)) return state;
           const shift = next.startMin - nowMin;
           if (shift <= 0) return state;
           // 지금 일정과 그 뒤 모든 일정을 같은 만큼 앞당긴다(길이는 그대로).
@@ -84,8 +85,10 @@ export const usePlanStore = create<PlanState>()(
             (item) => item.kind === 'break' && item.startMin * 60 <= atSec && atSec < item.endMin * 60,
           );
           if (index < 0) return state;
-          const items = cutAndPullForward(state.plan.items, index, Math.floor(atSec / 60));
-          // 휴식을 끊으면 뒤 일정이 앞당겨져 다음 할 일의 시작 시각이 지금이 된다. 자동으로 시작한 것으로 치지 않고,
+          // 휴식은 지금 분에서 끊고 다음 할 일은 다음 분(정각이면 지금)부터 시작한다. 지금 분에서 시작하면 이미 지난 초만큼
+          // 5분이 줄어든다(계획을 만들 때와 같은 이유). 그 사이 몇 초는 "시작 전"이라 카드를 누르면 바로 시작된다.
+          const items = cutAndPullForward(state.plan.items, index, Math.floor(atSec / 60), Math.ceil(atSec / 60));
+          // 휴식을 끊으면 뒤 일정이 앞당겨진다. 자동으로 시작한 것으로 치지 않고,
           // 다른 일정과 똑같이 그 시각부터 5분 안에 [시작]을 눌러야 성공이다(사용자 요청).
           return { plan: { ...state.plan, items } };
         }),

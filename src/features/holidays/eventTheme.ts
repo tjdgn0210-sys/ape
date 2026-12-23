@@ -31,6 +31,8 @@ const TINTS: Record<Motif, Tint> = {
   wave: tint('#EEF5F8', '#123444', '#091014', '#1B4052'),
 };
 
+export const MOTIFS = Object.keys(TINTS) as Motif[];
+
 const cache = new Map<string, Palette>();
 
 export const eventPalette = (base: Palette, theme: ThemeName, motif: Motif): Palette => {

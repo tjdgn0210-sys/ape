@@ -110,4 +110,13 @@ describe('staleReminderIds', () => {
     expect(staleReminderIds(shown, null, at('10:00'))).toHaveLength(3);
     expect(staleReminderIds([{ id: '2026-10-22-a-start', taskId: 'a' }], plan, at('10:00'))).toEqual(['2026-10-22-a-start']);
   });
+
+  it('계획을 바꿔 시작 시각이 달라진 일의 옛 알림은 지우고 놓침 안내는 남긴다', () => {
+    const old = [
+      { id: '2026-10-23-b-lead', taskId: 'b', startMin: 640 },
+      { id: '2026-10-23-b-miss', taskId: 'b', startMin: 640 },
+      { id: '2026-10-23-a-start', taskId: 'a', startMin: 600 },
+    ];
+    expect(staleReminderIds(old, plan, at('10:01'))).toEqual(['2026-10-23-b-lead']);
+  });
 });

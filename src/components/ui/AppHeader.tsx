@@ -5,6 +5,7 @@ import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 
 import { isRestDay } from '@/features/holidays/holidays';
 import { useTodayStore } from '@/features/holidays/todayStore';
+import { isReduceMotion } from '@/lib/reduceMotion';
 import { keepWordsOnWeb, layout, useColors } from '@/theme';
 
 import { AppText } from './AppText';
@@ -33,7 +34,9 @@ const StepBar = ({ now, total }: { now: number; total: number }) => {
   useFocusEffect(
     useCallback(() => {
       progress.setValue(barPosition);
-      if (now > 0) {
+      if (now > 0 && isReduceMotion()) {
+        progress.setValue(now);
+      } else if (now > 0) {
         Animated.timing(progress, { toValue: now, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
       }
       barPosition = now;

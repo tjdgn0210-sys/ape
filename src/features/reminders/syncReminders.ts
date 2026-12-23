@@ -3,23 +3,21 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import type { Plan } from '@/features/schedule/types';
-import { dateKeyOf, formatClockLabel } from '@/lib/time';
+import { dateKeyOf } from '@/lib/time';
 
+import { contentOf, eveningContentOf } from './content';
 import { eveningRemindersFor } from './evening';
 import { fitToLimit } from './fitToLimit';
 import { morningRemindersFor } from './morning';
 import {
-  REMINDER_LEAD_MIN,
+  REMINDER_CHANNEL_ID,
   START_ACTION_ID,
   START_CATEGORY_ID,
-  WARN_BEFORE_DEADLINE_MIN,
   remindersFor,
   staleReminderIds,
-  type Reminder,
   type ReminderKinds,
 } from './reminders';
 
-const CHANNEL_ID = 'reminders';
 // iOS가 한 앱에 미리 예약해 둘 수 있는 알림 수
 const IOS_PENDING_LIMIT = 64;
 
@@ -47,7 +45,7 @@ const ensureChannel = async () => {
   if (Platform.OS !== 'android') return;
   try {
     // 안드로이드 13 이상은 채널이 있어야 권한 창이 뜬다.
-    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+    await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
       name: t('notif.channel'),
       // eslint-disable-next-line import/namespace -- 린트 플러그인이 expo-notifications의 내보내기를 찾지 못하는 오탐이다.
       importance: Notifications.AndroidImportance.HIGH,
@@ -95,19 +93,13 @@ export type MorningSetting = {
   mayAsk: boolean;
 };
 
-const contentOf = (reminder: Reminder) => {
-  if (reminder.kind === 'lead') return { title: t('notif.leadTitle', { n: REMINDER_LEAD_MIN }), body: t('notif.leadBody', { time: formatClockLabel(reminder.startMin), title: reminder.title }) };
-  if (reminder.kind === 'start') return { title: t('notif.startTitle'), body: t('notif.startBody', { title: reminder.title, n: REMINDER_LEAD_MIN }) };
-  if (reminder.kind === 'warn') return { title: t('notif.warnTitle', { n: WARN_BEFORE_DEADLINE_MIN }), body: t('notif.warnBody', { title: reminder.title }) };
-  return { title: t('notif.missTitle'), body: t('notif.missBody', { title: reminder.title }) };
-};
-
 // 이미 시작했거나 마감이 지난 일의 알림을 알림창에서 지운다(알림의 [시작] 버튼으로 시작하면 안드로이드가 알림을 남겨 둔다).
 const clearStale = async (plan: Plan | null, now: Date) => {
   try {
     const shown = (await Notifications.getPresentedNotificationsAsync()).map(({ request }) => ({
       id: request.identifier,
       taskId: request.content.data?.taskId,
+      startMin: request.content.data?.startMin,
     }));
     await Promise.all(staleReminderIds(shown, plan, now).map((id) => Notifications.dismissNotificationAsync(id)));
   } catch (error) {
@@ -142,7 +134,7 @@ const sync = async (plan: Plan | null, morning: MorningSetting, now: Date) => {
   const trigger = (date: Date): Notifications.DateTriggerInput => ({
     type: Notifications.SchedulableTriggerInputTypes.DATE,
     date,
-    ...(channelReady ? { channelId: CHANNEL_ID } : {}),
+    ...(channelReady ? { channelId: REMINDER_CHANNEL_ID } : {}),
   });
   const requests: Notifications.NotificationRequestInput[] = [
     ...mornings.map((reminder) => ({
@@ -156,10 +148,7 @@ const sync = async (plan: Plan | null, morning: MorningSetting, now: Date) => {
     // 계획을 안 짠 날 저녁: 자정 전에 하나만 시작해도 오늘 연속 기록이 이어진다.
     ...evenings.map((reminder) => ({
       identifier: reminder.id,
-      content: {
-        title: t('notif.eveningTitle'),
-        body: t('notif.eveningBody'),
-      },
+      content: eveningContentOf(morning.eveningMinute),
       trigger: trigger(reminder.fireAt),
     })),
     ...reminders.map((reminder) => ({
@@ -168,7 +157,8 @@ const sync = async (plan: Plan | null, morning: MorningSetting, now: Date) => {
         ...contentOf(reminder),
         // 알림을 누르면 계획표 화면으로 간다(useNotificationOpen). 시작 시한이 5분뿐이라 바로 [시작]을 누를 수 있게.
         // 시작 시각·마감 2분 전 알림에는 알림 안에 [시작] 버튼도 붙는다(5분 전·놓침 알림은 누를 수 있는 때가 아니라서 없다).
-        data: { screen: 'schedule', taskId: reminder.taskId },
+        // startMin: 계획을 바꾼 뒤 옛 시각의 알림을 알림창에서 골라 지우는 데 쓴다(staleReminderIds).
+        data: { screen: 'schedule', taskId: reminder.taskId, startMin: reminder.startMin },
         ...(reminder.kind === 'start' || reminder.kind === 'warn' ? { categoryIdentifier: START_CATEGORY_ID } : {}),
       },
       trigger: trigger(reminder.fireAt),

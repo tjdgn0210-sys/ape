@@ -21,6 +21,14 @@ export const useConfirmStore = create<ConfirmState>()((set) => ({
   close: () => set({ request: null }),
 }));
 
+// 돌려주는 값은 closeConfirm에 넘겨, 물어본 화면이 사라질 때 그 창만 닫는 데 쓴다.
 export const showConfirm = (title: string, message: string | undefined, buttons: ConfirmButtons) => {
-  useConfirmStore.setState({ request: { title, message, buttons } });
+  const request: ConfirmRequest = { title, message, buttons };
+  useConfirmStore.setState({ request });
+  return request;
+};
+
+// 이 요청의 창이 아직 떠 있을 때만 닫는다(그 뒤에 뜬 다른 창은 건드리지 않는다).
+export const closeConfirm = (request: ConfirmRequest | null) => {
+  if (request !== null && useConfirmStore.getState().request === request) useConfirmStore.getState().close();
 };

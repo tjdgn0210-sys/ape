@@ -10,6 +10,7 @@ import { dateKeyOf, formatClockLabel, formatDuration, minuteOfDayOf } from '@/li
 import { layout, spacing } from '@/theme';
 
 import { APPEND_MIN_MINUTES, appendMinutesFor, appendSlotOf, appendTask, canAppend, type AppendSlot } from '../appendTask';
+import { useLastPlanStore } from '../lastPlanStore';
 import { usePlanStore } from '../planStore';
 
 // 오늘 계획표 맨 뒤에 할 일 하나를 붙인다(사용자 결정: 계획 바꾸기 횟수를 세지 않는다). 못 붙였으면 false.
@@ -34,6 +35,7 @@ const appendToToday = (title: string, minutes: number, breakMin: number): boolea
   const next = appendTask(plan, { taskId: existing?.id ?? addTask(draft), ...draft }, slot);
   if (next === null) return false;
   usePlanStore.getState().setPlan(next);
+  useLastPlanStore.getState().append(draft);
   useFrequentStore.getState().record(draft);
   return true;
 };

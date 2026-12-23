@@ -1,10 +1,11 @@
 import { failuresIn, isEnded, monthKeyOf } from '@/features/history/evolution';
 import { useHistoryStore } from '@/features/history/historyStore';
-import { settleStalePlan } from '@/features/history/useSettlement';
+import { settleStalePlan } from '@/features/history/settleStalePlan';
+import { addDueRoutinesOnce } from '@/features/routines/dailyRoutines';
 import { breakPolicyOf, buildSchedule } from '@/features/schedule/buildSchedule';
 import { carryOverOf, planningTasksOf } from '@/features/schedule/carryOver';
 import { dropYesterdayDraft, useDraftStore } from '@/features/schedule/draftStore';
-import { useLastPlanStore } from '@/features/schedule/lastPlanStore';
+import { lastPlanTasksOf, useLastPlanStore } from '@/features/schedule/lastPlanStore';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { usePrefsStore } from '@/features/schedule/prefsStore';
 import { useStartEffectStore } from '@/features/schedule/startEffectStore';
@@ -23,6 +24,8 @@ export const createPlan = (pressed: Date): CreatePlanResult => {
   const todayKey = dateKeyOf(pressed);
   // 자정이 막 지나 아직 정산 전인 지난 계획이 있으면 먼저 확정한다(덮어쓰면 그날 실패가 사라진다).
   settleStalePlan(todayKey, true);
+  // 자정 직후라 오늘 반복 할 일이 아직 안 들어왔으면 지금 넣는다(오늘 계획에서 빠지지 않게). 이미 넣었으면 아무 일도 없다.
+  addDueRoutinesOnce(todayKey);
   if (isEnded(failuresIn(useHistoryStore.getState().records, monthKeyOf(todayKey)))) return { ok: false, reason: 'ended' };
   dropYesterdayDraft(pressed);
   const previous = usePlanStore.getState().plan;
@@ -39,15 +42,13 @@ export const createPlan = (pressed: Date): CreatePlanResult => {
 
   // 오늘 계획을 바꾸는 경우: 이미 시작한 일은 성공으로, 시작을 놓친 일은 실패로 넘겨받는다.
   const carried = replaced === null ? [] : carryOverOf(replaced, secondOfDayOf(pressed));
+  // 다음에 "지난 계획"으로 불러올 수 있게 오늘 할 일을 모두 기억한다(바꾸기 전에 이미 시작했거나 놓친 일도).
+  const lastTasks = lastPlanTasksOf(useTaskStore.getState().tasks, carried);
   // 놓친 뒤 다시 넣어 시작한 일은 그날 실패로 남아서(carried) 새 계획에서 "시작한 일"로 넘어가지 않는다.
   // 그대로 두면 이미 시작한 일이 할 일 목록에 되살아나므로 여기서 지운다.
   const restarted = carried.filter((item) => !item.done && replaced?.completedTaskIds.includes(item.taskId)).map((item) => item.taskId);
   if (restarted.length > 0) useTaskStore.getState().removeMany(restarted);
-  // 다음에 "지난 계획"으로 불러올 수 있게 이 계획의 모양을 기억한다.
-  useLastPlanStore.getState().save({
-    spanMin: endMin - from,
-    tasks: planTasks.map(({ title, importance, minutes }) => ({ title, importance, minutes })),
-  });
+  useLastPlanStore.getState().save({ spanMin: endMin - from, tasks: lastTasks });
   // 새 계획을 시작하면 "되살리기"용 보관은 비운다.
   usePreviousPlanStore.getState().clear();
   // 계획표 첫 화면에서 유인원이 떨어지는 효과를 한 번 보여 준다.

@@ -22,6 +22,7 @@ import { usePrefsStore } from '@/features/schedule/prefsStore';
 import { resolveNow, upcomingItems } from '@/features/schedule/resolveNow';
 import { headerLineOf, pastRowsOf, showsReplace } from '@/features/schedule/scheduleView';
 import { useNow } from '@/features/schedule/useNow';
+import { isReduceMotion } from '@/lib/reduceMotion';
 import { dateKeyOf, secondOfDayOf } from '@/lib/time';
 import { useHydrated } from '@/lib/useHydrated';
 import { layout } from '@/theme';
@@ -76,7 +77,7 @@ const ScheduleScreen = () => {
   const heroSize = canAdd && past.length === 0 ? HERO_TALL : HERO_SHORT;
 
   return (
-    <Screen bottomBar={<MainTabs active="today" onPressActive={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />}>
+    <Screen bottomBar={<MainTabs active="today" onPressActive={() => scrollRef.current?.scrollTo({ y: 0, animated: !isReduceMotion() })} />}>
       <AppHeader title={t('schedule.title')} subtitle={header.text} subtitleTone={header.tone} special={specialDayLine(todayKey)} />
       <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.content}>
         {/* 알림이 꺼져 있으면 시작 시간을 못 알려 드린다는 안내(누르면 켜는 곳으로) */}

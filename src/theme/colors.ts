@@ -35,9 +35,10 @@ const light = {
   doneText: '#22A15A',
   doneTrack: '#82D9A8',
   doneFill: '#0B2B19',
-  danger: '#E5373D',
+  // 빨간 글씨는 모든 배경에서 대비 4.5:1을 넘긴다(tests/redContrast.test.ts). 쉬는 날은 옅은 초록 원 위에도 놓여서 조금 더 진하다.
+  danger: '#CC2A30',
   // 쉬는 날(빨간 날) 날짜·이름
-  holiday: '#D9343A',
+  holiday: '#BE2228',
   onDanger: '#FFFFFF',
 
   cardBg: '#161616',

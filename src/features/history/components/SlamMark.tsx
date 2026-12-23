@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
+import { isReduceMotion } from '@/lib/reduceMotion';
 import { useLatest } from '@/lib/useLatest';
 import { useColors } from '@/theme';
 
@@ -17,9 +18,9 @@ const SLAM_FROM_SCALE = 3.2;
 
 export type SlamAnim = { drop: Animated.Value; squash: Animated.Value; ring: Animated.Value; shake: Animated.Value };
 
-// 떨어지기(가속) → 박히는 순간 납작해졌다 돌아오기 + 충격 원 퍼짐 + 달력 전체 흔들림.
+// 떨어지기(가속) → 박히는 순간 납작해졌다 돌아오기 + 충격 원 퍼짐 + 달력 전체 흔들림. "동작 줄이기"면 처음부터 놓인 모습.
 export const useSlam = (active: boolean, onEnd: (() => void) | undefined): SlamAnim => {
-  const [drop] = useState(() => new Animated.Value(active ? 0 : 1));
+  const [drop] = useState(() => new Animated.Value(active && !isReduceMotion() ? 0 : 1));
   const [squash] = useState(() => new Animated.Value(1));
   const [ring] = useState(() => new Animated.Value(0));
   const [shake] = useState(() => new Animated.Value(0));
@@ -27,6 +28,11 @@ export const useSlam = (active: boolean, onEnd: (() => void) | undefined): SlamA
 
   useEffect(() => {
     if (!active) return;
+    if (isReduceMotion()) {
+      drop.setValue(1);
+      onEndRef.current?.();
+      return;
+    }
     drop.setValue(0);
     ring.setValue(0);
     const t = (value: Animated.Value, toValue: number, duration: number, easing = Easing.linear) =>
@@ -43,7 +49,14 @@ export const useSlam = (active: boolean, onEnd: (() => void) | undefined): SlamA
     animation.start(({ finished }) => {
       if (finished) onEndRef.current?.();
     });
-    return () => animation.stop();
+    return () => {
+      animation.stop();
+      // 도중에 달을 넘기면 달력이 옆으로 밀린 채 멈추므로 제자리로 돌려놓는다.
+      drop.setValue(1);
+      squash.setValue(1);
+      ring.setValue(0);
+      shake.setValue(0);
+    };
   }, [active, drop, squash, ring, shake, onEndRef]);
 
   return { drop, squash, ring, shake };

@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui';
 import { keepWordsOnWeb, radii, useColors } from '@/theme';
 
+import { LAST_STAGE, isEnded } from '../evolution';
 import { imageSizeForInkHeight, stageAt, stageCondition, stageDescription } from '../stages';
 
 import { StageIcon } from './StageIcon';
@@ -11,22 +12,27 @@ import { StageIcon } from './StageIcon';
 type StageInfoModalProps = {
   // 보여 줄 단계(null이면 닫힘)
   stage: number | null;
+  // 그 달의 실패 횟수. 5번이면 이미 끝난 달이라 "한 번만 더"라고 하지 않는다.
+  failures: number;
   onClose: () => void;
 };
 
 const ICON_HEIGHT = 132;
 
 // 달력의 단계 그림 줄을 누르면 뜨는 설명: 큰 그림 + 이름 + 조건 + 설명. 버튼 없이 아무 데나 누르면 닫힌다.
-export const StageInfoModal = ({ stage, onClose }: StageInfoModalProps) => {
+export const StageInfoModal = ({ stage, failures, onClose }: StageInfoModalProps) => {
   const colors = useColors();
   if (stage === null) return null;
   const name = stageAt(stage).label;
+  const ended = stage === LAST_STAGE && isEnded(failures);
+  const condition = ended ? t('stage.cond.n', { n: failures }) : stageCondition(stage);
+  const description = ended ? t('stage.desc.ended') : stageDescription(stage);
 
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${name}, ${stageCondition(stage)}. ${stageDescription(stage)}`}
+        accessibilityLabel={`${name}, ${condition}. ${description}`}
         accessibilityHint={t('common.close')}
         onPress={onClose}
         style={[styles.backdrop, { backgroundColor: colors.overlay }]}
@@ -37,10 +43,10 @@ export const StageInfoModal = ({ stage, onClose }: StageInfoModalProps) => {
             {name}
           </AppText>
           <AppText variant="subtitle" color="textSecondary" style={styles.condition}>
-            {stageCondition(stage)}
+            {condition}
           </AppText>
           <AppText variant="body" style={[styles.description, keepWordsOnWeb()]}>
-            {stageDescription(stage)}
+            {description}
           </AppText>
         </View>
       </Pressable>

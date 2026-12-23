@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { refreshTimeZone } from '@/features/reminders/timeZone';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { dateKeyOf } from '@/lib/time';
 import { useHydrated } from '@/lib/useHydrated';
@@ -26,7 +27,9 @@ export const useStatusNotification = () => {
     };
     sync();
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') sync();
+      if (state !== 'active') return;
+      refreshTimeZone();
+      sync();
     });
     return () => subscription.remove();
   }, [ready, plan, language]);

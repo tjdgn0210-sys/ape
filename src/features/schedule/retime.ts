@@ -5,12 +5,13 @@ import type { PlanItem } from './types';
 // 완료하거나 휴식을 건너뛰면 다음 일정이 바로 시작된다(사용자 요청).
 // index번 일정을 atMin(지금 분)에서 끊고, 뒤의 일정을 모두 그만큼 앞당긴다(길이는 그대로).
 // 길이가 0이 된 휴식은 없앤다(할 일은 완료 기록 때문에 남긴다).
-export const cutAndPullForward = (items: readonly PlanItem[], index: number, atMin: number): PlanItem[] => {
+// resumeMin = 다음 일정이 시작할 분(안 주면 끊은 분). 휴식 건너뛰기는 다음 분을 넘겨 5분을 온전히 준다.
+export const cutAndPullForward = (items: readonly PlanItem[], index: number, atMin: number, resumeMin = atMin): PlanItem[] => {
   const target = items[index];
   if (target === undefined) return [...items];
   const newEnd = Math.min(Math.max(atMin, target.startMin), target.endMin);
-  const shift = target.endMin - newEnd;
-  if (shift <= 0) return [...items];
+  if (newEnd >= target.endMin) return [...items];
+  const shift = Math.max(0, target.endMin - Math.max(resumeMin, newEnd));
   return items.flatMap((item, i): PlanItem[] => {
     if (i < index) return [item];
     if (i === index) {

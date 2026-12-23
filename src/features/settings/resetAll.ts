@@ -33,6 +33,12 @@ export const resetAll = () => {
     // 두 번째 인자 true = 합치지 않고 통째로 바꾼다(처음 값에 동작 함수도 들어 있다).
     (store.setState as (state: unknown, replace: true) => void)(store.getInitialState(), true);
   }
+  const now = new Date();
+  const todayKey = dateKeyOf(now);
+  // 1단계 시간의 처음 값은 앱을 켠 순간에 만들어진 것이라 지금 기준으로 다시 맞춘다.
+  useDraftStore.getState().resetToDefault(now);
+  // 오늘 반복은 이미 넣은 것으로 둔다. 비워 두면 다시 켤 때 오늘 만든 반복이 (지웠어도) 목록에 또 들어온다.
+  useRoutineStore.getState().markAdded(todayKey);
   // 초기화한 날이 다시 "처음 쓴 날"이다(달력의 "계획 없음" 점 기준). 안 하면 다음에 앱을 켤 때까지 비어 있다.
-  useHistoryStore.getState().markStarted(dateKeyOf(new Date()));
+  useHistoryStore.getState().markStarted(todayKey);
 };

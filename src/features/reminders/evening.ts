@@ -3,6 +3,8 @@ import { dateKeyOf } from '@/lib/time';
 
 // 저녁 알림 기본 시각(하루 중 분, 21:00 — Estimate). 설정에서 바꿀 수 있다(settingsStore.eveningMinute).
 export const EVENING_MINUTE = 21 * 60;
+// 저녁 알림 문구("밤 11시 전에…")가 말하는 시각. 이때부터 울리는 알림은 다른 문구를 쓴다(content.ts).
+export const EVENING_CUTOFF_MINUTE = 23 * 60;
 // 앞으로 이만큼의 날 동안 미리 예약한다. 앱을 열 때마다 다시 채운다(아침 알림과 같다).
 export const EVENING_DAYS_AHEAD = 7;
 

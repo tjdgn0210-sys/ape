@@ -1,9 +1,10 @@
 import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, useWindowDimensions, type GestureResponderEvent, type ViewInstance } from 'react-native';
+import { AccessibilityInfo, Animated, Pressable, StyleSheet, useWindowDimensions, type GestureResponderEvent, type ViewInstance } from 'react-native';
 
+import { isReduceMotion } from '@/lib/reduceMotion';
 import { useLatest } from '@/lib/useLatest';
-import { showConfirm } from '@/features/confirm/confirmStore';
+import { closeConfirm, showConfirm, type ConfirmRequest } from '@/features/confirm/confirmStore';
 import { formatClockLabel, secondOfDayOf } from '@/lib/time';
 
 import type { NowState } from '../resolveNow';
@@ -22,7 +23,7 @@ type CurrentCardProps = {
   // [시작]을 누른 시각(하루 중 초). 시작 시각부터 5분 안에 누르면 성공으로 기록된다.
   onStart: (taskId: string, atSec: number) => void;
   // [지금 시작]: 시작 시각 전에 미리 시작한다(일정을 지금으로 당긴다).
-  onStartNow: (atSec: number) => void;
+  onStartNow: (atSec: number, taskId: string) => void;
   // [늦었어도 시작]: 5분이 지난 뒤 누른다(성공은 아니고 기록만 남는다).
   onLateStart: (taskId: string, atSec: number) => void;
   // [건너뛰기]: 지금 휴식을 끝내고 일정을 앞당긴다. 다음 할 일은 지금부터 5분 안에 [시작]을 눌러야 성공이다.
@@ -91,23 +92,40 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     });
   };
 
+  // 누른 순간의 시각. 화면에 보이던 초와 1초 안쪽이면 보이던 값을 쓴다(00:01을 보고 눌렀는데 늦은 것이 되지 않게).
+  // 더 벌어졌으면(앱이 뒤에 있다가 돌아온 직후, 오래 떠 있던 확인창) 실제 시각을 쓴다. 옛 시각이면 놓친 일이 성공이 된다.
+  const pressedSec = () => {
+    const actual = secondOfDayOf(new Date());
+    return Math.abs(actual - nowSec) <= 1 ? nowSec : actual;
+  };
+
+  // 이 카드가 띄운 확인창. 카드가 사라지면(알림을 눌러 화면을 새로 여는 등) 같이 닫는다.
+  const asked = useRef<ConfirmRequest | null>(null);
+  useEffect(() => () => closeConfirm(asked.current), []);
+
   // 상태에 따라 할 일 하나를 한다. 저장만 하고 화면 연출은 하지 않는다.
   const record = () => {
     if (view.action === 'skip') {
       // 되돌릴 수 없고 다음 일정의 5분이 바로 시작되므로 한 번 되묻는다(카드를 스크롤하다 잘못 닿는 경우 방지).
       // 확인창이 떠 있는 동안 시간이 흘렀으니 누른 순간의 시각으로 건너뛴다(그 사이 휴식이 끝났으면 아무것도 하지 않는다).
-      showConfirm(t('skip.title'), t('skip.body'), [
+      asked.current = showConfirm(t('skip.title'), t('skip.body'), [
         { text: t('common.cancel'), style: 'cancel' },
         { text: t('action.skip'), onPress: () => onSkipBreak(secondOfDayOf(new Date())) },
       ]);
       return;
     }
-    if (view.action === 'now') return onStartNow(nowSec);
+    const atSec = pressedSec();
+    if (state.kind === 'before' && view.action === 'now' && state.item.kind === 'task') {
+      // 누르는 사이 시작 시각이 됐으면 미리 시작이 아니라 제때 시작이다.
+      if (atSec < state.item.startMin * 60) onStartNow(atSec, state.item.taskId);
+      else onStart(state.item.taskId, atSec);
+      return;
+    }
     if (state.kind !== 'task') return;
     if (view.action === 'start' && state.status === 'pending') {
-      onStart(state.item.taskId, nowSec);
+      onStart(state.item.taskId, atSec);
     } else if (view.action === 'late' && state.status === 'missed') {
-      onLateStart(state.item.taskId, nowSec);
+      onLateStart(state.item.taskId, atSec);
     }
   };
 
@@ -125,10 +143,15 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
 
   const runKick = (point: { x: number; y: number } | null) => {
     if (kick.isRunning()) return;
+    // 기기의 "동작 줄이기"가 켜져 있으면 걷어차는 연출 없이 바로 시작한 카드로 바뀐다.
+    const reduce = isReduceMotion();
     // 누른 시각으로 바로 저장한다. 화면은 걷어찰 때까지 누르기 전 모습을 유지한다.
-    setHeldState(state);
+    if (!reduce) setHeldState(state);
     record();
     const launches = view.action === 'now' || view.action === 'start';
+    // 화면 읽기를 쓰는 사람에게는 연출 대신 말로 알린다.
+    if (launches) AccessibilityInfo.announceForAccessibility(t('day.taskA11y', { title: view.title, status: t('day.statusDone') }));
+    if (reduce) return;
     setApeGone(false);
     const from = kick.start({
       point,
@@ -155,7 +178,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     const point = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
     // 시작 시각이 한참 남은 일정은 바로 시작하지 않고 한 번 되묻는다(잘못 닿아 일정 전체가 당겨지는 일 방지).
     if (state.kind === 'before' && needsEarlyConfirm(state, nowSec)) {
-      showConfirm(t('early.title'), t('early.body', { time: formatClockLabel(state.item.startMin) }), [
+      asked.current = showConfirm(t('early.title'), t('early.body', { time: formatClockLabel(state.item.startMin) }), [
         { text: t('common.cancel'), style: 'cancel' },
         {
           text: t('action.now'),

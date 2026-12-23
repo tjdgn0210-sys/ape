@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { useHistoryStore } from '@/features/history/historyStore';
-import { settleStalePlan } from '@/features/history/useSettlement';
+import { settleStalePlan } from '@/features/history/settleStalePlan';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { useTaskStore } from '@/features/tasks/taskStore';
 

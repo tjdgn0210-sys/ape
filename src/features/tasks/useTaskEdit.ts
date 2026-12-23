@@ -18,35 +18,25 @@ export const useTaskEdit = () => {
   const updateTask = useTaskStore((state) => state.updateTask);
   const removeTask = useTaskStore((state) => state.removeTask);
   const routines = useRoutineStore((state) => state.routines);
-  const addRoutine = useRoutineStore((state) => state.addRoutine);
-  const updateRoutine = useRoutineStore((state) => state.updateRoutine);
-  const removeRoutine = useRoutineStore((state) => state.removeRoutine);
 
   const [sheet, setSheet] = useState<SheetState>(CLOSED);
   const closeSheet = useCallback(() => setSheet((prev) => ({ ...prev, open: false })), []);
   const openEdit = useCallback(
-    (task: Task) => {
-      const days = routines.find((routine) => routine.id === task.routineId)?.days ?? [];
-      setSheet({ open: true, editingId: task.id, initial: { title: task.title, importance: task.importance, minutes: task.minutes, days } });
-    },
-    [routines],
+    (task: Task) =>
+      setSheet({ open: true, editingId: task.id, initial: { ...DEFAULT_FORM, title: task.title, importance: task.importance, minutes: task.minutes } }),
+    [],
   );
+  // 고치는 건 오늘 목록의 이 할 일뿐이다(지우기와 같다). 반복 규칙은 설정의 반복 할 일에서만 고친다.
   const saveEdit = useCallback(
-    ({ days, ...draft }: TaskForm) => {
+    ({ title, importance, minutes }: TaskForm) => {
       if (sheet.editingId === null) return;
-      const current = tasks.find((task) => task.id === sheet.editingId)?.routineId;
-      if (days.length === 0) {
-        if (current !== undefined) removeRoutine(current);
-        updateTask(sheet.editingId, draft, null);
-      } else if (current !== undefined) {
-        updateRoutine(current, draft, days);
-        updateTask(sheet.editingId, draft);
-      } else {
-        updateTask(sheet.editingId, draft, addRoutine(draft, days));
-      }
+      const routineId = tasks.find((task) => task.id === sheet.editingId)?.routineId;
+      // 설정에서 이미 지운 반복이면 연결도 뗀다(반복 표시가 남지 않게).
+      const linked = routines.some((routine) => routine.id === routineId);
+      updateTask(sheet.editingId, { title, importance, minutes }, linked ? undefined : null);
       closeSheet();
     },
-    [sheet.editingId, tasks, updateTask, addRoutine, updateRoutine, removeRoutine, closeSheet],
+    [sheet.editingId, tasks, routines, updateTask, closeSheet],
   );
   const confirmRemove = useCallback(
     (task: Task) => {

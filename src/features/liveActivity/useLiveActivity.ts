@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { useLatest } from '@/lib/useLatest';
 import { useEvolution } from '@/features/history/useEvolution';
@@ -31,6 +31,15 @@ export const useLiveActivity = () => {
     if (Platform.OS !== 'ios' || !ready) return;
     void syncLiveActivity(latest.current.view, latest.current.stageIndex);
   }, [ready, key, latest]);
+
+  // 앱으로 돌아올 때도 맞춘다: 오래된 표시를 새로 띄우는 일은 앱이 앞에 있을 때만 된다(syncActivity).
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || !ready) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void syncLiveActivity(latest.current.view, latest.current.stageIndex);
+    });
+    return () => subscription.remove();
+  }, [ready, latest]);
 };
 
 // 화면을 그리지 않고 위 훅만 돌리는 자리. 루트에 훅을 바로 두면 매초 도는 시계 때문에 앱 전체가 매초 다시 그려진다.

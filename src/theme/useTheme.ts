@@ -13,4 +13,7 @@ export const useColors = () => {
   return motif === null ? palettes[theme] : eventPalette(palettes[theme], theme, motif);
 };
 
+// 지금 화면 모드('light' | 'dark'). 색은 useColors로 읽고, 키보드처럼 모드 이름이 필요한 곳에만 쓴다.
+export const useThemeName = () => useSettingsStore((state) => state.theme);
+
 export const useFontScale = () => FONT_SCALE[useSettingsStore((state) => state.fontSize)];

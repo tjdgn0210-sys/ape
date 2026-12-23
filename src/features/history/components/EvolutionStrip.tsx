@@ -79,7 +79,7 @@ export const EvolutionStrip = ({ failures, pending, perfect, note }: EvolutionSt
           )}
         </AppText>
       </Pressable>
-      <StageInfoModal stage={open ? current : null} onClose={() => setOpen(false)} />
+      <StageInfoModal stage={open ? current : null} failures={failures} onClose={() => setOpen(false)} />
     </>
   );
 };

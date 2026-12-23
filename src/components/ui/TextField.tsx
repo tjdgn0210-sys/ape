@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
-import { layout, scaledTypography, useColors, useFontScale } from '@/theme';
+import { layout, scaledTypography, useColors, useFontScale, useThemeName } from '@/theme';
 
 type TextFieldProps = Omit<TextInputProps, 'style'> & {
   // 오른쪽 끝 슬롯. 보통 + 또는 × 아이콘 버튼을 넣는다.
@@ -20,6 +20,7 @@ const PLACEHOLDER_SCALE = 0.75;
 // (TextInput의 placeholder는 입력 글자와 같은 크기로만 나와서, 비어 있을 때만 위에 따로 얹는다.)
 export const TextField = ({ trailing, size = 'default', inputRef, placeholder, ...inputProps }: TextFieldProps) => {
   const colors = useColors();
+  const theme = useThemeName();
   const scale = useFontScale();
   const typography = scaledTypography(size === 'large' ? 'heading' : 'title', scale);
   const empty = (inputProps.value ?? '').length === 0;
@@ -36,6 +37,8 @@ export const TextField = ({ trailing, size = 'default', inputRef, placeholder, .
         <TextInput
           ref={inputRef}
           selectionColor={colors.ink}
+          // 아이폰 키보드도 앱의 화면 모드를 따른다(안드로이드 키보드는 폰 설정을 따른다).
+          keyboardAppearance={theme}
           maxFontSizeMultiplier={1.2}
           accessibilityLabel={placeholder}
           {...inputProps}

@@ -1,5 +1,10 @@
 import { isRestDay } from '@/features/holidays/holidays';
+import { todayStateOf } from '@/features/history/streak';
 import { START_GRACE_SEC, type Plan } from '@/features/schedule/types';
+import { dateKeyOf, secondOfDayOf } from '@/lib/time';
+
+// 안드로이드 알림 채널("일정 알림")
+export const REMINDER_CHANNEL_ID = 'reminders';
 
 // 할 일이 시작하기 이만큼(분) 전에 알려 준다.
 export const REMINDER_LEAD_MIN = 5;
@@ -19,6 +24,8 @@ export type Reminder = {
   fireAt: Date;
   startMin: number;
   title: string;
+  // 예약하는 지금 이미 그날의 실패가 정해져 있다. "아직 성공이에요"라고 말하지 않는다(content.ts).
+  dayFailed: boolean;
 };
 
 // 설정에서 끌 수 있는 알림 종류. 시작 시각 알림(start)은 5분 시작 기회를 알리는 핵심이라 끌 수 없다.
@@ -35,6 +42,8 @@ export const remindersFor = (plan: Plan, now: Date, kinds: ReminderKinds = ALL_R
 
   // 쉬는 날은 놓쳐도 실패가 아니라서 "실패로 기록돼요" 알림을 보내지 않는다.
   const restDay = isRestDay(plan.dateKey);
+  // 계획표의 "오늘은 실패로 기록돼요"와 같은 기준(계획을 바꾸기 전에 놓친 일도 센다).
+  const dayFailed = plan.dateKey === dateKeyOf(now) && todayStateOf(plan, {}, plan.dateKey, secondOfDayOf(now)) === 'failed';
 
   return plan.items.flatMap((item) => {
     if (item.kind !== 'task' || plan.completedTaskIds.includes(item.taskId)) return [];
@@ -60,23 +69,29 @@ export const remindersFor = (plan: Plan, now: Date, kinds: ReminderKinds = ALL_R
         fireAt,
         startMin: item.startMin,
         title: item.title,
+        dayFailed,
       }));
   });
 };
 
 // 알림창에 떠 있는 일정 알림 중 이제 맞지 않는 것의 id. 이미 시작했거나 마감이 지난 일의 "지금 시작을 누르면 성공이에요"가 남아 있으면 헷갈린다.
+// 계획을 바꿔서 시작 시각이 달라진 일의 옛 시각 알림도 지운다(startMin은 알림 data에 넣어 둔 시작 시각. 예전 판이 보낸 알림에는 없다).
 // 놓침 안내(miss)는 지난 뒤에 읽는 알림이라 남겨 둔다. taskId가 없는 알림(아침·저녁 알림)은 건드리지 않는다.
-export const staleReminderIds = (shown: readonly { id: string; taskId: unknown }[], plan: Plan | null, now: Date): string[] => {
+export const staleReminderIds = (shown: readonly { id: string; taskId: unknown; startMin?: unknown }[], plan: Plan | null, now: Date): string[] => {
   const nowMs = now.getTime();
-  const live = new Set(
+  const live = new Map<string, number>(
     (plan?.items ?? []).flatMap((item) => {
       if (plan === null || item.kind !== 'task' || plan.completedTaskIds.includes(item.taskId)) return [];
       const [year = 0, month = 1, day = 1] = plan.dateKey.split('-').map(Number);
       const deadlineMin = Math.min(item.startMin + START_GRACE_SEC / 60, item.endMin);
-      return nowMs < new Date(year, month - 1, day, 0, deadlineMin).getTime() ? [`${plan.dateKey}-${item.taskId}`] : [];
+      return nowMs < new Date(year, month - 1, day, 0, deadlineMin).getTime() ? [[`${plan.dateKey}-${item.taskId}`, item.startMin] as const] : [];
     }),
   );
   return shown
-    .filter(({ id, taskId }) => typeof taskId === 'string' && !id.endsWith('-miss') && !live.has(id.slice(0, id.lastIndexOf('-'))))
+    .filter(({ id, taskId, startMin }) => {
+      if (typeof taskId !== 'string' || id.endsWith('-miss')) return false;
+      const liveStartMin = live.get(id.slice(0, id.lastIndexOf('-')));
+      return liveStartMin === undefined || (typeof startMin === 'number' && startMin !== liveStartMin);
+    })
     .map(({ id }) => id);
 };
