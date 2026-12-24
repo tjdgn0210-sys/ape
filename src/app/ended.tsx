@@ -33,7 +33,7 @@ const EndedScreen = () => {
       <View style={styles.center}>
         <StageIcon stage={LAST_STAGE} imageSize={imageSizeForInkHeight(LAST_STAGE, APE_HEIGHT)} />
         <AppText variant="heading" style={[styles.restart, keepWordsOnWeb()]}>
-          {t('ended.restart', { date: nextMonthStart(dateKeyOf(new Date())) })}
+          {`${t('ended.reason')}\n${t('ended.restart', { date: nextMonthStart(dateKeyOf(new Date())) })}`}
         </AppText>
       </View>
     </Screen>

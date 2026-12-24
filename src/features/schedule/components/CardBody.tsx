@@ -82,7 +82,7 @@ export const CardBody = ({
 
   return (
     <>
-      <View style={styles.top}>
+      <View style={[styles.top, view.action === 'now' && !view.ready && styles.topWrap]}>
         {/* 무슨 일인지가 가장 중요해서 긴 이름은 두 줄까지 보여 준다. */}
         <AppText variant="cardTitle" color={textColor} numberOfLines={2} style={styles.title}>
           {view.title}
@@ -179,6 +179,8 @@ const TITLE_LINE = 34;
 
 const styles = StyleSheet.create({
   top: { minHeight: TITLE_LINE, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // 긴 이름은 한 줄을 다 쓰고 [지금 시작]이 아랫줄로 간다(좁은 화면에서 이름이 잘리지 않게).
+  topWrap: { flexWrap: 'wrap', rowGap: 4 },
   // minWidth: 웹에서 긴 영어 단어가 옆의 [지금 시작]을 카드 밖으로 밀지 않게 한다.
   title: { flexShrink: 1, minWidth: 0 },
   checkBadge: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

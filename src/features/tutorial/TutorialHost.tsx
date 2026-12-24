@@ -21,8 +21,9 @@ import { USE_NATIVE_DRIVER } from '@/features/schedule/components/cardLayout';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { useReduceMotion } from '@/lib/reduceMotion';
 import { useHydrated } from '@/lib/useHydrated';
-import { keepWordsOnWeb, layout, useColors } from '@/theme';
+import { layout, useColors } from '@/theme';
 
+import { TutorialPage } from './TutorialPage';
 import { SLIDES } from './tutorialSlides';
 
 // 처음 쓰는 사용자에게 한 번 보여 주는 사용 방법 안내. 앱을 쓰면서 알 수 없는 것만 세 장: 카드 누르기 → 퇴화 → 회복.
@@ -116,19 +117,7 @@ const Tutorial = () => {
 
         <ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} bounces={false} scrollEventThrottle={16} onScroll={onScroll} style={styles.pager}>
           {SLIDES.map(({ Illustration, title, desc }) => (
-            // 내용이 길거나 화면이 작으면 그 장만 위아래로 스크롤된다(잘리지 않게).
-            <ScrollView key={title} style={{ width }} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false} bounces={false}>
-              {/* 그림은 제목·설명과 같은 말이라 화면 읽기에서는 건너뛴다. */}
-              <View style={styles.illustration} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Illustration />
-              </View>
-              <AppText variant="heading" accessibilityRole="header" style={[styles.title, keepWordsOnWeb()]}>
-                {t(title)}
-              </AppText>
-              <AppText variant="body" color="textSecondary" style={[styles.desc, keepWordsOnWeb()]}>
-                {t(desc)}
-              </AppText>
-            </ScrollView>
+            <TutorialPage key={title} width={width} Illustration={Illustration} title={title} desc={desc} />
           ))}
         </ScrollView>
 
@@ -156,10 +145,5 @@ const styles = StyleSheet.create({
   skip: { height: 48, justifyContent: 'center' },
   hidden: { opacity: 0 },
   pager: { flex: 1 },
-  page: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: layout.screenMargin, paddingVertical: 16 },
-  // 세 장의 그림 칸 높이가 같아서, 옆으로 밀어도 제목의 높이가 그대로다.
-  illustration: { minHeight: 288, justifyContent: 'center' },
-  title: { marginTop: 24, textAlign: 'center' },
-  desc: { marginTop: 8, textAlign: 'center' },
   controls: { paddingTop: 8, paddingHorizontal: layout.screenMargin },
 });

@@ -1,10 +1,10 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Icon } from '@/components/ui';
 import { STYLE_LABEL } from '@/features/schedule/types';
 import { t } from '@/i18n';
 import { formatClockLabel, formatDuration } from '@/lib/time';
-import { spacing } from '@/theme';
+import { keepWordsOnWeb, spacing } from '@/theme';
 
 import type { BreakChoice } from './breakChoices';
 
@@ -35,17 +35,21 @@ export const BreakLine = ({ choice, manualBreakMin, shortMin, onPress }: BreakLi
       style={({ pressed }) => [styles.root, pressed && styles.pressed]}
     >
       <AppText variant="body">{t('break.label')}</AppText>
-      <AppText variant="body" color={endMin === null ? 'danger' : 'textSecondary'} numberOfLines={2} accessibilityLiveRegion="polite" style={styles.value}>
-        {value}
-      </AppText>
-      <Icon name="chevronRight" size={11} color="textTertiary" />
+      {/* 값이 이름표 옆에 다 안 들어가면 아랫줄 전체를 쓴다(단어 중간에서 끊기지 않게). */}
+      <View style={styles.right}>
+        <AppText variant="body" color={endMin === null ? 'danger' : 'textSecondary'} numberOfLines={2} accessibilityLiveRegion="polite" style={[styles.value, keepWordsOnWeb()]}>
+          {value}
+        </AppText>
+        <Icon name="chevronRight" size={11} color="textTertiary" />
+      </View>
     </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
   // ListRow와 같은 모양. 값이 빨갛게 바뀔 수 있어서 따로 둔다.
-  root: { minHeight: 52, paddingVertical: spacing.xs, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  value: { flex: 1, textAlign: 'right' },
+  root: { minHeight: 52, paddingVertical: spacing.xs, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm },
+  right: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.sm },
+  value: { flexShrink: 1, textAlign: 'right' },
   pressed: { opacity: 0.5 },
 });
