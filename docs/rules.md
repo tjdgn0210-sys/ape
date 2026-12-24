@@ -101,6 +101,7 @@
 - 앱이 앞으로 올 때마다 다시 예약한다. 그 전에 `refreshTimeZone`을 부른다(안 부르면 JS 엔진이 옛 시간대를 계속 쓴다).
 - 잠금화면 표시는 iOS가 8시간까지만 바꿔 준다. 띄운 지 4시간(Estimate)이 지났으면 앱이 앞에 있을 때 새로 띄운다(`ACTIVITY_RENEW_MS`).
 - iOS는 예약 알림이 64개까지라, 넘치면 **놓침 → 5분 전 → 마감 2분 전 순으로 먼저 빼고** 그래도 넘치면 가까운 순으로 자른다(`fitToLimit`).
+- 폰을 껐다 켜면 notifee가 꺼져 있던 동안의 상단바 예약까지 한꺼번에 띄운다. 30초(`LATE_MS`, Estimate) 넘게 늦게 뜬 것이 있으면 화면 없이 깨어난 앱이 모두 지우고 지금 것 하나만 띄운 뒤 남은 구간을 다시 예약한다(`statusNotification/backgroundEvent.ts`, 앱 진입 파일 `index.ts`에서 등록).
 - 안드로이드 상단바 진행 표시(notifee, 개발 빌드)와 iOS 잠금화면 Live Activity(`expo-live-activity`, 개발 빌드)는 Expo Go에서는 아무 일도 하지 않는다.
 
 ## 다국어

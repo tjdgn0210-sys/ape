@@ -3,18 +3,20 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import { askExactAlarmOnce } from './exactAlarm';
+import type { StatusData } from './lateDelivery';
 import type { StatusSegment } from './segments';
 
 // 안드로이드 상단바·잠금화면에 "지금 상태 + 남은 시간(거꾸로 가는 시계) + 휴식 길이"만 계속 띄운다.
 // @notifee/react-native를 쓴다(거꾸로 가는 시계·자동으로 사라지는 시간·정확한 예약이 expo-notifications에는 없음).
 // Expo Go에는 이 라이브러리가 없어서 아무 일도 하지 않는다(개발 빌드에서만 동작).
 const CHANNEL_ID = 'plan-status';
-const ID_PREFIX = 'plan-status-';
+// 상단바 표시 알림의 id 앞부분(뒤에 구간 번호가 붙는다)
+export const STATUS_ID_PREFIX = 'plan-status-';
 
 type Notifee = typeof import('@notifee/react-native');
 
 let cached: Notifee | null | undefined;
-const loadNotifee = (): Notifee | null => {
+export const loadNotifee = (): Notifee | null => {
   if (cached !== undefined) return cached;
   cached = null;
   if (Platform.OS !== 'android' || Constants.executionEnvironment === 'storeClient') return cached;
@@ -30,19 +32,19 @@ const loadNotifee = (): Notifee | null => {
 // 채널을 만든(이름을 붙인) 언어. 언어가 바뀌면 같은 id로 다시 만들어 채널 이름만 바꾼다.
 let channelLanguage: Language | null = null;
 
-const sync = async (module: Notifee, segments: readonly StatusSegment[]) => {
+const sync = async (module: Notifee, segments: readonly StatusSegment[], mayAsk: boolean) => {
   const notifee = module.default;
   const { AndroidImportance, AndroidVisibility, AndroidCategory, AndroidNotificationSetting, AuthorizationStatus, TriggerType } = module;
 
   try {
     // 예전 예약을 모두 지우고 다시 건다(계획·완료 표시가 바뀔 때마다).
     // 지금 보이는 알림(첫 구간, 고정 id)은 지우지 않고 같은 id로 내용만 갱신한다(깜빡임·중복 방지). 나머지 표시만 지운다.
-    const triggerIds = (await notifee.getTriggerNotificationIds()).filter((id) => id.startsWith(ID_PREFIX));
+    const triggerIds = (await notifee.getTriggerNotificationIds()).filter((id) => id.startsWith(STATUS_ID_PREFIX));
     const shown = (await notifee.getDisplayedNotifications())
       .map((item) => item.id ?? item.notification.id ?? '')
-      .filter((id) => id.startsWith(ID_PREFIX));
+      .filter((id) => id.startsWith(STATUS_ID_PREFIX));
     await notifee.cancelTriggerNotifications(triggerIds);
-    await notifee.cancelDisplayedNotifications(shown.filter((id) => id !== `${ID_PREFIX}0` || segments.length === 0));
+    await notifee.cancelDisplayedNotifications(shown.filter((id) => id !== `${STATUS_ID_PREFIX}0` || segments.length === 0));
     if (segments.length === 0) return;
 
     // 권한은 여기서 묻지 않는다(묻는 곳은 syncReminders 하나). 이 함수는 앱이 앞으로 나올 때마다 불리는데,
@@ -51,7 +53,7 @@ const sync = async (module: Notifee, segments: readonly StatusSegment[]) => {
     const settings = await notifee.getNotificationSettings();
     if (settings.authorizationStatus === AuthorizationStatus.DENIED) return;
     const exact = settings.android.alarm !== AndroidNotificationSetting.DISABLED;
-    void askExactAlarmOnce(module);
+    if (mayAsk) void askExactAlarmOnce(module);
     if (channelLanguage !== currentLanguage()) {
       await notifee.createChannel({
         id: CHANNEL_ID,
@@ -67,9 +69,11 @@ const sync = async (module: Notifee, segments: readonly StatusSegment[]) => {
     const nowMs = Date.now();
     for (const [index, segment] of segments.entries()) {
       const notification = {
-        id: `${ID_PREFIX}${index}`,
+        id: `${STATUS_ID_PREFIX}${index}`,
         title: segment.title,
         body: segment.body ?? undefined,
+        // 늦게 떴는지 가리는 값(backgroundEvent). 지금 띄우는 것은 지금이 뜰 시각이다.
+        data: { startMs: String(Math.max(nowMs, segment.startMs)), batchMs: String(nowMs) } satisfies StatusData,
         android: {
           channelId: CHANNEL_ID,
           ongoing: true, // 밀어서 지울 수 없게(계획이 진행 중인 동안)
@@ -114,10 +118,10 @@ const sync = async (module: Notifee, segments: readonly StatusSegment[]) => {
 // 연달아 불려도(계획이 바뀌면서 앱도 앞으로 나올 때) 지우기와 예약이 서로 섞이지 않게 한 번에 하나씩 순서대로 한다.
 let queue: Promise<void> = Promise.resolve();
 
-export const syncStatusNotification = (segments: readonly StatusSegment[]) => {
+export const syncStatusNotification = (segments: readonly StatusSegment[], mayAsk: boolean) => {
   const module = loadNotifee();
   if (module === null) return queue;
-  queue = queue.then(() => sync(module, segments));
+  queue = queue.then(() => sync(module, segments, mayAsk));
   return queue;
 };
 
