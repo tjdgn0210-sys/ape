@@ -3,6 +3,7 @@ import { usePlanStore } from '@/features/schedule/planStore';
 import { useTaskStore } from '@/features/tasks/taskStore';
 import type { TaskDraft } from '@/features/tasks/types';
 import { createId } from '@/lib/id';
+import { secondOfDayOf } from '@/lib/time';
 
 import { putRoutine, relinkTasks } from './mergeRoutines';
 import { useRoutineStore } from './routineStore';
@@ -31,11 +32,11 @@ export const saveRoutine = (id: string | null, draft: TaskDraft, days: readonly 
   return routineId;
 };
 
-// 할 일 화면에서 "매일 반복"을 켜고 넣을 때. 같은 반복의 할 일이 아직 시작 전으로 목록에 있으면 그것을 고치고 또 넣지 않는다.
+// 할 일 화면에서 "매일 반복"을 켜고 넣을 때. 같은 반복의 할 일이 아직 시작 시각 전으로 목록에 있으면 그것을 고치고 또 넣지 않는다.
 export const addDailyTask = (draft: TaskDraft, todayKey: string) => {
   const routineId = saveRoutine(null, draft, ALL_DAYS);
   const { tasks, addTask } = useTaskStore.getState();
-  const settled = settledTodayIds(usePlanStore.getState().plan, todayKey);
+  const settled = settledTodayIds(usePlanStore.getState().plan, todayKey, secondOfDayOf(new Date()));
   if (!tasks.some((task) => task.routineId === routineId && !settled.has(task.id))) addTask(draft, routineId);
 };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { carryOverOf, lockedByRebuild, planningTasksOf, rebuildsLeft } from '@/features/schedule/carryOver';
+import { carryOverOf, lockedByRebuild, planningTasksOf, rebuildsLeft, settledMarksOf } from '@/features/schedule/carryOver';
 import { MAX_REBUILDS_PER_DAY } from '@/features/schedule/types';
 
 import { breakItem, planOf, sec, task, taskItem } from './helpers';
@@ -61,8 +61,8 @@ describe('rebuildsLeft', () => {
 describe('planningTasksOf', () => {
   it('오늘 이미 시작한 일은 다시 짜지 않는다', () => {
     const tasks = [task('a', 30), task('b', 30)];
-    expect(planningTasksOf(tasks, planOf(items, { completedTaskIds: ['a'] }), '2026-10-23').map((t) => t.id)).toEqual(['b']);
-    expect(planningTasksOf(tasks, planOf(items, { completedTaskIds: ['a'] }), '2026-10-24').map((t) => t.id)).toEqual(['a', 'b']);
+    expect(planningTasksOf(tasks, planOf(items, { completedTaskIds: ['a'] }), '2026-10-23', sec('09:00')).map((t) => t.id)).toEqual(['b']);
+    expect(planningTasksOf(tasks, planOf(items, { completedTaskIds: ['a'] }), '2026-10-24', sec('09:00')).map((t) => t.id)).toEqual(['a', 'b']);
   });
 
   it('늦게라도 시작한 일도 다시 짜지 않는다(바꾼 계획에서 또 바꿔도 같다)', () => {
@@ -70,7 +70,23 @@ describe('planningTasksOf', () => {
     const late = planOf(items, { lateStartedAt: { a: sec('10:10') } });
     const carried = carryOverOf(late, sec('10:12'));
     expect(carried).toMatchObject([{ taskId: 'a', done: false, late: true }]);
-    expect(planningTasksOf(tasks, late, '2026-10-23').map((t) => t.id)).toEqual(['b']);
-    expect(planningTasksOf(tasks, planOf(items, { carried }), '2026-10-23').map((t) => t.id)).toEqual(['b']);
+    expect(planningTasksOf(tasks, late, '2026-10-23', sec('10:12')).map((t) => t.id)).toEqual(['b']);
+    expect(planningTasksOf(tasks, planOf(items, { carried }), '2026-10-23', sec('10:12')).map((t) => t.id)).toEqual(['b']);
+  });
+
+  it('시작 시각이 지났는데 시작 안 한 일은 새 계획에서 뺀다(바꾼 뒤에도 같다)', () => {
+    const tasks = [task('a', 30), task('b', 30)];
+    const plan = planOf(items);
+    expect(planningTasksOf(tasks, plan, '2026-10-23', sec('09:59')).map((t) => t.id)).toEqual(['a', 'b']);
+    expect(planningTasksOf(tasks, plan, '2026-10-23', sec('10:00')).map((t) => t.id)).toEqual(['b']);
+    const carried = carryOverOf(plan, sec('10:02'));
+    expect(planningTasksOf(tasks, planOf([], { carried }), '2026-10-23', sec('10:02')).map((t) => t.id)).toEqual(['b']);
+  });
+
+  it('마감 전이거나 쉬는 날이면 "놓침"이라고 하지 않는다', () => {
+    const plan = planOf(items);
+    expect(settledMarksOf(plan, '2026-10-23', sec('10:02')).get('a')).toBe('passed');
+    expect(settledMarksOf(plan, '2026-10-23', sec('10:05')).get('a')).toBe('missed');
+    expect(settledMarksOf(planOf(items, { dateKey: '2027-01-01' }), '2027-01-01', sec('10:05')).get('a')).toBe('passed');
   });
 });

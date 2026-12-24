@@ -103,7 +103,7 @@ export const useMakePlan = ({ todayKey, startMin, endMin, timeValid, breaks, com
     // 쓰다 만 글이 남아 있으면 먼저 목록에 넣는다(글을 잃지 않게).
     commitPendingText();
     const list = useTaskStore.getState().tasks;
-    const target = planningTasksOf(list, plan, todayKey);
+    const target = planningTasksOf(list, plan, todayKey, secondOfDayOf(new Date()));
     if (!timeValid) {
       showConfirm(t('time.checkTitle'), t(isTooLateToday(minuteOfDayOf(new Date())) ? 'time.tooLate' : 'time.checkBody'), [{ text: t('common.ok') }]);
       return;

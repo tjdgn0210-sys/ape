@@ -31,8 +31,8 @@ export const createPlan = (pressed: Date): CreatePlanResult => {
   const previous = usePlanStore.getState().plan;
   const replaced = previous !== null && previous.dateKey === todayKey ? previous : null;
 
-  // 오늘 이미 시작한 할 일은 다시 짜지 않는다(제때 시작했으면 성공, 늦게 시작했으면 실패로 남는다).
-  const planTasks = planningTasksOf(useTaskStore.getState().tasks, previous, todayKey);
+  // 오늘 시작했거나 시작 시각이 지난 할 일은 다시 짜지 않는다(제때 시작했으면 성공, 늦게 시작했거나 놓쳤으면 실패로 남는다).
+  const planTasks = planningTasksOf(useTaskStore.getState().tasks, previous, todayKey, secondOfDayOf(pressed));
   const { startMin, endMin, acknowledgedExcluded } = useDraftStore.getState();
   // 첫 할 일은 다음 분부터 시작한다. 지금 분에서 시작하면 이미 지난 초만큼 5분 시작 시간이 줄어든다(최대 59초).
   const from = Math.max(startMin, minuteOfDayOf(pressed) + 1);
@@ -44,10 +44,6 @@ export const createPlan = (pressed: Date): CreatePlanResult => {
   const carried = replaced === null ? [] : carryOverOf(replaced, secondOfDayOf(pressed));
   // 다음에 "지난 계획"으로 불러올 수 있게 오늘 할 일을 모두 기억한다(바꾸기 전에 이미 시작했거나 놓친 일도).
   const lastTasks = lastPlanTasksOf(useTaskStore.getState().tasks, carried);
-  // 놓친 뒤 다시 넣어 시작한 일은 그날 실패로 남아서(carried) 새 계획에서 "시작한 일"로 넘어가지 않는다.
-  // 그대로 두면 이미 시작한 일이 할 일 목록에 되살아나므로 여기서 지운다.
-  const restarted = carried.filter((item) => !item.done && replaced?.completedTaskIds.includes(item.taskId)).map((item) => item.taskId);
-  if (restarted.length > 0) useTaskStore.getState().removeMany(restarted);
   useLastPlanStore.getState().save({ spanMin: endMin - from, tasks: lastTasks });
   // 새 계획을 시작하면 "되살리기"용 보관은 비운다.
   usePreviousPlanStore.getState().clear();

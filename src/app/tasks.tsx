@@ -12,7 +12,7 @@ import { useFlowGate } from '@/features/plan/useFlowGate';
 import { useMakePlan } from '@/features/plan/useMakePlan';
 import { usePlanDraft } from '@/features/plan/usePlanDraft';
 import { breakPolicyOf } from '@/features/schedule/buildSchedule';
-import { planningTasksOf, settledTodayIds, startedTodayIds } from '@/features/schedule/carryOver';
+import { planningTasksOf, settledMarksOf } from '@/features/schedule/carryOver';
 import { dropYesterdayDraft } from '@/features/schedule/draftStore';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { usePrefsStore } from '@/features/schedule/prefsStore';
@@ -28,7 +28,7 @@ import { useQuickAdd } from '@/features/tasks/useQuickAdd';
 import { useTaskDraft } from '@/features/tasks/useTaskDraft';
 import { useTaskEdit } from '@/features/tasks/useTaskEdit';
 import { t, useLanguage } from '@/i18n';
-import { dateKeyOf } from '@/lib/time';
+import { dateKeyOf, secondOfDayOf } from '@/lib/time';
 import { layout, spacing, useColors } from '@/theme';
 
 // [전체 지우기]는 하나씩 지우기 번거로울 만큼 있을 때만 보인다(Estimate).
@@ -53,16 +53,19 @@ const TasksStep = () => {
   const breaks = useMemo(() => breakPolicyOf({ breakMode, manualBreakMin, style }), [breakMode, manualBreakMin, style]);
 
   const tasks = useTaskStore((state) => state.tasks);
-  // 오늘 이미 시작한 일은 다시 짜지 않는다. 목록 아래쪽에 흐린 글자로 따로 보인다(제때 = 초록 체크, 늦게 = "늦게 시작").
+  // 오늘 시작했거나 시작 시각이 지난 일은 다시 짜지 않는다. 목록 아래쪽에 흐린 글자로 따로 보인다(StartedTaskRow).
   const plan = usePlanStore((state) => state.plan);
   const todayKey = dateKeyOf(now);
+  const nowSec = secondOfDayOf(now);
   const hasTodayPlan = plan?.dateKey === todayKey;
-  const planTasks = useMemo(() => planningTasksOf(tasks, plan, todayKey), [tasks, plan, todayKey]);
-  const startedIds = useMemo(() => startedTodayIds(plan, todayKey), [plan, todayKey]);
-  const startedTasks = useMemo(() => {
-    const settledIds = settledTodayIds(plan, todayKey);
-    return tasks.filter((task) => settledIds.has(task.id));
-  }, [tasks, plan, todayKey]);
+  const planTasks = useMemo(() => planningTasksOf(tasks, plan, todayKey, nowSec), [tasks, plan, todayKey, nowSec]);
+  const settledTasks = useMemo(() => {
+    const marks = settledMarksOf(plan, todayKey, nowSec);
+    return tasks.flatMap((task) => {
+      const mark = marks.get(task.id);
+      return mark === undefined ? [] : [{ task, mark }];
+    });
+  }, [tasks, plan, todayKey, nowSec]);
   // 중요도 높은 순으로 위에서 아래로(같으면 입력 순). 위에 있을수록 오늘 꼭 해야 할 일이다.
   const sortedTasks = useMemo(
     () => [...planTasks].sort((a, b) => IMPORTANCE_ORDER.indexOf(a.importance) - IMPORTANCE_ORDER.indexOf(b.importance)),
@@ -188,8 +191,8 @@ const TasksStep = () => {
           {sortedTasks.map((task) => (
             <TaskRow key={task.id} task={task} onPress={openEdit} onLongPress={confirmRemove} />
           ))}
-          {startedTasks.map((task) => (
-            <StartedTaskRow key={task.id} task={task} late={!startedIds.has(task.id)} />
+          {settledTasks.map(({ task, mark }) => (
+            <StartedTaskRow key={task.id} task={task} mark={mark} />
           ))}
         </View>
 

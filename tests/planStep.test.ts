@@ -39,15 +39,6 @@ describe('createPlan: [계획 만들기]·[계획 바꾸기]', () => {
     expect(currentPlan()?.windowEndMin).toBeLessThan(24 * 60);
   });
 
-  it('놓친 뒤 다시 넣어 시작한 일은 또 바꿀 때 목록에서 지운다(그날 실패는 그대로)', () => {
-    const carried = [{ taskId: 'a', title: '할일-a', minutes: 30, startMin: 540, done: false }];
-    usePlanStore.getState().setPlan(planOf([taskItem('a', 600, 630), taskItem('b', 640, 700)], { dateKey: TODAY, completedTaskIds: ['a'], carried, rebuilds: 1 }));
-    expect(createPlan(at(10, 35)).ok).toBe(true);
-    expect(useTaskStore.getState().tasks.map((item) => item.id)).toEqual(['b', 'c']);
-    expect(plannedIds()).toEqual(['b', 'c']);
-    expect(currentPlan()?.carried?.map(({ taskId, done }) => [taskId, done])).toEqual([['a', false]]);
-  });
-
   it('지난 계획을 확정하니 이번 달 5번째 실패면 새 계획을 만들지 않는다', () => {
     const fail = (day: string) => ({ dateKey: day, result: 'fail' as const, failNo: 1, tasks: [] });
     const days = ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15'];
@@ -74,8 +65,8 @@ describe('createPlan: [계획 만들기]·[계획 바꾸기]', () => {
       ['a', true],
       ['b', false],
     ]);
-    // 이미 시작한 일은 다시 넣지 않는다.
-    expect(plannedIds()).toEqual(['b', 'c']);
+    // 이미 시작한 일과 놓친 일은 다시 넣지 않는다.
+    expect(plannedIds()).toEqual(['c']);
   });
 
   it('어제 계획이 남아 있으면 먼저 기록으로 확정하고, 어제 시작한 일은 빼고 짠다', () => {

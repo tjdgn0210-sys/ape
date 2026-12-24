@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Icon } from '@/components/ui';
+import type { SettledMark } from '@/features/schedule/carryOver';
 import { t } from '@/i18n';
 import { formatDuration } from '@/lib/time';
 import type { ColorToken } from '@/theme';
@@ -55,16 +56,18 @@ export const TaskRow = ({ task, onPress, onLongPress }: TaskRowProps) => {
   );
 };
 
-// 오늘 이미 시작한 일: 흐린 글자. 제때 시작했으면 초록 체크, 늦게 시작했으면 시간 앞에 "늦게 시작".
-// 결과가 정해져 새 계획에 다시 들어가지 않으므로 누를 수 없다.
-export const StartedTaskRow = ({ task, late }: { task: Task; late: boolean }) => (
-  <View style={styles.row} accessible accessibilityLabel={t('day.taskA11y', { title: task.title, status: t(late ? 'schedule.lateMark' : 'day.statusDone') })}>
+const MARK_KEY = { started: 'day.statusDone', late: 'schedule.lateMark', missed: 'schedule.missedMark', passed: 'tasks.timePassed' } as const;
+
+// 오늘 결과가 정해진 일: 흐린 글자. 제때 시작했으면 초록 체크, 늦게 시작·놓침은 시간 앞에 적고, "시작 시간 지남"은 길어서 시간 없이 적는다(320 폭에서 제목이 가려진다).
+// 새 계획에 다시 들어가지 않으므로 누를 수 없다.
+export const StartedTaskRow = ({ task, mark }: { task: Task; mark: SettledMark }) => (
+  <View style={styles.row} accessible accessibilityLabel={t('day.taskA11y', { title: task.title, status: t(MARK_KEY[mark]) })}>
     <RowContent
       title={task.title}
-      value={late ? `${t('schedule.lateMark')} · ${formatDuration(task.minutes)}` : formatDuration(task.minutes)}
+      value={mark === 'started' ? formatDuration(task.minutes) : mark === 'passed' ? t(MARK_KEY[mark]) : `${t(MARK_KEY[mark])} · ${formatDuration(task.minutes)}`}
       titleColor="textTertiary"
       valueColor="textTertiary"
-      icon={late ? null : <Icon name="checkmark" size={16} color="doneText" />}
+      icon={mark === 'started' ? <Icon name="checkmark" size={16} color="doneText" /> : null}
     />
   </View>
 );
