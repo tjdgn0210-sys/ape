@@ -5,6 +5,7 @@ import { useFrequentStore } from '@/features/frequent/frequentStore';
 import { addDailyTask } from '@/features/routines/saveRoutine';
 import { dateKeyOf } from '@/lib/time';
 
+import { dropSettledTwin } from './dropSettledTwin';
 import { useTaskStore } from './taskStore';
 import { DEFAULT_DRAFT, type Importance } from './types';
 import { useKeyboardHeight } from './useKeyboardHeight';
@@ -58,8 +59,10 @@ export const useTaskDraft = () => {
       if (title.length > 0 && !repeated) {
         lastCommit.current = { title, at: pressedAt };
         const draft = { title, importance, minutes };
-        if (repeatDaily) addDailyTask(draft, dateKeyOf(new Date()));
-        else addTask(draft);
+        const now = new Date();
+        const routineId = dropSettledTwin(title, now);
+        if (repeatDaily) addDailyTask(draft, dateKeyOf(now));
+        else addTask(draft, routineId);
         recordFrequent(draft);
         resetDraft();
       }

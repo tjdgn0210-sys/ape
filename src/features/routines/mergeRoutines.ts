@@ -2,7 +2,7 @@ import type { Task } from '@/features/tasks/types';
 
 import type { Routine } from './types';
 
-const titleKey = (title: string) => title.trim().normalize('NFC').toLowerCase();
+export const titleKey = (title: string) => title.trim().normalize('NFC').toLowerCase();
 
 // 반복 할 일을 넣거나 고친다. 제목이 같은 다른 반복은 이것 하나로 합친다(사용자 결정: 겹쳐 쌓이지 않게).
 // 요일은 모두 더하고, 중요도·시간은 지금 넣는 것을 쓴다. mergedIds = 합쳐져 사라진 반복의 id.

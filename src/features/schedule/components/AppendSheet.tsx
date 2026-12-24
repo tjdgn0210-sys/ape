@@ -4,6 +4,7 @@ import { Keyboard, StyleSheet, View, type TextInputInstance } from 'react-native
 
 import { AppText, BottomSheet, Button, Stepper, TextField } from '@/components/ui';
 import { useFrequentStore } from '@/features/frequent/frequentStore';
+import { dropSettledTwin } from '@/features/tasks/dropSettledTwin';
 import { useTaskStore } from '@/features/tasks/taskStore';
 import { DEFAULT_DRAFT } from '@/features/tasks/types';
 import { dateKeyOf, formatClockLabel, formatDuration, minuteOfDayOf } from '@/lib/time';
@@ -24,6 +25,8 @@ const appendToToday = (title: string, minutes: number, breakMin: number): boolea
 
   // 시간이 모자라 뺐던 일을 같은 이름으로 다시 넣으면 할 일 목록에 또 만들지 않고 그 할 일을 쓴다.
   // 계획을 바꿔 넘겨받은(carried) 할 일의 id도 쓰는 중으로 본다. 아니면 같은 제목으로 붙인 새 일이 넘겨받은 일과 같은 id가 되어 실패 판정에서 빠진다.
+  // 놓쳐서 흐리게 남은 같은 이름의 일이 있으면 지우고 새것만 남긴다.
+  const routineId = dropSettledTwin(title, pressed);
   const { tasks, addTask, updateTask } = useTaskStore.getState();
   const planned = new Set([
     ...plan.items.flatMap((item) => (item.kind === 'task' ? [item.taskId] : [])),
@@ -31,8 +34,8 @@ const appendToToday = (title: string, minutes: number, breakMin: number): boolea
   ]);
   const existing = tasks.find((task) => task.title === title && !planned.has(task.id));
   const draft = { title, importance: existing?.importance ?? DEFAULT_DRAFT.importance, minutes: Math.min(minutes, slot.maxMinutes) };
-  if (existing !== undefined) updateTask(existing.id, draft);
-  const next = appendTask(plan, { taskId: existing?.id ?? addTask(draft), ...draft }, slot);
+  if (existing !== undefined) updateTask(existing.id, draft, routineId);
+  const next = appendTask(plan, { taskId: existing?.id ?? addTask(draft, routineId), ...draft }, slot);
   if (next === null) return false;
   usePlanStore.getState().setPlan(next);
   useLastPlanStore.getState().append(draft);
