@@ -7,6 +7,7 @@ import { useFrequentStore } from '@/features/frequent/frequentStore';
 import { dropSettledTwin } from '@/features/tasks/dropSettledTwin';
 import { useTaskStore } from '@/features/tasks/taskStore';
 import { DEFAULT_DRAFT } from '@/features/tasks/types';
+import { keepDraft, keptDraft } from '@/lib/keptDraft';
 import { dateKeyOf, formatClockLabel, formatDuration, minuteOfDayOf } from '@/lib/time';
 import { layout, spacing } from '@/theme';
 
@@ -55,8 +56,10 @@ type AppendSheetProps = {
 // 할 일 추가: 이름과 길이만 정하고 바로 [추가]. 맨 뒤에 붙일 때는 중요도가 쓰이지 않아서 묻지 않는다(보통).
 // 모양은 할 일 시트(TaskSheet)와 같다. 붙인 일은 되돌리기 어려워서 키보드의 완료 키는 키보드만 내리고, 추가는 버튼으로만 한다.
 export const AppendSheet = ({ visible, slot: liveSlot, breakMin, onClose }: AppendSheetProps) => {
-  const [title, setTitle] = useState('');
-  const [picked, setPicked] = useState(DEFAULT_DRAFT.minutes);
+  // 알림을 눌러 화면이 새로 그려지기 전에 쓰던 것이 있으면 다시 열 때 보여 준다.
+  const [kept] = useState(() => keptDraft<{ title: string; picked: number }>('append'));
+  const [title, setTitle] = useState(kept?.title ?? '');
+  const [picked, setPicked] = useState(kept?.picked ?? DEFAULT_DRAFT.minutes);
 
   // 닫히는 동안에는 마지막 모습을 그대로 둔다(붙이고 나면 자리가 바뀌어 글자가 잠깐 바뀌어 보인다).
   const [slot, setSlot] = useState(liveSlot);
@@ -73,6 +76,10 @@ export const AppendSheet = ({ visible, slot: liveSlot, breakMin, onClose }: Appe
       setPicked(appendMinutesFor(liveSlot));
     }
   }
+
+  useEffect(() => {
+    keepDraft('append', added || title.trim() === '' ? null : { title, picked });
+  }, [added, title, picked]);
 
   // 시트가 열리면 바로 키보드가 뜨게 한다(사용자 요청). autoFocus만으로는 안드로이드의 Modal 안에서
   // 키보드가 안 뜨는 경우가 있어서, 시트가 올라온 뒤 한 번 더 포커스를 준다.

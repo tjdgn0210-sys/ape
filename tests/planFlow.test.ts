@@ -6,7 +6,7 @@ import { saveRoutine } from '@/features/routines/saveRoutine';
 import { useDraftStore } from '@/features/schedule/draftStore';
 import { lastPlanTasksOf, useLastPlanStore } from '@/features/schedule/lastPlanStore';
 import { usePlanStore } from '@/features/schedule/planStore';
-import { LATEST_END, clampEnd, isTooLateToday } from '@/features/schedule/presets';
+import { LATEST_END, clampEnd, isTooLateToday, isTooShort } from '@/features/schedule/presets';
 import { resolveNow } from '@/features/schedule/resolveNow';
 import { resetAll } from '@/features/settings/resetAll';
 import { useTaskStore } from '@/features/tasks/taskStore';
@@ -111,5 +111,12 @@ describe('창이 닫힌 뒤에 할 일', () => {
     useOpenWindows.setState({ count: 1 });
     useOpenWindows.setState({ count: 0 });
     expect(run).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('1단계: 너무 짧은 시간', () => {
+  it('5분보다 짧으면 막고, 5분부터는 넘어간다', () => {
+    expect(isTooShort(600, 604)).toBe(true);
+    expect(isTooShort(600, 605)).toBe(false);
   });
 });

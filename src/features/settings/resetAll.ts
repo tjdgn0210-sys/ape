@@ -8,6 +8,7 @@ import { usePrefsStore } from '@/features/schedule/prefsStore';
 import { useStartEffectStore } from '@/features/schedule/startEffectStore';
 import { usePreviousPlanStore } from '@/features/tasks/previousPlanStore';
 import { useTaskStore } from '@/features/tasks/taskStore';
+import { clearKeptDrafts } from '@/lib/keptDraft';
 import { dateKeyOf } from '@/lib/time';
 
 import { useSettingsStore } from './settingsStore';
@@ -16,6 +17,7 @@ import { useSettingsStore } from './settingsStore';
 // 각 저장소를 처음 값으로 바꾸면 저장(AsyncStorage)도 그 값으로 덮어써진다.
 // 알림과 잠금화면 카드는 계획표가 비면 각자 알아서 지운다(useReminders, useLiveActivity).
 export const resetAll = () => {
+  clearKeptDrafts();
   const stores = [
     useTaskStore,
     usePreviousPlanStore,

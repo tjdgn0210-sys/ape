@@ -25,7 +25,7 @@ export const describeDays = (days: readonly number[]) => {
   if (sameDays(sorted, WEEKEND)) return t('routine.weekend');
   return WEEK_ORDER.filter((day) => sorted.includes(day))
     .map((day) => weekdayLabel(day))
-    .join('·');
+    .join('·\u200B'); // 좁은 곳에서는 가운뎃점 뒤에서만 줄을 바꾼다(요일 이름이 중간에 안 꺾이게)
 };
 
 export const toggleDay = (days: readonly number[], day: number) =>

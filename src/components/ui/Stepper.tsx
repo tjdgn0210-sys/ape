@@ -113,7 +113,8 @@ export const Stepper = ({ value, onChange, min, max, step = durationStep, format
       <StepButton kind="minus" label={t('stepper.minus', { name: accessibilityLabel })} disabled={value <= min} onStep={() => move(-1)} />
       <AppText
         variant={narrow ? 'body' : 'label'}
-        numberOfLines={1}
+        // 좁은 폰에서 긴 시간("11 hr 45 min")은 잘리지 않고 두 줄로.
+        numberOfLines={narrow ? 2 : 1}
         adjustsFontSizeToFit
         minimumFontScale={0.75}
         style={[styles.value, { minWidth: (narrow ? VALUE_WIDTH_NARROW : VALUE_WIDTH) * scale }]}

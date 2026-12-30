@@ -35,7 +35,7 @@ export const PlanAlertRow = ({ label, enabled, minute, onEnabled, onMinute }: Pl
       <TimePickerSheet
         visible={open}
         title={label}
-        hint={t('settings.planAlertHint')}
+        hint={t(canTurnOff ? 'settings.planAlertHint' : 'settings.planAlertOffHint')}
         value={minute}
         onClose={close}
         onConfirm={(next) => {

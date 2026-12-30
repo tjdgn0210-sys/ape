@@ -15,7 +15,7 @@ import { TimeWheels } from '@/features/schedule/components/TimeWheels';
 import { WHEEL_ROW } from '@/features/schedule/components/WheelColumn';
 import { dropYesterdayDraft, refreshStaleDraft, useDraftStore } from '@/features/schedule/draftStore';
 import { usePlanStore } from '@/features/schedule/planStore';
-import { LATEST_END, clampEnd, isTooLateToday } from '@/features/schedule/presets';
+import { LATEST_END, clampEnd, isTooLateToday, isTooShort } from '@/features/schedule/presets';
 import { MAX_REBUILDS_PER_DAY } from '@/features/schedule/types';
 import { t, useLanguage } from '@/i18n';
 import { dateKeyOf, formatClockLabel, formatDuration, minuteOfDayOf } from '@/lib/time';
@@ -48,12 +48,17 @@ const TimeStep = () => {
   const [side, setSide] = useState<TimeSide>('end');
   // 휠을 돌리는 동안의 시각(멈추면 저장하고 비운다). 위 숫자와 총 시간이 휠을 바로 따라간다.
   const [turning, setTurning] = useState<number | null>(null);
+  // 시작을 지금보다 이르게 돌려 되돌렸으면 다음에 고칠 때까지 까닭을 보여 준다(돌리는 중을 막지 않게 창은 띄우지 않는다).
+  const [pastStart, setPastStart] = useState(false);
   // 시작은 지금보다 이를 수 없다.
   const shownStart = side === 'start' && turning !== null ? Math.max(turning, nowMin) : startMin;
   const shownEnd = side === 'end' && turning !== null ? clampEnd(turning) : endMin;
   const available = shownEnd - shownStart;
   // 밤 11시 50분쯤부터는 무엇을 골라도 할 일이 들어가지 않는다. 시간을 고치라고 하지 않고 그 이유를 말한다.
   const checkText = t(isTooLateToday(nowMin) ? 'time.tooLate' : 'time.checkBody');
+  const tooShortText = t(isTooLateToday(nowMin) ? 'time.tooLate' : 'time.tooShort');
+  const short = isTooShort(shownStart, shownEnd);
+  const problem = available <= 0 ? checkText : pastStart ? t('time.pastStart') : short ? tooShortText : null;
 
   // 휠이 구르는 중에 [다음]이나 시작·종료를 누르면, 멈춰서 값이 정해진 뒤에 한다.
   // (구르는 중의 값으로 넘어가면 맞는 시간인데도 막히거나 다른 시각이 저장된다.)
@@ -88,6 +93,7 @@ const TimeStep = () => {
   const selectSide = (next: TimeSide) =>
     whenStill(() => {
       setTurning(null);
+      setPastStart(false);
       setSide(next);
     });
   const saveTime = (minuteOfDay: number) => {
@@ -96,6 +102,7 @@ const TimeStep = () => {
     dropYesterdayDraft();
     const draft = useDraftStore.getState();
     const from = minuteOfDayOf(new Date());
+    setPastStart(side === 'start' && minuteOfDay < from);
     if (side === 'start') {
       setDraft({ startMin: Math.max(minuteOfDay, from), endMin: draft.endMin });
       return;
@@ -148,8 +155,8 @@ const TimeStep = () => {
     dropYesterdayDraft();
     const draft = useDraftStore.getState();
     const from = Math.max(draft.startMin, minuteOfDayOf(new Date()));
-    if (draft.endMin <= from) {
-      showConfirm(t('time.checkTitle'), checkText, [{ text: t('common.ok') }]);
+    if (isTooShort(from, draft.endMin)) {
+      showConfirm(t('time.checkTitle'), draft.endMin <= from ? checkText : tooShortText, [{ text: t('common.ok') }]);
       return;
     }
     setTurning(null);
@@ -174,8 +181,8 @@ const TimeStep = () => {
       <AppHeader
         title={t('time.stepTitle')}
         special={specialDayLine(todayKey)}
-        subtitle={available > 0 ? t('time.total', { duration: formatDuration(available) }) : checkText}
-        subtitleTone={available > 0 ? 'secondary' : 'danger'}
+        subtitle={problem ?? t('time.total', { duration: formatDuration(available) })}
+        subtitleTone={problem === null ? 'secondary' : 'danger'}
         onBack={editing ? backToSchedule : undefined}
         step={{ now: 1, total: 2 }}
       />

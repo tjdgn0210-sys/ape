@@ -6,6 +6,7 @@ import { AppText, BottomSheet, Button, Chip, TextField } from '@/components/ui';
 import { WEEK_ORDER, describeDays, toggleDay, weekdayLabel } from '@/features/routines/types';
 import { t } from '@/i18n';
 import { weekdayLong } from '@/i18n/format';
+import { keepDraft, keptDraft } from '@/lib/keptDraft';
 import { keepWordsOnWeb, layout, spacing } from '@/theme';
 
 import type { TaskForm } from '../types';
@@ -37,10 +38,31 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
   const [draft, setDraft] = useState<TaskForm>(initial);
   // 처음 값은 열 때 한 번만 정한다(바깥이 다시 그려져도 고치던 내용이 지워지지 않게).
   const [wasVisible, setWasVisible] = useState(false);
+  // 알림을 눌러 화면이 바뀌며 시트가 통째로 사라졌으면, 같은 시트를 다시 열 때 고치던 것을 되살린다.
+  const [keptKey, setKeptKey] = useState('');
   if (visible !== wasVisible) {
     setWasVisible(visible);
-    if (visible) setDraft(initial);
+    if (visible) {
+      const key = `sheet:${requireDays}:${isNew}:${initial.title}`;
+      setKeptKey(key);
+      setDraft(keptDraft<TaskForm>(key) ?? initial);
+    }
   }
+  const open = useRef({ visible, keptKey, draft });
+  useEffect(() => {
+    open.current = { visible, keptKey, draft };
+  });
+  useEffect(() => {
+    if (visible) keepDraft(keptKey, null);
+  }, [visible, keptKey]);
+  // 열린 채로 사라질 때만 남긴다(바깥 누르기·저장으로 닫은 것은 남기지 않는다).
+  useEffect(
+    () => () => {
+      const last = open.current;
+      if (last.visible) keepDraft(last.keptKey, last.draft);
+    },
+    [],
+  );
 
   // 새로 만들 때만 바로 키보드가 뜨게 한다(사용자 요청). autoFocus만으로는 안드로이드의 Modal 안에서
   // 키보드가 안 뜨는 경우가 있어서, 시트가 올라온 뒤 한 번 더 포커스를 준다.
@@ -52,7 +74,9 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
   }, [visible, isNew]);
 
   const insets = useSafeAreaInsets();
-  const windowHeight = useWindowDimensions().height;
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  // 좁은 폰에서는 요일 일곱 개가 "M…"처럼 잘리지 않게 글자를 한 단계 줄이고 양옆을 조금 넓힌다.
+  const narrow = windowWidth < 360;
   const keyboardHeight = useKeyboardHeight();
   const maxHeight = windowHeight - keyboardHeight - insets.top - TOP_GAP - SHEET_PADDING_TOP - Math.max(insets.bottom + 9, 16);
 
@@ -82,11 +106,12 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
                   {noDays ? t('sheet.pickDays') : describeDays(draft.days)}
                 </AppText>
               </View>
-              <View style={styles.days}>
+              <View style={[styles.days, narrow && styles.daysNarrow]}>
                 {WEEK_ORDER.map((day) => (
                   <Chip
                     key={day}
                     width="fill"
+                    compact={narrow}
                     label={weekdayLabel(day)}
                     accessibilityLabel={weekdayLong(day)}
                     selected={draft.days.includes(day)}
@@ -134,6 +159,7 @@ const styles = StyleSheet.create({
   repeatHead: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   repeatValue: { flexShrink: 1, textAlign: 'right' },
   days: { flexDirection: 'row' },
+  daysNarrow: { marginHorizontal: -spacing.sm },
   note: { marginTop: spacing.xs },
   save: { marginTop: spacing.lg },
   delete: { marginTop: spacing.xs },

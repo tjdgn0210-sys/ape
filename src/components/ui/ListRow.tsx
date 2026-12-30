@@ -35,15 +35,20 @@ export const ListRow = ({ label, value, chevron = false, tone = 'default', onPre
   const spoken = accessibilityLabel ?? (value === undefined || checked !== undefined ? label : `${label}, ${value}`);
   const content = (
     <>
-      <AppText variant="body" color={tone === 'danger' ? 'danger' : selected === false ? 'textSecondary' : 'ink'} numberOfLines={2} style={[styles.label, labelStyle]}>
+      <AppText variant="body" color={tone === 'danger' ? 'danger' : selected === false ? 'textSecondary' : 'ink'} numberOfLines={3} style={[styles.label, labelStyle]}>
         {label}
       </AppText>
       {value !== undefined ? (
-        <AppText variant="body" color="textSecondary" numberOfLines={2} style={styles.value}>
+        <AppText variant="body" color="textSecondary" numberOfLines={3} style={styles.value}>
           {value}
         </AppText>
       ) : null}
-      {chevron ? <Icon name="chevronRight" size={11} color="textTertiary" /> : null}
+      {/* 이름과 값이 길어도 화살표는 눌려 작아지지 않는다. */}
+      {chevron ? (
+        <View style={styles.chevron}>
+          <Icon name="chevronRight" size={11} color="textTertiary" />
+        </View>
+      ) : null}
       {selected === true ? <Icon name="checkmark" size={20} color="ink" /> : null}
     </>
   );
@@ -71,7 +76,8 @@ export const ListRow = ({ label, value, chevron = false, tone = 'default', onPre
 const styles = StyleSheet.create({
   root: { minHeight: 52, paddingVertical: spacing.xs, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   label: { flexGrow: 1, flexShrink: 1 },
-  // 자리가 모자라면 이름이 두 줄로 내려가고, 값은 줄지 않는다("오전 9:00"이 꺾이지 않게).
-  value: { flexShrink: 0, maxWidth: '62%', textAlign: 'right' },
+  // 자리가 모자라면 이름이 여러 줄로 내려가고, 값은 줄지 않는다("오전 9:00"이 꺾이지 않게).
+  value: { flexShrink: 0, maxWidth: '55%', textAlign: 'right' },
+  chevron: { flexShrink: 0 },
   pressed: { opacity: 0.5 },
 });

@@ -18,5 +18,8 @@ export const defaultTimeDraft = (nowMin: number): TimeDraft => timeDraftWithSpan
 // 휠에서 고른 종료 시각을 23:55까지로 맞춘다. 밤 12시(0분)는 "오늘이 끝날 때까지"라는 뜻이므로 가장 늦은 종료로 본다.
 export const clampEnd = (minuteOfDay: number) => (minuteOfDay === 0 ? LATEST_END : Math.min(minuteOfDay, LATEST_END));
 
+// 가장 짧은 할 일(5분)도 안 들어가는 시간인지.
+export const isTooShort = (startMin: number, endMin: number) => endMin - startMin < STEP;
+
 // 가장 늦은 종료까지 가장 짧은 할 일(5분)도 안 들어가는 늦은 밤인지. 첫 할 일은 다음 분부터 시작한다(createPlan).
 export const isTooLateToday = (nowMin: number) => LATEST_END - (nowMin + 1) < STEP;
