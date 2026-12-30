@@ -8,9 +8,12 @@ import { t } from '@/i18n';
 import { useTaskStore } from './taskStore';
 import { DEFAULT_FORM, type Task, type TaskForm } from './types';
 
-type SheetState = { open: boolean; editingId: string | null; initial: TaskForm };
+// repeats: 반복 할 일에서 온 것인지(시트에 "오늘 것만 바뀌어요"를 보인다)
+type SheetState = { open: boolean; editingId: string | null; initial: TaskForm; repeats: boolean };
 
-const CLOSED: SheetState = { open: false, editingId: null, initial: DEFAULT_FORM };
+const CLOSED: SheetState = { open: false, editingId: null, initial: DEFAULT_FORM, repeats: false };
+
+const isRepeating = (task: Task) => useRoutineStore.getState().routines.some((routine) => routine.id === task.routineId);
 
 // 할 일 고치기(시트)와 지우기
 export const useTaskEdit = () => {
@@ -23,7 +26,12 @@ export const useTaskEdit = () => {
   const closeSheet = useCallback(() => setSheet((prev) => ({ ...prev, open: false })), []);
   const openEdit = useCallback(
     (task: Task) =>
-      setSheet({ open: true, editingId: task.id, initial: { ...DEFAULT_FORM, title: task.title, importance: task.importance, minutes: task.minutes } }),
+      setSheet({
+        open: true,
+        editingId: task.id,
+        initial: { ...DEFAULT_FORM, title: task.title, importance: task.importance, minutes: task.minutes },
+        repeats: isRepeating(task),
+      }),
     [],
   );
   // 고치는 건 오늘 목록의 이 할 일뿐이다(지우기와 같다). 반복 규칙은 설정의 반복 할 일에서만 고친다.
@@ -40,8 +48,8 @@ export const useTaskEdit = () => {
   );
   const confirmRemove = useCallback(
     (task: Task) => {
-      // 지우는 건 오늘 목록의 이 할 일뿐이고, 반복 자체는 설정에서 지운다.
-      showConfirm(t('tasks.deleteTitle'), task.title, [
+      // 지우는 건 오늘 목록의 이 할 일뿐이고, 반복 자체는 설정에서 지운다. 다음 날 또 나와서 놀라지 않게 알려 준다.
+      showConfirm(t('tasks.deleteTitle'), isRepeating(task) ? t('tasks.deleteRepeatBody', { title: task.title }) : task.title, [
         { text: t('common.cancel'), style: 'cancel' },
         { text: t('common.delete'), style: 'destructive', onPress: () => removeTask(task.id) },
       ]);

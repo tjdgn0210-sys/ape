@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { AppHeader, ListRow, Screen } from '@/components/ui';
 import { resetTo, todayHref } from '@/features/navigation/resetTo';
@@ -11,7 +12,7 @@ import { SettingsSection } from '@/features/settings/components/SettingsSection'
 import { TaskAlertsRow } from '@/features/settings/components/TaskAlertsRow';
 import { FONT_SCALE, FONT_SIZE_LABEL, FONT_SIZE_ORDER, useSettingsStore } from '@/features/settings/settingsStore';
 import { LANGUAGES, LANGUAGE_NAME, t, useLanguage, useLanguageStore } from '@/i18n';
-import { typography } from '@/theme';
+import { layout, typography } from '@/theme';
 
 // 글자 크기 시트: 각 줄을 그 크기로 보여 준다(지금 크기 설정과 상관없이).
 const sampleSize = (scale: number) => ({ fontSize: typography.body.fontSize * scale, lineHeight: typography.body.lineHeight * scale });
@@ -29,64 +30,73 @@ const SettingsScreen = () => {
   const goBack = () => (router.canGoBack() ? router.back() : resetTo(router, todayHref()));
 
   return (
-    <Screen scroll>
+    <Screen>
       <AppHeader title={t('common.settings')} onBack={goBack} />
-      {/* 알림이 꺼져 있을 때만 맨 위에 나온다. */}
-      <PermissionNotice />
+      {/* 머리글은 다른 화면처럼 자리를 지킨다(글자가 상태 표시줄과 겹치지 않고, 끝까지 내려가도 ‹ 가 보인다). */}
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* 알림이 꺼져 있을 때만 맨 위에 나온다. */}
+        <PermissionNotice />
 
-      <RoutineSection />
+        <RoutineSection />
 
-      <SettingsSection title={t('settings.alerts')}>
-        <PlanAlertRow
-          label={t('settings.morning')}
-          enabled={settings.morningEnabled}
-          minute={settings.morningMinute}
-          onEnabled={settings.setMorningEnabled}
-          onMinute={settings.setMorningMinute}
-        />
-        <PlanAlertRow
-          label={t('settings.evening')}
-          enabled={settings.eveningEnabled}
-          minute={settings.eveningMinute}
-          onEnabled={settings.setEveningEnabled}
-          onMinute={settings.setEveningMinute}
-        />
-        <TaskAlertsRow kinds={settings.reminderKinds} onChange={settings.setReminderKind} />
-      </SettingsSection>
+        <SettingsSection title={t('settings.alerts')}>
+          <PlanAlertRow
+            label={t('settings.morning')}
+            enabled={settings.morningEnabled}
+            minute={settings.morningMinute}
+            onEnabled={settings.setMorningEnabled}
+            onMinute={settings.setMorningMinute}
+          />
+          <PlanAlertRow
+            label={t('settings.evening')}
+            enabled={settings.eveningEnabled}
+            minute={settings.eveningMinute}
+            onEnabled={settings.setEveningEnabled}
+            onMinute={settings.setEveningMinute}
+          />
+          <TaskAlertsRow kinds={settings.reminderKinds} onChange={settings.setReminderKind} />
+        </SettingsSection>
 
-      <SettingsSection title={t('settings.display')}>
-        <PickRow
-          label={t('settings.language')}
-          options={LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAME[value] }))}
-          value={language}
-          onChange={setLanguage}
-        />
-        <PickRow
-          label={t('settings.fontSize')}
-          options={FONT_SIZE_ORDER.map((value) => ({ value, label: FONT_SIZE_LABEL[value], labelStyle: sampleSize(FONT_SCALE[value]) }))}
-          value={settings.fontSize}
-          onChange={settings.setFontSize}
-        />
-        <ListRow
-          label={t('settings.darkMode')}
-          value={dark ? t('common.onState') : t('common.offState')}
-          checked={dark}
-          onPress={() => settings.setTheme(dark ? 'light' : 'dark')}
-        />
-      </SettingsSection>
+        <SettingsSection title={t('settings.display')}>
+          <PickRow
+            label={t('settings.language')}
+            options={LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAME[value] }))}
+            value={language}
+            onChange={setLanguage}
+          />
+          <PickRow
+            label={t('settings.fontSize')}
+            options={FONT_SIZE_ORDER.map((value) => ({ value, label: FONT_SIZE_LABEL[value], labelStyle: sampleSize(FONT_SCALE[value]) }))}
+            value={settings.fontSize}
+            onChange={settings.setFontSize}
+          />
+          <ListRow
+            label={t('settings.darkMode')}
+            value={dark ? t('common.onState') : t('common.offState')}
+            checked={dark}
+            onPress={() => settings.setTheme(dark ? 'light' : 'dark')}
+          />
+        </SettingsSection>
 
-      <SettingsSection>
-        <ListRow
-          label={t('settings.tutorial')}
-          onPress={() => {
-            settings.setTutorialSeen(false);
-            goBack();
-          }}
-        />
-        <ResetRow />
-      </SettingsSection>
+        <SettingsSection>
+          <ListRow
+            label={t('settings.tutorial')}
+            onPress={() => {
+              settings.setTutorialSeen(false);
+              goBack();
+            }}
+          />
+          <ResetRow />
+        </SettingsSection>
+      </ScrollView>
     </Screen>
   );
 };
+
+const styles = StyleSheet.create({
+  // [−][+] 같은 누르는 칸이 잘리지 않게 화면 끝까지 넓히고 안쪽 여백으로 되돌린다.
+  scroll: { flex: 1, marginHorizontal: -layout.screenMargin },
+  content: { paddingHorizontal: layout.screenMargin, paddingBottom: 24 },
+});
 
 export default SettingsScreen;

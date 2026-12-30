@@ -53,6 +53,13 @@ const HistoryScreen = () => {
   const monthKey = monthKeyOf(selectedKey);
   const isThisMonth = monthKey === monthKeyOf(todayKey);
 
+  // 오늘을 펼쳐 둔 채 날이 바뀌면(밤새 켜 두거나 다음 날 다시 열면) 새 오늘로 옮긴다. 실패한 날은 유인원이 박히는 모습을 보여 줘야 해서 그대로 둔다.
+  const [shownToday, setShownToday] = useState(todayKey);
+  if (shownToday !== todayKey) {
+    setShownToday(todayKey);
+    if (selectedKey === shownToday && slamKey === null && records[shownToday]?.result !== 'fail') setSelectedKey(todayKey);
+  }
+
   // 이 화면을 보고 있는 중에 자정이 지나 실패가 확정되면 그 날짜를 펼친다(저장소 값에 맞추는 동기화).
   useEffect(() => {
     if (slamKey === null) return;

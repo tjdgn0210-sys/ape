@@ -71,7 +71,7 @@ export const AppHeader = ({ title, subtitle = null, subtitleTone = 'secondary', 
       {step === undefined && onBack !== undefined ? <View style={styles.bar} /> : <StepBar now={step?.now ?? 0} total={step?.total ?? 0} />}
       <View style={styles.row}>
         {onBack === undefined ? null : (
-          <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={onBack} style={styles.back}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={onBack} style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
             <View style={styles.flip}>
               <Icon name="chevronRight" size={20} color="ink" />
             </View>
@@ -82,7 +82,7 @@ export const AppHeader = ({ title, subtitle = null, subtitleTone = 'secondary', 
           {title}
         </AppText>
         {onBack === undefined ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={t('common.settings')} onPress={() => router.navigate('/settings')} style={styles.gear}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('common.settings')} onPress={() => router.navigate('/settings')} style={({ pressed }) => [styles.gear, pressed && styles.pressed]}>
             <Icon name="gear" size={22} color="textTertiary" />
           </Pressable>
         ) : null}
@@ -113,6 +113,7 @@ const styles = StyleSheet.create({
   flip: { transform: [{ scaleX: -1 }] },
   // 누르는 칸은 48×48, 보이는 톱니는 오른쪽 여백(24)에 딱 맞는다.
   gear: { width: 48, height: 48, justifyContent: 'center', alignItems: 'flex-end' },
+  pressed: { opacity: 0.5 },
   line: { marginTop: 2 },
   // ‹ 가 있으면 아래 줄도 제목의 왼쪽 끝에 맞춘다.
   underBack: { paddingLeft: 28 },

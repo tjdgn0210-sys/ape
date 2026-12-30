@@ -5,7 +5,7 @@ import type { TaskDraft } from '@/features/tasks/types';
 import { createId } from '@/lib/id';
 import { secondOfDayOf } from '@/lib/time';
 
-import { putRoutine, relinkTasks } from './mergeRoutines';
+import { putRoutine, relinkTasks, titleKey } from './mergeRoutines';
 import { useRoutineStore } from './routineStore';
 import { ALL_DAYS, type Routine } from './types';
 
@@ -33,11 +33,16 @@ export const saveRoutine = (id: string | null, draft: TaskDraft, days: readonly 
 };
 
 // 할 일 화면에서 "매일 반복"을 켜고 넣을 때. 같은 반복의 할 일이 아직 시작 시각 전으로 목록에 있으면 그것을 고치고 또 넣지 않는다.
+// 반복 없이 먼저 적어 둔 같은 이름의 할 일도 마찬가지다(반복으로 바꾸려고 다시 적은 것이라 둘로 남지 않게 잇는다).
 export const addDailyTask = (draft: TaskDraft, todayKey: string) => {
   const routineId = saveRoutine(null, draft, ALL_DAYS);
-  const { tasks, addTask } = useTaskStore.getState();
+  const { tasks, addTask, updateTask } = useTaskStore.getState();
   const settled = settledTodayIds(usePlanStore.getState().plan, todayKey, secondOfDayOf(new Date()));
-  if (!tasks.some((task) => task.routineId === routineId && !settled.has(task.id))) addTask(draft, routineId);
+  const open = tasks.filter((task) => !settled.has(task.id));
+  if (open.some((task) => task.routineId === routineId)) return;
+  const twin = open.find((task) => task.routineId === undefined && titleKey(task.title) === titleKey(draft.title));
+  if (twin === undefined) addTask(draft, routineId);
+  else updateTask(twin.id, draft, routineId);
 };
 
 // 예전 버전에서 이미 겹쳐 저장된 반복을 합친다(나중에 만든 것의 중요도·시간을 쓴다).

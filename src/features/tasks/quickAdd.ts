@@ -1,4 +1,5 @@
 import { suggestionsFor, type FrequentTask } from '@/features/frequent/frequent';
+import { titleKey } from '@/features/routines/mergeRoutines';
 
 import type { Task, TaskDraft } from './types';
 
@@ -30,10 +31,13 @@ export const quickAddItems = ({ due, lastPlan, frequent, listedTitles, query }: 
   const typed = plain(query);
   const matches = (title: string) => typed.length === 0 || plain(title).includes(typed);
 
-  const routines = due.filter((task) => !listedTitles.includes(task.title) && matches(task.title));
+  // 같은 제목인지는 반복을 합칠 때와 같은 기준(앞뒤 빈칸·대소문자 무시)으로 본다.
+  const listed = new Set(listedTitles.map(titleKey));
+  const routines = due.filter((task) => !listed.has(titleKey(task.title)) && matches(task.title));
   const taken = [...listedTitles, ...due.map((task) => task.title)];
+  const takenKeys = new Set(taken.map(titleKey));
   // 글을 쓰는 중에는 한 가지를 찾는 것이므로 통째로 불러오기는 숨긴다.
-  const last = typed.length === 0 ? lastPlan.filter((task) => !taken.includes(task.title)) : [];
+  const last = typed.length === 0 ? lastPlan.filter((task) => !takenKeys.has(titleKey(task.title))) : [];
   const fixed: QuickAddItem[] = [
     ...routines.map((task) => ({ kind: 'routine', task }) as const),
     ...(last.length > 0 ? [{ kind: 'last', tasks: last } as const] : []),

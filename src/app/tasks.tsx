@@ -212,17 +212,18 @@ const TasksStep = () => {
       </ScrollView>
 
       {writing ? null : (
-        <View>
+        <View style={styles.bottom}>
           {timeValid && planTasks.length > 0 && chosen !== undefined ? (
             <BreakLine choice={chosen} manualBreakMin={manualBreakMin} shortMin={fitNow.needed - fitNow.available} onPress={() => setBreakSheetOpen(true)} />
           ) : null}
+          {/* 목록이 비었을 때만 끈다. 모두 이미 시작했거나 시간이 지난 일이면 눌렀을 때 왜 안 되는지 알려 준다(useMakePlan). */}
           {/* 하는 일 그대로 적는다: 누르면 바로 계획표가 만들어진다(오늘 계획이 있으면 바꾼다). */}
-          <Button label={hasTodayPlan ? t('break.replace') : t('break.create')} disabled={planTasks.length === 0 && !hasText} onPress={pressMain} style={styles.main} />
+          <Button label={hasTodayPlan ? t('break.replace') : t('break.create')} disabled={tasks.length === 0 && !hasText} onPress={pressMain} style={styles.main} />
         </View>
       )}
 
       <BreakSheet visible={breakSheetOpen} choices={choices} onClose={() => setBreakSheetOpen(false)} />
-      <TaskSheet visible={sheet.open} initial={sheet.initial} isNew={false} onClose={closeSheet} onSave={saveEdit} onDelete={deleteEditing} />
+      <TaskSheet visible={sheet.open} initial={sheet.initial} isNew={false} onClose={closeSheet} onSave={saveEdit} onDelete={deleteEditing} note={sheet.repeats ? t('sheet.todayOnly') : undefined} />
     </Screen>
   );
 };
@@ -239,6 +240,8 @@ const styles = StyleSheet.create({
   options: { marginTop: spacing.xs },
   list: { marginTop: spacing.sm },
   clearAll: { minHeight: layout.hitTarget, alignSelf: 'flex-start', justifyContent: 'center', paddingRight: spacing.xl },
+  // 스크롤되다 잘린 목록 글자가 바로 아래 "쉬는 시간" 줄에 붙어 보이지 않게 띄운다.
+  bottom: { marginTop: spacing.sm },
   main: { marginTop: spacing.xs },
 });
 

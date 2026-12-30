@@ -82,6 +82,7 @@ export const ko = {
   'tabs.history': '달력',
   'step.a11y': '{step}단계, 모두 {total}단계',
   'exit.title': '앱을 종료할까요?',
+  'exit.confirm': '종료',
 
   // 중요도·쉬는 시간·설정 값 이름
   'importance.high': '높음',
@@ -128,6 +129,7 @@ export const ko = {
   'tasks.clearAllTitle': '모두 지울까요?',
   'tasks.clearAllBody': '오늘 할 일이 모두 지워져요.\n반복 할 일은 입력 칸 아래에서 다시 넣을 수 있어요.',
   'tasks.deleteTitle': '삭제할까요?',
+  'tasks.deleteRepeatBody': '{title}\n오늘 것만 지워져요. 반복은 설정에서 지울 수 있어요.',
   'tasks.forgetHint': '길게 누르면 이 줄에서 빼요',
   'tasks.forgetTitle': '자주 한 일에서 뺄까요?',
   'tasks.forgetConfirm': '빼기',
@@ -150,6 +152,7 @@ export const ko = {
   'sheet.duration': '시간',
   'sheet.repeat': '반복',
   'sheet.pickDays': '반복할 요일을 골라 주세요',
+  'sheet.todayOnly': '오늘 것만 바뀌어요. 반복은 설정에서 고칠 수 있어요.',
 
   // 2단계 아래: 쉬는 시간 한 줄·시트, 계획 만들기
   'break.label': '쉬는 시간',

@@ -36,7 +36,7 @@ export const BottomTabs = ({ tabs, activeKey }: BottomTabsProps) => {
             accessibilityState={{ selected: active }}
             accessibilityLabel={tab.label}
             onPress={tab.onPress}
-            style={styles.tab}
+            style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
           >
             <View style={styles.iconSlot}>
               <Icon name={tab.icon} size={tab.iconSize} color={active ? 'ink' : 'textTertiary'} />
@@ -61,6 +61,7 @@ const styles = StyleSheet.create({
   },
   // 높이를 못 박지 않는다: 글자가 커지면 같이 늘어나야 글자와 밑줄이 안드로이드 내비게이션 바에 가려지지 않는다.
   tab: { flex: 1, minHeight: 57, paddingBottom: 4, alignItems: 'center' },
+  pressed: { opacity: 0.5 },
   iconSlot: { marginTop: 8, height: 22, justifyContent: 'center' },
   label: { marginTop: 5 },
   indicator: { marginTop: 3, width: 16, height: 3, borderRadius: 2 },

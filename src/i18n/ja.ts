@@ -79,6 +79,7 @@ export const ja: Messages = {
   'tabs.history': 'カレンダー',
   'step.a11y': 'ステップ{step}/{total}',
   'exit.title': 'アプリを終了しますか？',
+  'exit.confirm': '終了',
 
   'importance.high': '高',
   'importance.medium': '中',
@@ -121,6 +122,7 @@ export const ja: Messages = {
   'tasks.clearAllTitle': 'すべて消しますか？',
   'tasks.clearAllBody': '今日のやることがすべて消えます。\nくり返しのやることは入力欄の下からまた入れられます。',
   'tasks.deleteTitle': '削除しますか？',
+  'tasks.deleteRepeatBody': '{title}\n今日の分だけ消えます。くり返しは設定で消せます。',
   'tasks.forgetHint': '長押しでこの行から外せます',
   'tasks.forgetTitle': 'よくやることから外しますか？',
   'tasks.forgetConfirm': '外す',
@@ -143,6 +145,7 @@ export const ja: Messages = {
   'sheet.duration': '所要時間',
   'sheet.repeat': 'くり返し',
   'sheet.pickDays': 'くり返す曜日を選んでください',
+  'sheet.todayOnly': '今日の分だけ変わります。くり返しは設定で直せます。',
 
   'break.label': '休憩',
   'break.summary': '{how} · {time}に終了',
