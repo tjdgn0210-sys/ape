@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { useLatest } from '@/lib/useLatest';
+import { useHistoryStore } from '@/features/history/historyStore';
 import { useEvolution } from '@/features/history/useEvolution';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { useNow } from '@/features/schedule/useNow';
@@ -15,7 +16,10 @@ import { syncLiveActivity } from './syncActivity';
 // 오늘 계획표의 지금 상태를 잠금화면(Live Activity)에 보여 준다. iOS 개발 빌드에서만 동작한다.
 // 앱이 켜져 있는 동안 일정이 바뀔 때마다 내용을 바꾼다. 앱이 꺼진 사이에는 남은 시간 줄어듦만 저절로 이어진다.
 export const useLiveActivity = () => {
-  const ready = useHydrated(usePlanStore);
+  const planReady = useHydrated(usePlanStore);
+  // 기록을 읽기 전에는 단계를 몰라서 엉뚱한 그림이 뜬다.
+  const historyReady = useHydrated(useHistoryStore);
+  const ready = planReady && historyReady;
   const plan = usePlanStore((state) => state.plan);
   const { stageIndex } = useEvolution();
   // 언어가 바뀌면 잠금화면 글자도 새 언어로 바꾼다.

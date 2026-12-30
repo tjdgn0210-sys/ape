@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { fitToLimit, type LimitRequest } from '@/features/reminders/fitToLimit';
+import { contentOf } from '@/features/reminders/content';
 import { eveningRemindersFor } from '@/features/reminders/evening';
 import { remindersFor, staleReminderIds } from '@/features/reminders/reminders';
 
@@ -38,6 +39,12 @@ describe('remindersFor', () => {
   it('5분 이하 일정은 마감이 일정 끝이라 재촉 알림이 없다', () => {
     const short = planOf([taskItem('s', 600, 602)]);
     expect(remindersFor(short, at('09:00')).map((r) => r.kind)).toEqual(['lead', 'start', 'miss']);
+  });
+
+  it('짧은 일정은 남은 만큼만 말하고, 자정까지 밀려 0분이 된 일은 시작하라고 부르지 않는다', () => {
+    const short = remindersFor(planOf([taskItem('s', 1437, 1440)]), at('09:00')).find((r) => r.kind === 'start');
+    expect(short && contentOf(short).body).toContain('3분 안에');
+    expect(remindersFor(planOf([taskItem('z', 1440, 1440)]), at('09:00')).map((r) => r.kind)).toEqual(['miss']);
   });
 });
 

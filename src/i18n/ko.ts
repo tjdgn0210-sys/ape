@@ -359,7 +359,7 @@ export const ko = {
   'activity.pressStart': '앱에서 시작을 눌러 주세요  {range}',
   'activity.missed': '{title} · 시작 못 했어요',
   'activity.late': '{title} · 늦게 시작',
-  'activity.untilStart': '시작까지 · {duration}',
+  'activity.untilStart': '{duration} 일정 · 시작까지 남은 시간',
   'activity.dayDone': '오늘 일정 끝',
   'activity.startedCount': '시작 {done}/{total}',
   'activity.noPlan': '계획표 없음',

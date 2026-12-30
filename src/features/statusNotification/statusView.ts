@@ -2,7 +2,7 @@ import { t } from '@/i18n';
 import { isRestDay } from '@/features/holidays/holidays';
 import { resolveNow } from '@/features/schedule/resolveNow';
 import type { Plan, PlanItem } from '@/features/schedule/types';
-import { formatClockLabel } from '@/lib/time';
+import { formatClockLabel, formatDuration } from '@/lib/time';
 
 // 안드로이드 상단바(알림)에 보여 줄 가장 단순한 내용(사용자 요청: 남은 시간과 휴식 시간만).
 // - 남은 시간은 글자로 박아 두지 않고 알림의 "거꾸로 가는 시계"(시스템이 앱 없이도 1초마다 줄임)가 보여 준다.
@@ -25,7 +25,7 @@ const breakMinutesAfter = (items: readonly PlanItem[], afterMin: number): number
 
 const breakBody = (items: readonly PlanItem[], afterMin: number): string | null => {
   const minutes = breakMinutesAfter(items, afterMin);
-  return minutes === null || minutes <= 0 ? null : t('status.breakLen', { duration: t('fmt.min', { n: minutes }) });
+  return minutes === null || minutes <= 0 ? null : t('status.breakLen', { duration: formatDuration(minutes) });
 };
 
 // 지금(nowSec, 하루 중 초) 계획표 상태 → 알림 내용. 오늘 계획이 없거나 오늘 일정이 모두 끝났으면 null.

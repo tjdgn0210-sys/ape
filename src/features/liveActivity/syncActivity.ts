@@ -68,7 +68,9 @@ const remember = async (id: string | null, startedAtMs = 0) => {
   await AsyncStorage.setItem(ID_KEY, id);
 };
 
-const run = async (view: ActivityView | null, stageIndex: number) => {
+const run = async (nextView: ActivityView | null, stageIndex: number) => {
+  // 내용이 같아도 단계가 바뀌면 그림을 바꿔야 해서 비교하는 값에 단계를 넣는다.
+  const view = nextView === null ? null : { ...nextView, key: `${nextView.key}|${stageIndex}` };
   const module = load();
   if (module === null) return;
   await restore();

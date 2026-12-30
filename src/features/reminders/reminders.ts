@@ -23,6 +23,8 @@ export type Reminder = {
   kind: 'lead' | 'start' | 'warn' | 'miss';
   fireAt: Date;
   startMin: number;
+  // 시작 시각부터 마감까지(분). 보통 5분이고, 자정에 잘린 짧은 일정은 더 짧다.
+  graceMin: number;
   title: string;
   // 예약하는 지금 이미 그날의 실패가 정해져 있다. "아직 성공이에요"라고 말하지 않는다(content.ts).
   dayFailed: boolean;
@@ -60,14 +62,17 @@ export const remindersFor = (plan: Plan, now: Date, kinds: ReminderKinds = ALL_R
         : []),
       { kind: 'miss', fireAt: at(deadlineMin) },
     ];
+    // 자정까지 밀려 길이가 0이 된 일은 누를 수 있는 시간이 없다. "시작할 시간이에요"라고 부르지 않는다.
+    const startable = deadlineMin > item.startMin;
     return times
-      .filter(({ kind, fireAt }) => (kind === 'start' || kinds[kind]) && !(restDay && kind === 'miss') && fireAt.getTime() > now.getTime())
+      .filter(({ kind, fireAt }) => (startable || kind === 'miss') && (kind === 'start' || kinds[kind]) && !(restDay && kind === 'miss') && fireAt.getTime() > now.getTime())
       .map(({ kind, fireAt }) => ({
         id: `${plan.dateKey}-${item.taskId}-${kind}`,
         taskId: item.taskId,
         kind,
         fireAt,
         startMin: item.startMin,
+        graceMin: deadlineMin - item.startMin,
         title: item.title,
         dayFailed,
       }));

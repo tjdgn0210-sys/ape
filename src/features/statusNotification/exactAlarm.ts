@@ -1,7 +1,8 @@
 import { t } from '@/i18n';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { showConfirm } from '@/features/confirm/confirmStore';
+import { showConfirm, useConfirmStore } from '@/features/confirm/confirmStore';
+import { useOpenWindows } from '@/lib/openWindows';
 
 type Notifee = typeof import('@notifee/react-native');
 
@@ -15,7 +16,8 @@ export const askExactAlarmOnce = async (module: Notifee) => {
     if ((await AsyncStorage.getItem(ASKED_KEY)) !== null) return;
     const settings = await module.default.getNotificationSettings();
     if (settings.android.alarm !== module.AndroidNotificationSetting.DISABLED) return;
-    await AsyncStorage.setItem(ASKED_KEY, '1');
+    // 다른 창이 떠 있으면(예: 계획을 만든 직후의 "못 넣은 할 일" 안내) 덮어써서 지우지 않고, 다음에 맞출 때 묻는다.
+    if (useConfirmStore.getState().request !== null || useOpenWindows.getState().count > 0) return;
     showConfirm(
       t('alarm.title'),
       t('alarm.body'),
@@ -24,6 +26,7 @@ export const askExactAlarmOnce = async (module: Notifee) => {
         { text: t('alarm.openSettings'), onPress: () => void module.default.openAlarmPermissionSettings() },
       ],
     );
+    await AsyncStorage.setItem(ASKED_KEY, '1');
   } catch (error) {
     console.warn('알람 권한 확인 실패', error);
   }

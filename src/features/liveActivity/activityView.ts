@@ -2,7 +2,7 @@ import { t } from '@/i18n';
 import { isRestDay } from '@/features/holidays/holidays';
 import { resolveNow } from '@/features/schedule/resolveNow';
 import type { Plan, PlanItem } from '@/features/schedule/types';
-import { formatClockLabel } from '@/lib/time';
+import { formatClockLabel, formatDuration } from '@/lib/time';
 
 // 잠금화면에 보여 줄 내용. endAtMs가 있으면 그 시각까지 남은 시간이 (앱이 꺼져 있어도) 저절로 줄어든다.
 export type ActivityView = {
@@ -23,7 +23,7 @@ const minutesOf = (item: PlanItem) => item.endMin - item.startMin;
 const nextLabel = (items: readonly PlanItem[], afterMin: number): string | null => {
   const next = items.find((item) => item.startMin >= afterMin);
   if (next === undefined) return null;
-  return t('activity.next', { time: formatClockLabel(next.startMin), label: labelOf(next), duration: t('fmt.min', { n: minutesOf(next) }) });
+  return t('activity.next', { time: formatClockLabel(next.startMin), label: labelOf(next), duration: formatDuration(minutesOf(next)) });
 };
 
 const join = (...parts: (string | null)[]) => parts.filter((part): part is string => part !== null).join('  ');
@@ -64,7 +64,7 @@ export const activityViewFor = (plan: Plan | null, nowSec: number, nowMs: number
     case 'before':
       return make(
         `${formatClockLabel(state.item.startMin)} ${labelOf(state.item)}`,
-        t('activity.untilStart', { duration: t('fmt.min', { n: minutesOf(state.item) }) }),
+        t('activity.untilStart', { duration: formatDuration(minutesOf(state.item)) }),
         state.endSec,
       );
     case 'finished':

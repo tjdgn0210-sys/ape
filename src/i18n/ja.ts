@@ -344,7 +344,7 @@ export const ja: Messages = {
   'activity.pressStart': 'アプリで開始を押してください  {range}',
   'activity.missed': '{title} · 開始できませんでした',
   'activity.late': '{title} · 遅れて開始',
-  'activity.untilStart': '開始まで · {duration}',
+  'activity.untilStart': '{duration}の予定 · 開始までの時間',
   'activity.dayDone': '今日の予定は終わり',
   'activity.startedCount': '開始 {done}/{total}',
   'activity.noPlan': '予定表なし',

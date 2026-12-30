@@ -59,6 +59,10 @@ const ensureChannel = async () => {
   }
 };
 
+// 이번에 앱을 켠 뒤 권한을 이미 물었는지. 거부한 직후 [시작]을 누를 때마다(계획이 바뀔 때마다) 권한 창이 또 뜨지 않게 한 번만 묻는다.
+// 다시 켜고 싶으면 계획표·설정의 안내 줄(PermissionNotice)을 누른다.
+let asked = false;
+
 // mayAsk가 false면(처음 쓰는 사람이 아직 사용 방법 안내를 보는 중) 묻지 않는다.
 // 채널을 만들기만 해도 권한 창이 뜨는 안드로이드가 있어서 채널도 만들지 않는다. 이미 허용돼 있으면 평소처럼 예약한다.
 const ensurePermission = async (mayAsk: boolean) => {
@@ -66,7 +70,8 @@ const ensurePermission = async (mayAsk: boolean) => {
   if (!current.granted && !mayAsk) return false;
   await ensureChannel();
   if (current.granted) return true;
-  if (!current.canAskAgain) return false;
+  if (!current.canAskAgain || asked) return false;
+  asked = true;
   return (await Notifications.requestPermissionsAsync()).granted;
 };
 
@@ -109,8 +114,26 @@ const clearStale = async (plan: Plan | null, now: Date) => {
   }
 };
 
+// 예약을 새 목록으로 바꾼다. 모두 지우고 다시 걸면, 그 사이 앱이 꺼졌을 때 오늘 알림이 통째로 사라진다.
+// 그래서 이제 필요 없는 것만 지우고, 남는 것은 같은 id로 덮어쓴다(같은 id면 새 시각·글자로 바뀐다).
+const replaceScheduled = async (requests: readonly Notifications.NotificationRequestInput[]) => {
+  const wanted = new Set(requests.map((request) => request.identifier));
+  try {
+    const pending = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(
+      pending.filter(({ identifier }) => !wanted.has(identifier)).map(({ identifier }) => Notifications.cancelScheduledNotificationAsync(identifier)),
+    );
+  } catch (error) {
+    console.warn('예약된 알림 읽기 실패, 모두 지우고 다시 겁니다', error);
+    await Notifications.cancelAllScheduledNotificationsAsync();
+  }
+  // 하나가 실패해도 나머지를 끝까지 기다린다. 먼저 끝내면 다음 맞추기와 섞여 옛 계획의 알림이 남을 수 있다.
+  const results = await Promise.allSettled(requests.map((request) => Notifications.scheduleNotificationAsync(request)));
+  const failed = results.filter((result) => result.status === 'rejected');
+  if (failed.length > 0) console.warn(`알림 ${failed.length}개 예약 실패`, failed[0]?.reason);
+};
+
 const sync = async (plan: Plan | null, morning: MorningSetting, now: Date) => {
-  await Notifications.cancelAllScheduledNotificationsAsync();
   await clearStale(plan, now);
 
   const reminders = plan === null ? [] : remindersFor(plan, now, morning.kinds);
@@ -129,7 +152,10 @@ const sync = async (plan: Plan | null, morning: MorningSetting, now: Date) => {
     now,
     hasTodayPlan,
   });
-  if (reminders.length + mornings.length + evenings.length === 0 || !(await ensurePermission(morning.mayAsk))) return;
+  if (reminders.length + mornings.length + evenings.length === 0 || !(await ensurePermission(morning.mayAsk))) {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+    return;
+  }
   await ensureStartCategory();
 
   const trigger = (date: Date): Notifications.DateTriggerInput => ({
@@ -170,7 +196,8 @@ const sync = async (plan: Plan | null, morning: MorningSetting, now: Date) => {
   // iOS는 예약 알림을 64개까지만 받는다. 넘치면 시각만 보고 뒤를 자르면 오후 일정 알림이 통째로 사라지므로
   // 덜 중요한 알림 종류(놓침 안내 → 5분 전 → 마감 2분 전)부터 먼저 뺀 뒤, 그래도 넘치면 가까운 순으로 자른다.
   const limited = Platform.OS === 'ios' ? fitToLimit(requests, IOS_PENDING_LIMIT, dateOf) : fitToLimit(requests, Number.MAX_SAFE_INTEGER, dateOf);
-  await Promise.all(limited.map((request) => Notifications.scheduleNotificationAsync(request)));
+  // 권한 창에 답하는 사이 지나간 시각은 뺀다(아이폰은 지난 시각 예약을 오류로 본다).
+  await replaceScheduled(limited.filter((request) => dateOf(request) > Date.now()));
 };
 
 const dateOf = (request: Notifications.NotificationRequestInput) => {
@@ -182,10 +209,11 @@ const dateOf = (request: Notifications.NotificationRequestInput) => {
 let queue: Promise<void> = Promise.resolve();
 
 // 오늘 계획표(시작 5분 전·시작 시각)와 아침 계획 알림을 모두 다시 맞춘다.
-export const syncReminders = (plan: Plan | null, morning: MorningSetting, now: Date = new Date()) => {
+export const syncReminders = (plan: Plan | null, morning: MorningSetting) => {
   if (Platform.OS === 'web') return queue;
   queue = queue
-    .then(() => sync(plan, morning, now))
+    // 앞 차례를 기다린 뒤의 시각으로 계산한다.
+    .then(() => sync(plan, morning, new Date()))
     .catch((error: unknown) => {
       // 알림이 안 되어도 앱은 계속 써야 하므로 기록만 남긴다.
       console.warn('알림 예약 실패', error);

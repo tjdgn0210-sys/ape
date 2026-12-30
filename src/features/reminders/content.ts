@@ -7,7 +7,7 @@ import { REMINDER_LEAD_MIN, WARN_BEFORE_DEADLINE_MIN, type Reminder } from './re
 // 일정 알림의 제목과 본문
 export const contentOf = (reminder: Reminder) => {
   if (reminder.kind === 'lead') return { title: t('notif.leadTitle', { n: REMINDER_LEAD_MIN }), body: t('notif.leadBody', { time: formatClockLabel(reminder.startMin), title: reminder.title }) };
-  if (reminder.kind === 'start') return { title: t('notif.startTitle'), body: t('notif.startBody', { title: reminder.title, n: REMINDER_LEAD_MIN }) };
+  if (reminder.kind === 'start') return { title: t('notif.startTitle'), body: t('notif.startBody', { title: reminder.title, n: reminder.graceMin }) };
   if (reminder.kind === 'warn') {
     return {
       title: t('notif.warnTitle', { n: WARN_BEFORE_DEADLINE_MIN }),

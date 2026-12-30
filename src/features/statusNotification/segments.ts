@@ -1,5 +1,6 @@
 import { deadlineOf } from '@/features/schedule/resolveNow';
 import type { Plan } from '@/features/schedule/types';
+import { secondOfDayOf } from '@/lib/time';
 
 import { statusViewFor } from './statusView';
 
@@ -18,11 +19,9 @@ export type StatusSegment = {
 // 앱이 꺼져 있어도 구간이 바뀔 때마다 다음 알림이 저절로 뜨도록, 미리 전부 계산해 예약한다.
 export const statusSegmentsFor = (plan: Plan | null, now: Date, todayKey: string): StatusSegment[] => {
   if (plan === null || plan.dateKey !== todayKey) return [];
-  const midnight = new Date(now);
-  midnight.setHours(0, 0, 0, 0);
-  const dayStartMs = midnight.getTime();
-  const nowMs = now.getTime();
-  const nowSec = Math.floor((nowMs - dayStartMs) / 1000);
+  // 하루 중 초 → 실제 시각. 자정에 초를 더하지 않고 날짜로 계산한다(서머타임이 바뀌는 날은 자정부터 흐른 시간이 시계와 1시간 다르다).
+  const msOf = (sec: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, sec).getTime();
+  const nowSec = secondOfDayOf(now);
 
   const boundaries = Array.from(new Set(plan.items.flatMap((item) => [item.startMin * 60, item.endMin * 60, ...(item.kind === 'task' ? [deadlineOf(item)] : [])])))
     .filter((sec) => sec > nowSec)
@@ -34,10 +33,10 @@ export const statusSegmentsFor = (plan: Plan | null, now: Date, todayKey: string
     const next = starts[index + 1];
     // 경계 바로 안쪽(+1초)의 상태로 내용을 정한다.
     const probe = sec === nowSec ? nowSec : sec + 1;
-    const view = statusViewFor(plan, probe, dayStartMs + probe * 1000, todayKey);
+    const view = statusViewFor(plan, probe, msOf(probe), todayKey);
     if (view === null) return;
-    const startMs = dayStartMs + sec * 1000;
-    const untilMs = next === undefined ? view.endAtMs : dayStartMs + next * 1000;
+    const startMs = msOf(sec);
+    const untilMs = next === undefined ? view.endAtMs : msOf(next);
     if (untilMs <= startMs) return;
     const last = segments[segments.length - 1];
     // 내용이 같으면 앞 구간을 늘린다.
