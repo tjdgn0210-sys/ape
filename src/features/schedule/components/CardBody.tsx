@@ -4,7 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { AppText, Icon } from '@/components/ui';
 import { t } from '@/i18n';
 import { formatTimer } from '@/lib/time';
-import { layout, radii, useColors } from '@/theme';
+import { keepWordsOnWeb, layout, radii, useColors } from '@/theme';
 
 import { CardProgressBar } from './CardProgressBar';
 import { CARD_MIN, PLAY_SIZE } from './cardLayout';
@@ -84,7 +84,7 @@ export const CardBody = ({
     <>
       <View style={[styles.top, view.action === 'now' && !view.ready && styles.topWrap]}>
         {/* 무슨 일인지가 가장 중요해서 긴 이름은 두 줄까지 보여 준다. */}
-        <AppText variant="cardTitle" color={textColor} numberOfLines={2} style={styles.title}>
+        <AppText variant="cardTitle" color={textColor} numberOfLines={2} style={[styles.title, keepWordsOnWeb()]}>
           {view.title}
         </AppText>
         {started ? (

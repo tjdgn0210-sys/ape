@@ -64,9 +64,12 @@ export const useDraftStore = create<DraftState>()(
 // 앱을 켜 둔 채 시간이 지나 다시 열면, 예전에 정한 종료 시간이 이미 지났거나 날짜가 바뀌어 있을 수 있다(BUG-01).
 // 그러면 [다음]이 "종료 시간은 시작 시간보다 늦어야 해요"로 막히므로 1단계가 보일 때 기본값으로 다시 맞춘다.
 // 아직 쓸 수 있는 시간이 남아 있으면(종료가 지금보다 뒤) 사용자가 고른 값을 그대로 둔다.
+// 고른 적 없는 기본값("지금부터 4시간")은 늘 지금 기준으로 다시 맞춘다. 안 그러면 아침에 켜 둔 앱을 점심에 다시 열었을 때 10분만 남아 있다.
 export const refreshStaleDraft = (now: Date = new Date()) => {
-  const { endMin, dateKey, resetToDefault } = useDraftStore.getState();
-  if (dateKey !== dateKeyOf(now) || endMin <= minuteOfDayOf(now)) resetToDefault(now);
+  const { endMin, dateKey, chosen, resetToDefault } = useDraftStore.getState();
+  // 저장된 값을 읽기 전에는 기본값이 방금 만든 것이라 건드리지 않는다(먼저 쓰면 저장해 둔 시간을 덮을 수 있다).
+  const oldDefault = !chosen && useDraftStore.persist.hasHydrated();
+  if (oldDefault || dateKey !== dateKeyOf(now) || endMin <= minuteOfDayOf(now)) resetToDefault(now);
 };
 
 // 2단계나 계획을 만드는 순간에 쓴다: 날짜가 바뀐 어제 시간만 버린다(어제 고른 시간으로 오늘 계획이 짜이지 않게).

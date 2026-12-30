@@ -6,7 +6,7 @@ import { t } from '@/i18n';
 import { formatClockLabel, formatDuration } from '@/lib/time';
 import { keepWordsOnWeb, spacing } from '@/theme';
 
-import type { BreakChoice } from './breakChoices';
+import { breakLengthLabel, type BreakChoice } from './breakChoices';
 
 type BreakLineProps = {
   // 지금 고른 쉬는 시간과 그 결과
@@ -22,7 +22,7 @@ type BreakLineProps = {
 export const BreakLine = ({ choice, manualBreakMin, shortMin, onPress }: BreakLineProps) => {
   // 모자라면 끝나는 시각 대신 모자란 만큼을 보여 준다.
   const endMin = shortMin > 0 ? null : choice.endMin;
-  const how = choice.key === 'manual' ? t('break.each', { duration: formatDuration(manualBreakMin) }) : STYLE_LABEL[choice.key];
+  const how = choice.key !== 'manual' ? STYLE_LABEL[choice.key] : manualBreakMin === 0 ? breakLengthLabel(0) : t('break.each', { duration: formatDuration(manualBreakMin) });
   const value =
     endMin === null
       ? t('break.short', { duration: formatDuration(shortMin), count: choice.dropped })
@@ -48,7 +48,7 @@ export const BreakLine = ({ choice, manualBreakMin, shortMin, onPress }: BreakLi
 
 const styles = StyleSheet.create({
   // ListRow와 같은 모양. 값이 빨갛게 바뀔 수 있어서 따로 둔다.
-  root: { minHeight: 52, paddingVertical: spacing.xs, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm },
+  root: { minHeight: 52, paddingVertical: spacing.sm, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm },
   right: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.sm },
   value: { flexShrink: 1, textAlign: 'right' },
   pressed: { opacity: 0.5 },

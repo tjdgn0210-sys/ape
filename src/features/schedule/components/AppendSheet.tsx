@@ -62,10 +62,13 @@ export const AppendSheet = ({ visible, slot: liveSlot, breakMin, onClose }: Appe
   const [slot, setSlot] = useState(liveSlot);
   if (visible && slot !== liveSlot) setSlot(liveSlot);
   // 처음 값은 열 때 한 번만 정한다(매초 다시 그려도 쓰던 글이 지워지지 않게).
+  // 바깥을 잘못 눌러 닫혔으면 쓰던 글과 길이를 그대로 다시 보여 준다. [추가]를 눌렀거나 글이 비어 있었으면 새로 시작한다.
   const [wasVisible, setWasVisible] = useState(false);
+  const [added, setAdded] = useState(false);
   if (visible !== wasVisible) {
     setWasVisible(visible);
-    if (visible) {
+    if (visible && (added || title.trim() === '')) {
+      setAdded(false);
       setTitle('');
       setPicked(appendMinutesFor(liveSlot));
     }
@@ -89,6 +92,7 @@ export const AppendSheet = ({ visible, slot: liveSlot, breakMin, onClose }: Appe
   const add = () => {
     // 닫히는 동안 또 눌러도 같은 일이 두 번 들어가지 않는다.
     if (!visible || !ready || !appendToToday(name, minutes, breakMin)) return;
+    setAdded(true);
     Keyboard.dismiss();
     onClose();
   };
