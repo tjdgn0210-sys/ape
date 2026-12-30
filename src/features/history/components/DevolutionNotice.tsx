@@ -4,8 +4,9 @@ import { usePathname, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
 import { resetTo } from '@/features/navigation/resetTo';
+import { useTodayKey } from '@/features/schedule/useTodayKey';
 
-import { MAX_FAILURES } from '../evolution';
+import { MAX_FAILURES, monthKeyOf } from '../evolution';
 import { useHistoryStore } from '../historyStore';
 
 import { StageNotice } from './StageNotice';
@@ -16,6 +17,7 @@ export const DevolutionNotice = () => {
   const dismiss = useHistoryStore((state) => state.dismissNotice);
   const router = useRouter();
   const pathname = usePathname();
+  const todayKey = useTodayKey();
   const silent = notice !== null && (notice.ended || notice.fromStage === notice.toStage);
 
   // 띄우지 않는 안내도 비워야 한다. 회복 안내(RecoveryNotice)가 이 안내가 비워지기를 기다린다.
@@ -31,10 +33,13 @@ export const DevolutionNotice = () => {
     if (pathname !== '/history') resetTo(router, '/history');
   };
 
+  // 말일의 실패는 달이 바뀐 뒤에 보게 된다. 그때는 "이번 달 실패"가 아니라 지난 달의 실패다.
+  const past = monthKeyOf(notice.dateKey) !== monthKeyOf(todayKey);
+
   return (
     <StageNotice
       title={t('notice.devolvedTitle')}
-      body={t('notice.devolvedBody', { date: formatShortDate(notice.dateKey), failNo: notice.failNo, max: MAX_FAILURES })}
+      body={t(past ? 'notice.devolvedPastBody' : 'notice.devolvedBody', { date: formatShortDate(notice.dateKey), failNo: notice.failNo, max: MAX_FAILURES })}
       fromStage={notice.fromStage}
       toStage={notice.toStage}
       action={t('notice.viewCalendar')}

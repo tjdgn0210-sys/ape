@@ -43,6 +43,7 @@ const HistoryScreen = () => {
   const plan = usePlanStore((state) => state.plan);
   const startedKey = useHistoryStore((state) => state.startedKey);
   const slamKey = useHistoryStore((state) => state.slamKey);
+  const noticeOpen = useHistoryStore((state) => state.notice !== null);
   const clearSlam = useHistoryStore((state) => state.clearSlam);
 
   const now = useNow(30_000);
@@ -53,7 +54,8 @@ const HistoryScreen = () => {
   const monthKey = monthKeyOf(selectedKey);
   const isThisMonth = monthKey === monthKeyOf(todayKey);
 
-  // 오늘을 펼쳐 둔 채 날이 바뀌면(밤새 켜 두거나 다음 날 다시 열면) 새 오늘로 옮긴다. 실패한 날은 유인원이 박히는 모습을 보여 줘야 해서 그대로 둔다.
+  // 오늘을 펼쳐 둔 채 날이 바뀌면(밤새 켜 두거나 다음 날 다시 열면) 새 오늘로 옮긴다.
+  // 실패한(또는 실패로 확정될) 어제는 유인원이 박히는 모습을 보여 줘야 해서 그대로 펼쳐 둔다.
   const [shownToday, setShownToday] = useState(todayKey);
   if (shownToday !== todayKey) {
     setShownToday(todayKey);
@@ -124,7 +126,7 @@ const HistoryScreen = () => {
       <AppHeader title={t('history.title')} />
       <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* 이스터에그: 보고 있는 지난 달을 한 번도 빠짐없이 지켰으면 맨 앞에 알파메일이 나타난다. */}
-        <EvolutionStrip failures={failures} pending={pending} perfect={isPerfectMonth(records, monthKey, todayKey)} note={note} />
+        <EvolutionStrip failures={failures} pending={pending} perfect={isPerfectMonth(records, monthKey, todayKey)} past={monthKey < monthKeyOf(todayKey)} note={note} />
         <View style={styles.calendar}>
           <MonthCalendar
             year={year}
@@ -135,7 +137,8 @@ const HistoryScreen = () => {
             onSelect={setSelectedKey}
             onPrevMonth={monthKey > firstMonthKey ? moveMonth(-1) : null}
             onNextMonth={isThisMonth ? null : moveMonth(1)}
-            slamKey={slamKey}
+            // 퇴화 안내가 떠 있으면 그 창에 가려 안 보이므로, 닫힌 뒤에 박힌다.
+            slamKey={noticeOpen ? null : slamKey}
             onSlamEnd={clearSlam}
             pendingKey={pendingKey}
             isSkipped={isSkipped}

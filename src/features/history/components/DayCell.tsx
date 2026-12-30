@@ -67,7 +67,8 @@ export const DayCell = ({ day, month, dateKey, todayKey, selected, records, pend
   const red = special?.rest === true || record?.holiday === true;
   const kind = dayKindOf(record, pending, isToday && red);
   const hasApe = kind === 'fail' || kind === 'forgiven' || kind === 'pending';
-  const status =
+  const today = isToday ? t('cal.status.today') : '';
+  const result =
     kind === 'success'
       ? t('cal.status.allDone')
       : kind === 'fail'
@@ -76,11 +77,9 @@ export const DayCell = ({ day, month, dateKey, todayKey, selected, records, pend
           ? t('cal.status.forgiven')
           : kind === 'pending'
             ? t('cal.status.pending')
-            : isToday
-              ? t('cal.status.today')
-              : skipped
-                ? t('cal.status.skipped')
-                : '';
+            : skipped
+              ? t('cal.status.skipped')
+              : '';
 
   // 지킨 날 = 초록 원, 쉰 날 = 옅은 초록 원 + 빨간 숫자, 고른 날 = 검은 원(이미 뜻이 있는 칸은 검은 테두리만 둘러 그 색을 지킨다).
   const outlined = selected && (kind !== 'plain' || red);
@@ -93,7 +92,7 @@ export const DayCell = ({ day, month, dateKey, todayKey, selected, records, pend
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={labelOf(formatMonthDay(month, day), status, special)}
+      accessibilityLabel={labelOf(formatMonthDay(month, day), `${today}${result}`, special)}
       accessibilityState={{ selected }}
       // 앞으로 올 날은 볼 것이 없어 누를 수 없다. 쉬는 날·이벤트 날만 눌러서 이름을 볼 수 있다.
       disabled={isFuture && special === null}

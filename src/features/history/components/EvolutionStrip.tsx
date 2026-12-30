@@ -22,12 +22,14 @@ type EvolutionStripProps = {
   pending: boolean;
   // 보고 있는 달을 한 번도 빠짐없이 지켰으면 true(이스터에그: 맨 앞에 알파메일이 나타난다)
   perfect: boolean;
+  // 지난 달을 보고 있으면 true
+  past: boolean;
   // "실패 2/5" 뒤에 이어 붙이는 말(예: 3일 연속 · 회복까지 1일)
   note: string | null;
 };
 
 // 보고 있는 달의 퇴화 단계 그림 + "실패 2/5 · 3일 연속" 한 줄. 줄 전체가 누르는 곳 하나이고, 누르면 지금 단계를 설명한다.
-export const EvolutionStrip = ({ failures, pending, perfect, note }: EvolutionStripProps) => {
+export const EvolutionStrip = ({ failures, pending, perfect, past, note }: EvolutionStripProps) => {
   const current = perfect ? ALPHA_STAGE : stageIndexFor(failures);
   const next = !perfect && pending && current < LAST_STAGE ? current + 1 : null;
   const [open, setOpen] = useState(false);
@@ -79,7 +81,7 @@ export const EvolutionStrip = ({ failures, pending, perfect, note }: EvolutionSt
           )}
         </AppText>
       </Pressable>
-      <StageInfoModal stage={open ? current : null} failures={failures} onClose={() => setOpen(false)} />
+      <StageInfoModal stage={open ? current : null} failures={failures} past={past} onClose={() => setOpen(false)} />
     </>
   );
 };

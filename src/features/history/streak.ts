@@ -2,7 +2,7 @@ import { t } from '@/i18n';
 import { deadlineOf } from '@/features/schedule/resolveNow';
 import { isRestDay } from '@/features/holidays/holidays';
 import type { Plan } from '@/features/schedule/types';
-import { previousDayKey } from '@/lib/time';
+import { nextDayKey, previousDayKey } from '@/lib/time';
 
 import { RECOVERY_STREAK, failuresIn, isEnded, lastRecoveredOn, monthKeyOf } from './evolution';
 import type { Records } from './types';
@@ -40,14 +40,23 @@ export const streakOf = (records: Records, todayKey: string, today: TodayState):
   return count;
 };
 
+// 이번 달에 아직 지킬 수 있는 날 수(내일부터 말일까지, 오늘이 안 정해졌으면 오늘도).
+const daysLeftIn = (month: string, todayKey: string, includeToday: boolean): number => {
+  let count = includeToday ? 1 : 0;
+  for (let key = nextDayKey(todayKey); monthKeyOf(key) === month; key = nextDayKey(key)) count += 1;
+  return count;
+};
+
 // 이번 달 실패 1회를 지우기까지 남은 연속 일수(사용자 요청: 회복까지 남은 일수를 보여 주기).
 // 지울 실패가 없거나 이번 달이 끝났으면 null. 0이면 오늘 자정에 회복된다. 오늘 실패가 정해졌으면 처음부터(3일).
 // 센 방법은 회복 판정(recoverIfEarned)과 같다: 같은 달 안, 마지막 회복 날 다음부터, 오늘이 성공이면 오늘도 센다.
+// 이번 달에 남은 날로는 3일을 못 채우면 null(말일에 "회복까지 3일"이라고 하면 지킬 수 없는 약속이 된다).
 export const recoveryLeftOf = (records: Records, todayKey: string, today: TodayState): number | null => {
   const month = monthKeyOf(todayKey);
   const failures = failuresIn(records, month);
   if (failures === 0 || isEnded(failures)) return null;
-  if (today === 'failed') return RECOVERY_STREAK;
+  const fits = (left: number) => left <= daysLeftIn(month, todayKey, today === 'open');
+  if (today === 'failed') return fits(RECOVERY_STREAK) ? RECOVERY_STREAK : null;
 
   const since = lastRecoveredOn(records, month);
   let run = today === 'done' ? 1 : 0;
@@ -58,7 +67,8 @@ export const recoveryLeftOf = (records: Records, todayKey: string, today: TodayS
   ) {
     run += 1;
   }
-  return Math.max(0, RECOVERY_STREAK - run);
+  const left = Math.max(0, RECOVERY_STREAK - run);
+  return fits(left) ? left : null;
 };
 
 // 화면에 보이는 한 줄: "3일 연속 제때 시작 · 회복까지 1일". 둘 다 없으면 null(숨긴다).
