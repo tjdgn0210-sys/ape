@@ -26,6 +26,10 @@ describe('appendSlotOf — 맨 뒤에 붙일 자리', () => {
     expect(appendSlotOf(plan, 675, 10)).toMatchObject({ startMin: 680, breakFromMin: 670 });
   });
 
+  it('자리가 아무리 넓어도 할 일 하나의 최대 길이(12시간)까지다', () => {
+    expect(appendSlotOf(planOf(items, { windowEndMin: 1435 }), 675, 10).maxMinutes).toBe(720);
+  });
+
   it('종료 시각이 없는 예전 계획이나 종료 시각을 다 쓴 계획은 자리가 없다', () => {
     expect(canAppend(appendSlotOf(planOf(items), 605, 10))).toBe(false);
     expect(canAppend(appendSlotOf(planOf(items, { windowEndMin: 680 }), 605, 10))).toBe(false);

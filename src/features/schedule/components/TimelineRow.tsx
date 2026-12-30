@@ -3,7 +3,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AppText, Icon } from '@/components/ui';
 import { formatClockLabel, formatDuration } from '@/lib/time';
-import { useFontScale } from '@/theme';
+import { keepWordsOnWeb, useFontScale } from '@/theme';
 
 import type { PastMark } from '../scheduleView';
 
@@ -40,7 +40,7 @@ export const TimelineRow = ({ title, startMin, minutes, tone, mark = null }: Tim
       <AppText variant="meta" color="textTertiary" numberOfLines={1} style={[styles.time, { minWidth: TIME_WIDTH * scale }]}>
         {time}
       </AppText>
-      <AppText variant="body" color={TITLE_COLOR[tone]} numberOfLines={2} style={styles.title}>
+      <AppText variant="body" color={TITLE_COLOR[tone]} numberOfLines={2} style={[styles.title, keepWordsOnWeb()]}>
         {title}
       </AppText>
       {mark === 'started' ? (

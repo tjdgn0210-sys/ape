@@ -1,4 +1,4 @@
-import { DEFAULT_DRAFT, type Importance } from '@/features/tasks/types';
+import { DEFAULT_DRAFT, MINUTES_MAX, type Importance } from '@/features/tasks/types';
 
 import type { Plan, PlanItem } from './types';
 
@@ -14,7 +14,7 @@ export type AppendSlot = {
   startMin: number;
   // 마지막 일정과 새 할 일 사이에 넣을 휴식의 시작 시각. 휴식을 넣지 않으면 null.
   breakFromMin: number | null;
-  // 종료 시각 안에 넣을 수 있는 가장 긴 길이(분). 0이면 자리가 없다.
+  // 종료 시각 안에 넣을 수 있는 가장 긴 길이(분). 할 일 하나의 최대 길이(12시간)를 넘지 않는다. 0이면 자리가 없다.
   maxMinutes: number;
   // 1단계에서 정한 종료 시각. 예전에 만든 계획(값 없음)은 마지막 일정이 끝나는 시각으로 본다(= 자리 없음).
   windowEndMin: number;
@@ -32,7 +32,7 @@ export const appendSlotOf = (plan: Plan, nowMin: number, breakMin: number): Appe
   return {
     startMin,
     breakFromMin: plan.items.length > 0 && afterBreak > lastEnd && afterBreak >= earliest ? lastEnd : null,
-    maxMinutes: Math.max(0, windowEndMin - startMin),
+    maxMinutes: Math.min(MINUTES_MAX, Math.max(0, windowEndMin - startMin)),
     windowEndMin,
   };
 };

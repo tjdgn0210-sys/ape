@@ -4,10 +4,10 @@ import { AppText, BottomSheet, Button, Icon, Stepper } from '@/components/ui';
 import { usePrefsStore } from '@/features/schedule/prefsStore';
 import { MANUAL_BREAK, STYLE_LABEL } from '@/features/schedule/types';
 import { t } from '@/i18n';
-import { formatClockLabel, formatDuration } from '@/lib/time';
+import { formatClockLabel } from '@/lib/time';
 import { spacing } from '@/theme';
 
-import type { BreakChoice, BreakKey } from './breakChoices';
+import { breakLengthLabel, type BreakChoice, type BreakKey } from './breakChoices';
 
 type ChoiceRowProps = { choice: BreakChoice; selected: boolean; onPress: () => void };
 
@@ -81,7 +81,7 @@ export const BreakSheet = ({ visible, choices, onClose }: BreakSheetProps) => {
               min={MANUAL_BREAK.min}
               max={MANUAL_BREAK.max}
               step={MANUAL_BREAK.step}
-              format={formatDuration}
+              format={breakLengthLabel}
               accessibilityLabel={t('break.label')}
             />
           </View>

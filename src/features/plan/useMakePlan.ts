@@ -42,7 +42,9 @@ export const useMakePlan = ({ todayKey, startMin, endMin, timeValid, breaks, com
         resetTo(router, '/ended');
         return;
       }
-      showConfirm(t('break.cannotStartTitle'), t(result.reason === 'noTimeLeft' ? 'break.noTimeLeft' : 'break.noTaskFits'), [{ text: t('common.ok') }]);
+      // 밤 11시 50분부터는 시간을 늘릴 수 없으니 늘리라고 하지 않는다.
+      const body = isTooLateToday(minuteOfDayOf(new Date())) ? 'time.tooLate' : result.reason === 'noTimeLeft' ? 'break.noTimeLeft' : 'break.noTaskFits';
+      showConfirm(t('break.cannotStartTitle'), t(body), [{ text: t('common.ok') }]);
       return;
     }
     made.current = true;
@@ -104,8 +106,9 @@ export const useMakePlan = ({ todayKey, startMin, endMin, timeValid, breaks, com
     commitPendingText();
     const list = useTaskStore.getState().tasks;
     const target = planningTasksOf(list, plan, todayKey, secondOfDayOf(new Date()));
-    if (!timeValid) {
-      showConfirm(t('time.checkTitle'), t(isTooLateToday(minuteOfDayOf(new Date())) ? 'time.tooLate' : 'time.checkBody'), [{ text: t('common.ok') }]);
+    const tooLate = isTooLateToday(minuteOfDayOf(new Date()));
+    if (!timeValid || tooLate) {
+      showConfirm(t(tooLate ? 'break.cannotStartTitle' : 'time.checkTitle'), t(tooLate ? 'time.tooLate' : 'time.checkBody'), [{ text: t('common.ok') }]);
       return;
     }
     if (target.length === 0) {

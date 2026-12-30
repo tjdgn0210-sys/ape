@@ -101,13 +101,19 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
 
   // 이 카드가 띄운 확인창. 카드가 사라지면(알림을 눌러 화면을 새로 여는 등) 같이 닫는다.
   const asked = useRef<ConfirmRequest | null>(null);
+  const askedAbout = useRef<'skip' | 'now'>('skip');
   useEffect(() => () => closeConfirm(asked.current), []);
+  // 창을 띄워 둔 사이 휴식이 끝났거나 시작을 놓쳤으면 눌러도 할 일이 없다. 다음 일정 카드를 가리지 않게 닫는다.
+  useEffect(() => {
+    if (askedAbout.current === 'skip' ? view.action !== 'skip' : !tapStart) closeConfirm(asked.current);
+  }, [view.action, tapStart]);
 
   // 상태에 따라 할 일 하나를 한다. 저장만 하고 화면 연출은 하지 않는다.
   const record = () => {
     if (view.action === 'skip') {
       // 되돌릴 수 없고 다음 일정의 5분이 바로 시작되므로 한 번 되묻는다(카드를 스크롤하다 잘못 닿는 경우 방지).
       // 확인창이 떠 있는 동안 시간이 흘렀으니 누른 순간의 시각으로 건너뛴다(그 사이 휴식이 끝났으면 아무것도 하지 않는다).
+      askedAbout.current = 'skip';
       asked.current = showConfirm(t('skip.title'), t('skip.body'), [
         { text: t('common.cancel'), style: 'cancel' },
         { text: t('action.skip'), onPress: () => onSkipBreak(secondOfDayOf(new Date())) },
@@ -143,6 +149,8 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
 
   const runKick = (point: { x: number; y: number } | null) => {
     if (kick.isRunning()) return;
+    // 앱이 막 돌아와 화면이 아직 옛 시각일 때 눌렀는데 실제로는 마감이 지났으면, 기록되지 않으므로 성공한 연출도 하지 않는다.
+    if (state.kind === 'task' && state.status === 'pending' && pressedSec() >= state.deadlineSec) return;
     // 기기의 "동작 줄이기"가 켜져 있으면 걷어차는 연출 없이 바로 시작한 카드로 바뀐다.
     const reduce = isReduceMotion();
     // 누른 시각으로 바로 저장한다. 화면은 걷어찰 때까지 누르기 전 모습을 유지한다.
@@ -178,6 +186,7 @@ export const CurrentCard = ({ state: liveState, nowSec, onStart, onStartNow, onL
     const point = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
     // 시작 시각이 한참 남은 일정은 바로 시작하지 않고 한 번 되묻는다(잘못 닿아 일정 전체가 당겨지는 일 방지).
     if (state.kind === 'before' && needsEarlyConfirm(state, nowSec)) {
+      askedAbout.current = 'now';
       asked.current = showConfirm(t('early.title'), t('early.body', { time: formatClockLabel(state.item.startMin) }), [
         { text: t('common.cancel'), style: 'cancel' },
         {

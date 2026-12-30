@@ -1,6 +1,11 @@
 import { buildSchedule, type BreakPolicy } from '@/features/schedule/buildSchedule';
 import { STYLE_ORDER, type ScheduleStyle } from '@/features/schedule/types';
 import type { Task } from '@/features/tasks/types';
+import { t } from '@/i18n';
+import { formatDuration } from '@/lib/time';
+
+// [직접] 쉬는 시간의 글자. 0분이면 "없음".
+export const breakLengthLabel = (minutes: number) => (minutes === 0 ? t('break.none') : formatDuration(minutes));
 
 export type BreakKey = ScheduleStyle | 'manual';
 
