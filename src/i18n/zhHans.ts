@@ -79,6 +79,7 @@ export const zhHans: Messages = {
   'tabs.history': '日历',
   'step.a11y': '第{step}步，共{total}步',
   'exit.title': '要退出应用吗？',
+  'exit.confirm': '退出',
 
   'importance.high': '高',
   'importance.medium': '中',
@@ -121,6 +122,7 @@ export const zhHans: Messages = {
   'tasks.clearAllTitle': '要全部清除吗？',
   'tasks.clearAllBody': '今天的待办会全部删除。\n重复的待办可以在输入框下方重新添加。',
   'tasks.deleteTitle': '要删除吗？',
+  'tasks.deleteRepeatBody': '{title}\n只删除今天的。重复可以在设置中删除。',
   'tasks.forgetHint': '长按可从这一行移除',
   'tasks.forgetTitle': '要从常做的事中移除吗？',
   'tasks.forgetConfirm': '移除',
@@ -143,6 +145,7 @@ export const zhHans: Messages = {
   'sheet.duration': '所需时间',
   'sheet.repeat': '重复',
   'sheet.pickDays': '请选择重复的星期',
+  'sheet.todayOnly': '只修改今天的。重复可以在设置中修改。',
 
   'break.label': '休息',
   'break.summary': '{how} · {time}结束',

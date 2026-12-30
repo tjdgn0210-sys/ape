@@ -1,8 +1,9 @@
 import { t } from '@/i18n';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   Dimensions,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -28,6 +29,8 @@ type BottomSheetProps = {
 };
 
 const DURATION_MS = 220;
+// 열린 직후 바깥 누름은 줄을 두 번 누른 것으로 보고 무시한다(확인창과 같은 값, Estimate).
+const IGNORE_TAP_MS = 300;
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 export const BottomSheet = ({ visible, onClose, title, hint, children }: BottomSheetProps) => {
@@ -40,8 +43,17 @@ export const BottomSheet = ({ visible, onClose, title, hint, children }: BottomS
   const [mounted, setMounted] = useState(visible);
   useCountWindow(mounted);
 
+  const openedAt = useRef(0);
+  // 바깥 누르기: 글을 쓰는 중이면 키보드만 내린다(고치던 내용이 한 번에 사라지지 않게. 안드로이드 뒤로 가기와 같다).
+  const pressOutside = () => {
+    if (Date.now() - openedAt.current < IGNORE_TAP_MS) return;
+    if (Keyboard.isVisible()) Keyboard.dismiss();
+    else onClose();
+  };
+
   useEffect(() => {
     if (visible) {
+      openedAt.current = Date.now();
       // eslint-disable-next-line react-hooks/set-state-in-effect -- 열릴 때 화면에 올린 뒤 올라오는 애니메이션을 시작한다.
       setMounted(true);
       Animated.timing(progress, {
@@ -74,7 +86,7 @@ export const BottomSheet = ({ visible, onClose, title, hint, children }: BottomS
             accessibilityLabel={t('common.close')}
             accessibilityRole="button"
             style={StyleSheet.absoluteFill}
-            onPress={onClose}
+            onPress={pressOutside}
           />
         </Animated.View>
         <Animated.View

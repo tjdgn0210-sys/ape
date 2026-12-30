@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
   errorButtonText: { fontSize: 17, fontWeight: '700', color: '#FFFFFF' },
 });
 
-// 안드로이드: 첫 화면에서 뒤로 가기를 누르면 바로 꺼지지 않고 "종료하시겠습니까?"를 묻는다(유인원 아이콘 + [취소][확인]).
+// 안드로이드: 첫 화면에서 뒤로 가기를 누르면 바로 꺼지지 않고 "앱을 종료할까요?"를 묻는다(유인원 아이콘 + [취소][종료]).
 // 더 돌아갈 화면이 있으면(설정 등) 평소처럼 한 화면 뒤로 간다. 아이폰·웹에는 앱 종료 개념이 없어 아무 일도 안 한다.
 const useExitConfirm = () => {
   const router = useRouter();
@@ -49,7 +49,7 @@ const useExitConfirm = () => {
       if (router.canGoBack()) return false;
       showConfirm(t('exit.title'), undefined, [
         { text: t('common.cancel'), style: 'cancel' },
-        { text: t('common.ok'), style: 'destructive', onPress: () => BackHandler.exitApp() },
+        { text: t('exit.confirm'), style: 'destructive', onPress: () => BackHandler.exitApp() },
       ]);
       return true;
     });

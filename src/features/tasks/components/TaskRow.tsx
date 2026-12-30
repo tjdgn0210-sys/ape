@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Icon } from '@/components/ui';
+import { useRoutineStore } from '@/features/routines/routineStore';
 import type { SettledMark } from '@/features/schedule/carryOver';
 import { t } from '@/i18n';
 import { formatDuration } from '@/lib/time';
@@ -36,10 +37,12 @@ type TaskRowProps = {
 // 중요도는 기본값(보통)이 아닐 때만 시간 앞에 붙인다("높음 · 30분").
 export const TaskRow = ({ task, onPress, onLongPress }: TaskRowProps) => {
   const duration = formatDuration(task.minutes);
+  // 설정에서 이미 지운 반복이면 반복 표시를 하지 않는다.
+  const repeats = useRoutineStore((state) => state.routines.some((routine) => routine.id === task.routineId));
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t('taskRow.a11y', { title: task.title, repeat: task.routineId ? t('taskRow.repeat') : '', importance: IMPORTANCE_LABEL[task.importance], duration })}
+      accessibilityLabel={t('taskRow.a11y', { title: task.title, repeat: repeats ? t('taskRow.repeat') : '', importance: IMPORTANCE_LABEL[task.importance], duration })}
       accessibilityHint={t('taskRow.hint')}
       onPress={() => onPress(task)}
       onLongPress={() => onLongPress(task)}
@@ -50,7 +53,7 @@ export const TaskRow = ({ task, onPress, onLongPress }: TaskRowProps) => {
         value={task.importance === 'medium' ? duration : `${IMPORTANCE_LABEL[task.importance]} · ${duration}`}
         titleColor="ink"
         valueColor="textSecondary"
-        icon={task.routineId ? <Icon name="repeat" size={15} color="textTertiary" /> : null}
+        icon={repeats ? <Icon name="repeat" size={15} color="textTertiary" /> : null}
       />
     </Pressable>
   );

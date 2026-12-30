@@ -6,7 +6,7 @@ import { AppText, BottomSheet, Button, Chip, TextField } from '@/components/ui';
 import { WEEK_ORDER, describeDays, toggleDay, weekdayLabel } from '@/features/routines/types';
 import { t } from '@/i18n';
 import { weekdayLong } from '@/i18n/format';
-import { layout, spacing } from '@/theme';
+import { keepWordsOnWeb, layout, spacing } from '@/theme';
 
 import type { TaskForm } from '../types';
 import { useKeyboardHeight } from '../useKeyboardHeight';
@@ -24,6 +24,8 @@ type TaskSheetProps = {
   // 설정의 반복 할 일: 반복 요일을 맨 위에 보여 주고, 하나는 골라야 저장된다.
   // 반복은 설정에서만 정한다(사용자 요청). 할 일 화면의 시트에는 요일이 없다.
   requireDays?: boolean;
+  // 있으면 맨 아래 회색 한 줄(반복 할 일의 오늘 것을 고칠 때)
+  note?: string;
 };
 
 // 시트 안쪽 위·아래 여백(BottomSheet)과 화면 맨 위에 남기는 틈
@@ -31,7 +33,7 @@ const SHEET_PADDING_TOP = spacing.xl;
 const TOP_GAP = spacing.lg;
 
 // 할 일 하나를 한 번에 고친다: 이름은 칸에서 바로, 나머지는 그 아래에. 키보드가 떠 있으면 가운데만 줄어들어 이름 칸과 [저장]은 늘 보인다.
-export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, requireDays = false }: TaskSheetProps) => {
+export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, requireDays = false, note }: TaskSheetProps) => {
   const [draft, setDraft] = useState<TaskForm>(initial);
   // 처음 값은 열 때 한 번만 정한다(바깥이 다시 그려져도 고치던 내용이 지워지지 않게).
   const [wasVisible, setWasVisible] = useState(false);
@@ -100,6 +102,11 @@ export const TaskSheet = ({ visible, initial, isNew, onClose, onSave, onDelete, 
             onImportance={(importance) => setDraft((prev) => ({ ...prev, importance }))}
             onMinutes={(minutes) => setDraft((prev) => ({ ...prev, minutes }))}
           />
+          {note === undefined ? null : (
+            <AppText variant="subtitle" color="textSecondary" style={[styles.note, keepWordsOnWeb()]}>
+              {note}
+            </AppText>
+          )}
         </ScrollView>
 
         <Button
@@ -127,6 +134,7 @@ const styles = StyleSheet.create({
   repeatHead: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   repeatValue: { flexShrink: 1, textAlign: 'right' },
   days: { flexDirection: 'row' },
+  note: { marginTop: spacing.xs },
   save: { marginTop: spacing.lg },
   delete: { marginTop: spacing.xs },
 });

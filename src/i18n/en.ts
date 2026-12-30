@@ -79,6 +79,7 @@ export const en: Messages = {
   'tabs.history': 'Calendar',
   'step.a11y': 'Step {step} of {total}',
   'exit.title': 'Exit the app?',
+  'exit.confirm': 'Exit',
 
   'importance.high': 'High',
   'importance.medium': 'Normal',
@@ -122,6 +123,7 @@ export const en: Messages = {
   'tasks.clearAllTitle': 'Clear everything?',
   'tasks.clearAllBody': "All of today's tasks will be removed.\nYou can add recurring tasks back below the input box.",
   'tasks.deleteTitle': 'Delete this?',
+  'tasks.deleteRepeatBody': "{title}\nOnly today's is deleted. You can delete the repeat in Settings.",
   'tasks.forgetHint': 'Long press to remove from this row',
   'tasks.forgetTitle': 'Remove from frequent tasks?',
   'tasks.forgetConfirm': 'Remove',
@@ -145,6 +147,7 @@ export const en: Messages = {
   'sheet.duration': 'Duration',
   'sheet.repeat': 'Repeat',
   'sheet.pickDays': 'Pick the days to repeat',
+  'sheet.todayOnly': "Changes only today's task. You can edit the repeat in Settings.",
 
   'break.label': 'Breaks',
   'break.summary': '{how} · ends {time}',
