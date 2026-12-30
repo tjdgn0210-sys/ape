@@ -52,4 +52,16 @@ describe('recoveryLeftOf', () => {
     expect(recoveryLeftOf(records, '2026-10-23', 'done')).toBe(0);
     expect(recoveryLeftOf(records, '2026-10-23', 'failed')).toBe(3);
   });
+  it('이번 달에 남은 날로 3일을 못 채우면 null(말일에 못 지킬 약속을 하지 않는다)', () => {
+    const records = toRecords([rec('2026-10-10', 'fail')]);
+    expect(recoveryLeftOf(records, '2026-10-29', 'open')).toBe(3);
+    expect(recoveryLeftOf(records, '2026-10-29', 'failed')).toBeNull();
+    expect(recoveryLeftOf(records, '2026-10-30', 'open')).toBeNull();
+    // 30·31일을 채우면 되는 경우는 그대로 보인다.
+    const near = toRecords([rec('2026-10-10', 'fail'), rec('2026-10-29', 'success')]);
+    expect(recoveryLeftOf(near, '2026-10-30', 'open')).toBe(2);
+    expect(recoveryLeftOf(near, '2026-10-31', 'open')).toBeNull();
+    const last = toRecords([rec('2026-10-10', 'fail'), rec('2026-10-29', 'success'), rec('2026-10-30', 'success')]);
+    expect(recoveryLeftOf(last, '2026-10-31', 'done')).toBe(0);
+  });
 });

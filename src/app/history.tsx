@@ -43,6 +43,7 @@ const HistoryScreen = () => {
   const plan = usePlanStore((state) => state.plan);
   const startedKey = useHistoryStore((state) => state.startedKey);
   const slamKey = useHistoryStore((state) => state.slamKey);
+  const noticeOpen = useHistoryStore((state) => state.notice !== null);
   const clearSlam = useHistoryStore((state) => state.clearSlam);
 
   const now = useNow(30_000);
@@ -52,6 +53,13 @@ const HistoryScreen = () => {
   const { year, month } = monthOf(selectedKey);
   const monthKey = monthKeyOf(selectedKey);
   const isThisMonth = monthKey === monthKeyOf(todayKey);
+
+  // 오늘을 펼쳐 둔 채 날이 바뀌면(밤새 켜 둔 앱) 새 오늘로 옮긴다. 어제가 실패로 확정됐으면 어제를 그대로 펼쳐 둔다.
+  const [lastTodayKey, setLastTodayKey] = useState(todayKey);
+  if (todayKey !== lastTodayKey) {
+    setLastTodayKey(todayKey);
+    if (selectedKey === lastTodayKey && slamKey === null) setSelectedKey(todayKey);
+  }
 
   // 이 화면을 보고 있는 중에 자정이 지나 실패가 확정되면 그 날짜를 펼친다(저장소 값에 맞추는 동기화).
   useEffect(() => {
@@ -117,7 +125,7 @@ const HistoryScreen = () => {
       <AppHeader title={t('history.title')} />
       <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* 이스터에그: 보고 있는 지난 달을 한 번도 빠짐없이 지켰으면 맨 앞에 알파메일이 나타난다. */}
-        <EvolutionStrip failures={failures} pending={pending} perfect={isPerfectMonth(records, monthKey, todayKey)} note={note} />
+        <EvolutionStrip failures={failures} pending={pending} perfect={isPerfectMonth(records, monthKey, todayKey)} past={monthKey < monthKeyOf(todayKey)} note={note} />
         <View style={styles.calendar}>
           <MonthCalendar
             year={year}
@@ -128,7 +136,8 @@ const HistoryScreen = () => {
             onSelect={setSelectedKey}
             onPrevMonth={monthKey > firstMonthKey ? moveMonth(-1) : null}
             onNextMonth={isThisMonth ? null : moveMonth(1)}
-            slamKey={slamKey}
+            // 퇴화 안내가 떠 있으면 그 창에 가려 안 보이므로, 닫힌 뒤에 박힌다.
+            slamKey={noticeOpen ? null : slamKey}
             onSlamEnd={clearSlam}
             pendingKey={pendingKey}
             isSkipped={isSkipped}

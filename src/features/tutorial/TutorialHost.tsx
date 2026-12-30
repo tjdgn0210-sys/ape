@@ -20,6 +20,7 @@ import { useIntroStore } from '@/features/intro/introStore';
 import { USE_NATIVE_DRIVER } from '@/features/schedule/components/cardLayout';
 import { useSettingsStore } from '@/features/settings/settingsStore';
 import { useReduceMotion } from '@/lib/reduceMotion';
+import { useCountWindow } from '@/lib/openWindows';
 import { useHydrated } from '@/lib/useHydrated';
 import { layout, useColors } from '@/theme';
 
@@ -41,6 +42,8 @@ const Tutorial = () => {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const setSeen = useSettingsStore((state) => state.setTutorialSeen);
+  // 안내를 보는 중에 날이 바뀌면 퇴화 안내는 이 창이 닫힌 뒤에 뜬다.
+  useCountWindow(true);
   const width = Math.min(useWindowDimensions().width, MAX_WIDTH);
   const pager = useRef<ScrollViewInstance>(null);
   const [index, setIndex] = useState(0);
