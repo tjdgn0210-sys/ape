@@ -27,6 +27,8 @@ const SHORT_ROWS = 3;
 const ABOVE_WHEEL = 160;
 // 높이를 재기 전 첫 그림에 쓰는 짐작(머리글·버튼·탭이 차지하는 높이, Estimate)
 const OUTSIDE_WHEEL = 330;
+// 이보다 낮은 화면에서 글자를 크게 했거나 쉬는 날 줄이 있으면 제목·여백을 줄인다. 안 줄이면 휠 아랫줄이 가려진다(Estimate).
+const TIGHT_HEIGHT = 600;
 
 // 1단계 — 오늘 쓸 수 있는 시간. 위의 흑백 직사각형에서 시작·종료 중 고칠 쪽을 누르고 아래 휠을 돌린다. 휠이 멈추면 그대로 정해진다([확인] 없음).
 // 오늘 계획이 있으면 계획표로 보낸다. 계획표의 [계획 바꾸기](/?edit=1)로 왔을 때만 여기서 다시 고친다.
@@ -169,6 +171,8 @@ const TimeStep = () => {
   const rows = (room ?? windowHeight - OUTSIDE_WHEEL) >= WHEEL_ROW * FULL_ROWS + ABOVE_WHEEL * scale ? FULL_ROWS : SHORT_ROWS;
   // 휠을 만지는 동안에는 바깥이 같이 스크롤되지 않게 잠근다(바깥은 글자를 아주 크게 한 낮은 화면에서만 스크롤된다).
   const [touching, setTouching] = useState(false);
+  const special = specialDayLine(todayKey);
+  const tight = windowHeight < TIGHT_HEIGHT && (scale > 1 || special !== null);
 
   // 저장된 값을 다 읽기 전에는 빈 화면(기본값이 잠깐 보였다가 바뀌지 않게).
   if (!gate.ready) return <Screen>{null}</Screen>;
@@ -180,7 +184,8 @@ const TimeStep = () => {
     <Screen bottomBar={<MainTabs active="today" />}>
       <AppHeader
         title={t('time.stepTitle')}
-        special={specialDayLine(todayKey)}
+        special={special}
+        compact={tight}
         subtitle={problem ?? t('time.total', { duration: formatDuration(available) })}
         subtitleTone={problem === null ? 'secondary' : 'danger'}
         onBack={editing ? backToSchedule : undefined}
@@ -188,15 +193,15 @@ const TimeStep = () => {
       />
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, tight && styles.contentTight]}
         scrollEnabled={!touching}
         bounces={false}
         showsVerticalScrollIndicator={false}
         onLayout={(event) => setRoom(event.nativeEvent.layout.height)}
       >
         {/* 직사각형이 남는 높이를 차지해서 휠은 늘 아래에 있다. */}
-        <TimeRangeCard startMin={shownStart} endMin={shownEnd} side={side} onSelect={selectSide} />
-        <View style={styles.wheels}>
+        <TimeRangeCard startMin={shownStart} endMin={shownEnd} side={side} onSelect={selectSide} compact={tight} />
+        <View style={tight ? styles.wheelsTight : styles.wheels}>
           <TimeWheels value={side === 'start' ? startMin : endMin} onChange={saveTime} onPreview={setTurning} rows={rows} onTouchingChange={onTouchingChange} onRollingChange={onRollingChange} />
         </View>
         <EventHero onlySpecial />
@@ -209,7 +214,9 @@ const TimeStep = () => {
 const styles = StyleSheet.create({
   scroll: { flex: 1, marginHorizontal: -layout.screenMargin },
   content: { flexGrow: 1, paddingHorizontal: layout.screenMargin, paddingVertical: 8 },
+  contentTight: { paddingVertical: 2 },
   wheels: { marginTop: 12 },
+  wheelsTight: { marginTop: 4 },
   next: { marginTop: 8 },
 });
 

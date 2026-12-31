@@ -13,10 +13,12 @@ type TimeBlockProps = {
   // 지금 아래 휠로 고치는 쪽(검은 면)
   selected: boolean;
   invalid: boolean;
+  // 낮은 화면: 위아래 여백을 줄인다
+  compact: boolean;
   onPress: () => void;
 };
 
-const TimeBlock = ({ label, minuteOfDay, selected, invalid, onPress }: TimeBlockProps) => {
+const TimeBlock = ({ label, minuteOfDay, selected, invalid, compact, onPress }: TimeBlockProps) => {
   const colors = useColors();
   const scale = useFontScale();
   const { period, text, periodAfter } = formatClock12(minuteOfDay);
@@ -36,7 +38,7 @@ const TimeBlock = ({ label, minuteOfDay, selected, invalid, onPress }: TimeBlock
       accessibilityHint={t('time.blockHint')}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.block, selected && { backgroundColor: colors.ink }, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.block, compact && styles.compact, selected && { backgroundColor: colors.ink }, pressed && styles.pressed]}
     >
       <AppText variant="body" color={quiet} style={styles.text}>
         {label}
@@ -55,20 +57,22 @@ type TimeRangeCardProps = {
   endMin: number;
   side: TimeSide;
   onSelect: (side: TimeSide) => void;
+  compact?: boolean;
 };
 
 // 화면 양끝까지 닿는 반반 직사각형(왼쪽 시작, 오른쪽 종료). 고른 쪽이 검은 면(어두운 화면에서는 밝은 면)이고 아래 휠이 그쪽을 고친다.
 // 남는 높이를 다 차지한다.
-export const TimeRangeCard = ({ startMin, endMin, side, onSelect }: TimeRangeCardProps) => (
+export const TimeRangeCard = ({ startMin, endMin, side, onSelect, compact = false }: TimeRangeCardProps) => (
   <View style={styles.root}>
-    <TimeBlock label={t('common.start')} minuteOfDay={startMin} selected={side === 'start'} invalid={false} onPress={() => onSelect('start')} />
-    <TimeBlock label={t('common.end')} minuteOfDay={endMin} selected={side === 'end'} invalid={endMin <= startMin} onPress={() => onSelect('end')} />
+    <TimeBlock label={t('common.start')} minuteOfDay={startMin} selected={side === 'start'} invalid={false} compact={compact} onPress={() => onSelect('start')} />
+    <TimeBlock label={t('common.end')} minuteOfDay={endMin} selected={side === 'end'} invalid={endMin <= startMin} compact={compact} onPress={() => onSelect('end')} />
   </View>
 );
 
 const styles = StyleSheet.create({
   root: { flexDirection: 'row', flexGrow: 1, minHeight: 76, marginHorizontal: -layout.screenMargin },
   block: { flex: 1, justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 8 },
+  compact: { paddingVertical: 2 },
   text: { alignSelf: 'stretch', textAlign: 'center' },
   pressed: { opacity: 0.5 },
 });
