@@ -8,6 +8,9 @@ const light = {
   inkSoft: '#1F1F1F',
   background: '#F5F5F5',
   onInk: '#F5F5F5',
+  // ink 면 위의 흐린 글자와 빨간 글자(1단계의 고른 시각)
+  onInkMuted: '#AAAAAA',
+  dangerOnInk: '#FF5A5F',
 
   textSecondary: '#6E6E6E',
   textTertiary: '#7C7C7C',
@@ -62,6 +65,8 @@ const dark: Palette = {
   inkSoft: '#E0E0E0',
   background: '#0B0B0B',
   onInk: '#161616',
+  onInkMuted: '#5E5E5E',
+  dangerOnInk: '#CC2A30',
 
   textSecondary: '#A0A0A0',
   textTertiary: '#8E8E8E',

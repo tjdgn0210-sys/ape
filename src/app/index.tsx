@@ -21,14 +21,14 @@ import { t, useLanguage } from '@/i18n';
 import { dateKeyOf, formatClockLabel, formatDuration, minuteOfDayOf } from '@/lib/time';
 import { layout, useFontScale } from '@/theme';
 
-// 휠 다섯 줄 + 위 숫자가 들어가는 높이. 이보다 낮으면(320×568 등) 세 줄만 보인다.
+// 휠 다섯 줄 + 위 흑백 직사각형이 들어가는 높이. 이보다 낮으면(320×568 등) 세 줄만 보인다(Estimate).
 const FULL_ROWS = 5;
 const SHORT_ROWS = 3;
-const ABOVE_WHEEL = 104;
+const ABOVE_WHEEL = 160;
 // 높이를 재기 전 첫 그림에 쓰는 짐작(머리글·버튼·탭이 차지하는 높이, Estimate)
 const OUTSIDE_WHEEL = 330;
 
-// 1단계 — 오늘 쓸 수 있는 시간. 시작·종료 중 고칠 쪽을 누르고 바로 아래 휠을 돌린다. 휠이 멈추면 그대로 정해진다([확인] 없음).
+// 1단계 — 오늘 쓸 수 있는 시간. 위의 흑백 직사각형에서 시작·종료 중 고칠 쪽을 누르고 아래 휠을 돌린다. 휠이 멈추면 그대로 정해진다([확인] 없음).
 // 오늘 계획이 있으면 계획표로 보낸다. 계획표의 [계획 바꾸기](/?edit=1)로 왔을 때만 여기서 다시 고친다.
 const TimeStep = () => {
   // 언어를 바꾸면 이 화면을 다시 그린다.
@@ -164,7 +164,7 @@ const TimeStep = () => {
     router.navigate('/tasks');
   };
 
-  // 휠과 숫자가 놓이는 자리의 높이. 재기 전에는 화면 높이로 짐작한다.
+  // 휠과 직사각형이 놓이는 자리의 높이. 재기 전에는 화면 높이로 짐작한다.
   const [room, setRoom] = useState<number | null>(null);
   const rows = (room ?? windowHeight - OUTSIDE_WHEEL) >= WHEEL_ROW * FULL_ROWS + ABOVE_WHEEL * scale ? FULL_ROWS : SHORT_ROWS;
   // 휠을 만지는 동안에는 바깥이 같이 스크롤되지 않게 잠근다(바깥은 글자를 아주 크게 한 낮은 화면에서만 스크롤된다).
@@ -194,13 +194,12 @@ const TimeStep = () => {
         showsVerticalScrollIndicator={false}
         onLayout={(event) => setRoom(event.nativeEvent.layout.height)}
       >
-        {/* 위아래 빈 자리를 똑같이 나눠 가져서 시각과 휠이 가운데에 온다. */}
-        <View style={styles.space} />
+        {/* 직사각형이 남는 높이를 차지해서 휠은 늘 아래에 있다. */}
         <TimeRangeCard startMin={shownStart} endMin={shownEnd} side={side} onSelect={selectSide} />
         <View style={styles.wheels}>
           <TimeWheels value={side === 'start' ? startMin : endMin} onChange={saveTime} onPreview={setTurning} rows={rows} onTouchingChange={onTouchingChange} onRollingChange={onRollingChange} />
         </View>
-        <EventHero />
+        <EventHero onlySpecial />
       </ScrollView>
       <Button label={t('common.next')} onPress={() => whenStill(goNext)} style={styles.next} />
     </Screen>
@@ -210,7 +209,6 @@ const TimeStep = () => {
 const styles = StyleSheet.create({
   scroll: { flex: 1, marginHorizontal: -layout.screenMargin },
   content: { flexGrow: 1, paddingHorizontal: layout.screenMargin, paddingVertical: 8 },
-  space: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   wheels: { marginTop: 12 },
   next: { marginTop: 8 },
 });
