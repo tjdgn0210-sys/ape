@@ -15,17 +15,19 @@ const GAP = 8;
 type EventHeroProps = {
   // 있으면 그 크기로 자리를 차지한다(글자 옆 칸). 없으면 내용이 끝나고 남은 빈 자리를 채운다.
   size?: number;
+  // 평범한 날에는 빈 자리도 차지하지 않는다(시간 화면: 그 자리를 흑백 직사각형이 쓴다).
+  onlySpecial?: boolean;
 };
 
 // 쉬는 날·이벤트의 큰 그림(크리스마스 트리 등). 글자 뒤에 깔지 않고 내용과 같은 줄기에 놓아서 글자와 겹칠 수 없다.
 // 남은 자리를 채우는 쪽은 스크롤 내용이 flexGrow: 1일 때 맨 끝에 둔다. 자리가 없으면 아무것도 그리지 않고 스크롤도 늘리지 않는다.
-export const EventHero = ({ size }: EventHeroProps) => {
+export const EventHero = ({ size, onlySpecial = false }: EventHeroProps) => {
   const todayKey = useTodayStore((state) => state.todayKey);
   const [room, setRoom] = useState(0);
   const motif = specialDayOf(todayKey)?.motif ?? null;
   const fills = size === undefined;
-  // 채우는 쪽은 평범한 날에도 자리는 지킨다(시간 화면에서 휠이 가운데 있게).
-  if (motif === null) return fills ? <View style={styles.fill} /> : null;
+  // 채우는 쪽은 평범한 날에도 자리는 지킨다.
+  if (motif === null) return fills && !onlySpecial ? <View style={styles.fill} /> : null;
 
   const style = MOTIF_STYLES[motif];
   const drawn = size ?? Math.min(MAX_SIZE, room - GAP * 2);
