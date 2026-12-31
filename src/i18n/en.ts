@@ -171,6 +171,8 @@ export const en: Messages = {
   'break.replaceRestBody': 'Tasks you already started stay as they are.',
   'break.replaceLeft': 'Replacements left today: {n}.',
   'break.replaceLast': 'This is your last replacement today.',
+  'break.replaceRunning': 'Your current task ends at {time}. The new plan starts after it.',
+  'break.noTimeAfterRunning': 'Your current task runs until {time}, so no time is left. Move your end time later.',
   'break.replaceLimitTitle': 'No more changes today',
   'break.replaceLimitBody': "Today's schedule can only be replaced {max} times a day. Try starting with the current one.",
   'break.replaceConfirm': 'Replace',

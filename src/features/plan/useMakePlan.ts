@@ -5,7 +5,7 @@ import { showConfirm } from '@/features/confirm/confirmStore';
 import { isRestDay } from '@/features/holidays/holidays';
 import { resetTo } from '@/features/navigation/resetTo';
 import type { BreakPolicy } from '@/features/schedule/buildSchedule';
-import { lockedByRebuild, planningTasksOf, rebuildsLeft } from '@/features/schedule/carryOver';
+import { lockedByRebuild, planningTasksOf, rebuildsLeft, runningItemOf } from '@/features/schedule/carryOver';
 import { useDraftStore } from '@/features/schedule/draftStore';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { usePrefsStore } from '@/features/schedule/prefsStore';
@@ -14,7 +14,7 @@ import { overloadOf, timeFitOf } from '@/features/schedule/timeFit';
 import { MAX_REBUILDS_PER_DAY } from '@/features/schedule/types';
 import { useTaskStore } from '@/features/tasks/taskStore';
 import { t } from '@/i18n';
-import { dateKeyOf, formatDuration, minuteOfDayOf, secondOfDayOf } from '@/lib/time';
+import { dateKeyOf, formatClockLabel, formatDuration, minuteOfDayOf, secondOfDayOf } from '@/lib/time';
 
 import { createPlan } from './createPlan';
 
@@ -33,6 +33,8 @@ export const useMakePlan = ({ todayKey, startMin, endMin, timeValid, breaks, com
   const router = useRouter();
   const plan = usePlanStore((state) => state.plan);
 
+  const showNoTimeAfter = (untilMin: number) =>
+    showConfirm(t('break.cannotStartTitle'), t('break.noTimeAfterRunning', { time: formatClockLabel(untilMin) }), [{ text: t('common.ok') }]);
   // 누르는 순간의 시각으로 시간표를 만들어 저장하고, 쌓인 화면을 비우고 계획표로 간다.
   const made = useRef(false);
   const makePlan = () => {
@@ -40,6 +42,10 @@ export const useMakePlan = ({ todayKey, startMin, endMin, timeValid, breaks, com
     if (!result.ok) {
       if (result.reason === 'ended') {
         resetTo(router, '/ended');
+        return;
+      }
+      if (result.reason === 'runningToEnd') {
+        showNoTimeAfter(result.untilMin);
         return;
       }
       // 밤 11시 50분부터는 시간을 늘릴 수 없으니 늘리라고 하지 않는다.
@@ -89,7 +95,10 @@ export const useMakePlan = ({ todayKey, startMin, endMin, timeValid, breaks, com
         ? t('break.replaceLockedBody', { titles: locked.map((item) => item.title).join(', ') })
         : t('break.replaceBody');
     const after = left > 1 ? t('break.replaceLeft', { n: left - 1 }) : t('break.replaceLast');
-    showConfirm(t('break.replaceTitle'), `${body}\n${after}`, [
+    // 시작한 일이 진행 중이면 새 계획이 언제부터인지 미리 알린다.
+    const running = runningItemOf(current, pressKey, secondOfDayOf(pressed));
+    const until = running === null ? [] : [t('break.replaceRunning', { time: formatClockLabel(running.endMin) })];
+    showConfirm(t('break.replaceTitle'), [body, ...until, after].join('\n'), [
       { text: t('common.cancel'), style: 'cancel' },
       { text: t('break.replaceConfirm'), style: 'destructive', onPress: () => replaceOrAskAgain(new Set(locked.map((item) => item.taskId))) },
     ]);
@@ -113,6 +122,11 @@ export const useMakePlan = ({ todayKey, startMin, endMin, timeValid, breaks, com
     }
     if (target.length === 0) {
       showConfirm(t('tasks.noTasksTitle'), list.length === 0 ? t('tasks.noTasksBody') : t('tasks.allStartedBody'), [{ text: t('common.ok') }]);
+      return;
+    }
+    const running = runningItemOf(plan, todayKey, secondOfDayOf(new Date()));
+    if (running !== null && endMin <= startMin) {
+      showNoTimeAfter(running.endMin);
       return;
     }
     const fit = timeFitOf(target, startMin, endMin, breaks);

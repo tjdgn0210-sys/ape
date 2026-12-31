@@ -11,8 +11,8 @@ import { breakChoicesOf } from '@/features/plan/breakChoices';
 import { useFlowGate } from '@/features/plan/useFlowGate';
 import { useMakePlan } from '@/features/plan/useMakePlan';
 import { usePlanDraft } from '@/features/plan/usePlanDraft';
-import { breakPolicyOf } from '@/features/schedule/buildSchedule';
-import { planningTasksOf, settledMarksOf } from '@/features/schedule/carryOver';
+import { breakPolicyOf, minBreakOf } from '@/features/schedule/buildSchedule';
+import { planningTasksOf, runningItemOf, settledMarksOf, startAfterRunning } from '@/features/schedule/carryOver';
 import { dropYesterdayDraft } from '@/features/schedule/draftStore';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { usePrefsStore } from '@/features/schedule/prefsStore';
@@ -45,7 +45,7 @@ const TasksStep = () => {
   const colors = useColors();
   const gate = useFlowGate();
   // BUG-02: 화면의 계산은 실제 저장과 같은 기준(첫 할 일은 다음 분부터)으로 한다.
-  const { now, planStartMin: startMin, endMin, planTimeValid: timeValid } = usePlanDraft();
+  const { now, planStartMin, endMin, planTimeValid: timeValid } = usePlanDraft();
 
   const breakMode = usePrefsStore((state) => state.breakMode);
   const manualBreakMin = usePrefsStore((state) => state.manualBreakMin);
@@ -58,6 +58,9 @@ const TasksStep = () => {
   const todayKey = dateKeyOf(now);
   const nowSec = secondOfDayOf(now);
   const hasTodayPlan = plan?.dateKey === todayKey;
+  // 시작한 일이 진행 중이면 새 계획은 그 일이 끝난 뒤부터다(createPlan과 같은 기준).
+  const running = runningItemOf(plan, todayKey, nowSec);
+  const startMin = Math.min(startAfterRunning(planStartMin, running, minBreakOf(breaks)), Math.max(endMin, planStartMin));
   const planTasks = useMemo(() => planningTasksOf(tasks, plan, todayKey, nowSec), [tasks, plan, todayKey, nowSec]);
   const settledTasks = useMemo(() => {
     const marks = settledMarksOf(plan, todayKey, nowSec);
@@ -74,7 +77,10 @@ const TasksStep = () => {
 
   // 쉬는 시간 네 가지로 다 짜 본 결과(시트의 네 줄). [계획 만들기] 위 한 줄은 그중 지금 고른 것이다.
   const [breakSheetOpen, setBreakSheetOpen] = useState(false);
-  const choices = useMemo(() => breakChoicesOf({ tasks: planTasks, startMin, endMin, manualBreakMin }), [planTasks, startMin, endMin, manualBreakMin]);
+  const choices = useMemo(
+    () => breakChoicesOf({ tasks: planTasks, startMin: planStartMin, endMin, manualBreakMin, running }),
+    [planTasks, planStartMin, endMin, manualBreakMin, running],
+  );
   const chosen = choices.find((choice) => choice.key === (breakMode === 'manual' ? 'manual' : style));
   const fitNow = useMemo(() => timeFitOf(planTasks, startMin, endMin, breaks), [planTasks, startMin, endMin, breaks]);
 

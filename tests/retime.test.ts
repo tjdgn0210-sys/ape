@@ -42,6 +42,11 @@ describe('pushBackToStart', () => {
     expect(Math.max(...out.map((i) => i.endMin))).toBe(1440);
     expect(out.every((i) => i.startMin <= 1440)).toBe(true);
   });
+
+  it('자정에 잘려 0분이 된 일은 계획에서 뺀다', () => {
+    const items = [taskItem('a', 1400, 1438), taskItem('b', 1438, 1440)];
+    expect(pushBackToStart(items, 0, 1404)).toEqual([taskItem('a', 1404, 1440)]);
+  });
 });
 
 describe('cutAndPullForward', () => {

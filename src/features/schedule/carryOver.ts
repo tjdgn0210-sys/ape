@@ -2,7 +2,7 @@ import { isRestDay } from '@/features/holidays/holidays';
 import type { Task } from '@/features/tasks/types';
 
 import { deadlineOf } from './resolveNow';
-import type { CarriedTask, Plan, PlanTaskItem } from './types';
+import type { CarriedTask, Plan, PlanItem, PlanTaskItem } from './types';
 import { MAX_REBUILDS_PER_DAY } from './types';
 
 // 오늘 계획을 다시 만들 때 지금 계획에서 결과가 이미 정해진 할 일을 넘겨받는다.
@@ -30,6 +30,27 @@ export const carryOverOf = (plan: Plan, nowSec: number): CarriedTask[] => {
     known.add(item.taskId);
   }
   return carried;
+};
+
+// 지금 진행 중인, 시작을 누른 일(제때 시작 또는 [늦었어도 시작]). 계획을 바꾸면 새 계획은 이 일이 끝난 뒤부터 짠다(사용자 결정 2026-12-31).
+export const runningItemOf = (plan: Plan | null, todayKey: string, nowSec: number): PlanTaskItem | null => {
+  if (plan === null || plan.dateKey !== todayKey) return null;
+  const pressed = new Set([...plan.completedTaskIds, ...Object.keys(plan.lateStartedAt ?? {})]);
+  const running = plan.items.find(
+    (item): item is PlanTaskItem => item.kind === 'task' && pressed.has(item.taskId) && item.startMin * 60 <= nowSec && nowSec < item.endMin * 60,
+  );
+  return running ?? null;
+};
+
+// 새 계획의 첫 할 일이 시작할 분. 진행 중인 일이 있으면 그 일이 끝나고 쉬는 시간(breakMin)을 둔 뒤다(할 일 사이에는 쉬는 시간).
+export const startAfterRunning = (fromMin: number, running: PlanTaskItem | null, breakMin: number): number =>
+  running === null ? fromMin : Math.max(fromMin, running.endMin + breakMin);
+
+// 새 계획 맨 앞에 그대로 두는 것: 진행 중인 일(카드·알림에 계속 보이게)과, 바로 이어 시작할 때 그 뒤의 쉬는 시간.
+export const keptItemsOf = (running: PlanTaskItem | null, firstStartMin: number, breakMin: number): PlanItem[] => {
+  if (running === null) return [];
+  const followsOn = breakMin > 0 && firstStartMin === running.endMin + breakMin;
+  return followsOn ? [running, { kind: 'break', startMin: running.endMin, endMin: firstStartMin }] : [running];
 };
 
 // 새 계획에 다시 넣지 않는 오늘 할 일과 할 일 화면에 보일 표시.

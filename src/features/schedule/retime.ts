@@ -31,7 +31,7 @@ export const pushBackToStart = (items: readonly PlanItem[], index: number, atMin
   if (shift <= 0) return [...items];
   const pushed = items.map((item, i) => (i < index ? item : { ...item, startMin: item.startMin + shift, endMin: item.endMin + shift }));
   // 여러 번 늦게 눌러 밀린 것이 쌓여 자정을 넘기면 안 된다(자정 넘은 일정은 그날 시작할 수 없어 실패가 된다).
-  // 넘치는 만큼 뒤쪽 휴식부터 줄이고, 그래도 넘치면 마지막 일정들을 자정에서 자른다.
+  // 넘치는 만큼 뒤쪽 휴식부터 줄이고, 그래도 넘치면 마지막 일정들을 자정에서 자른다(0분이 되면 뺀다).
   let overflow = (pushed[pushed.length - 1]?.endMin ?? 0) - MINUTES_PER_DAY;
   if (overflow <= 0) return pushed;
   let pull = 0;
@@ -46,9 +46,12 @@ export const pushBackToStart = (items: readonly PlanItem[], index: number, atMin
     }
     return [moved];
   });
-  return fitted.map((item) => ({
-    ...item,
-    startMin: Math.min(item.startMin, MINUTES_PER_DAY),
-    endMin: Math.min(item.endMin, MINUTES_PER_DAY),
-  }));
+  // 자정에 잘려 0분이 된 일은 계획에서 뺀다(사용자 결정 2026-12-31: 실패로 치지 않고 알림·상단바도 다루지 않는다).
+  return fitted
+    .map((item) => ({
+      ...item,
+      startMin: Math.min(item.startMin, MINUTES_PER_DAY),
+      endMin: Math.min(item.endMin, MINUTES_PER_DAY),
+    }))
+    .filter((item) => item.endMin > item.startMin);
 };

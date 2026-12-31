@@ -38,10 +38,14 @@ export const usePlanStore = create<PlanState>()(
           if (item === undefined || atSec < item.startMin * 60 || atSec >= item.startMin * 60 + START_GRACE_SEC) return state;
           // 5분 시작 기회는 일정 시간에서 빠지지 않는다: 누른 분부터 정한 길이 그대로 시작하고 뒤 일정도 같이 민다.
           const items = pushBackToStart(state.plan.items, index, Math.floor(atSec / 60));
+          // 자정을 넘겨 빠진 일은 "계획에 들어가지 않은 일"로 보여 준다(실패가 아니고 목록에는 남는다).
+          const kept = new Set(items.flatMap((candidate) => (candidate.kind === 'task' ? [candidate.taskId] : [])));
+          const dropped = state.plan.items.flatMap((candidate) => (candidate.kind === 'task' && !kept.has(candidate.taskId) ? [candidate.title] : []));
           return {
             plan: {
               ...state.plan,
               items,
+              excludedTitles: [...state.plan.excludedTitles, ...dropped],
               completedTaskIds: [...state.plan.completedTaskIds, taskId],
               startedAt: { ...(state.plan.startedAt ?? {}), [taskId]: atSec },
             },

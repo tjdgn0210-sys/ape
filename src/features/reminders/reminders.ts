@@ -62,10 +62,10 @@ export const remindersFor = (plan: Plan, now: Date, kinds: ReminderKinds = ALL_R
         : []),
       { kind: 'miss', fireAt: at(deadlineMin) },
     ];
-    // 자정까지 밀려 길이가 0이 된 일은 누를 수 있는 시간이 없다. "시작할 시간이에요"라고 부르지 않는다.
-    const startable = deadlineMin > item.startMin;
+    // 길이가 0인 일(예전 판이 자정에서 잘라 저장한 것)은 알리지 않는다. 지금은 계획에서 빠진다(retime).
+    if (deadlineMin <= item.startMin) return [];
     return times
-      .filter(({ kind, fireAt }) => (startable || kind === 'miss') && (kind === 'start' || kinds[kind]) && !(restDay && kind === 'miss') && fireAt.getTime() > now.getTime())
+      .filter(({ kind, fireAt }) => (kind === 'start' || kinds[kind]) && !(restDay && kind === 'miss') && fireAt.getTime() > now.getTime())
       .map(({ kind, fireAt }) => ({
         id: `${plan.dateKey}-${item.taskId}-${kind}`,
         taskId: item.taskId,

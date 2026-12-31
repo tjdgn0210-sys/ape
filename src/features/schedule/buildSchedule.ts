@@ -36,6 +36,9 @@ const BREAK_STEP = 5;
 // 자동일 때 가장 짧은 쉬는 시간. 시간이 모자라도 이 밑으로는 줄이지 않고, 대신 할 일을 뺀다.
 export const AUTO_MIN_BREAK = 5;
 
+// 할 일 사이에 두는 가장 짧은 쉬는 시간(직접: 정한 길이, 자동: 최소 5분).
+export const minBreakOf = (breaks: BreakPolicy) => (breaks.kind === 'fixed' ? breaks.minutes : AUTO_MIN_BREAK);
+
 // 일정 스타일 = 오늘 쓸 수 있는 시간 중 할 일을 하고 "남는 시간"을 얼마나 쉬는 시간으로 쓸지(사용자 요청).
 // 집중: 남는 시간의 25%만 쉬고 일찍 끝낸다. 균형: 60%. 여유: 남는 시간을 다 써서 정한 종료 시각에 딱 끝난다.
 // 비율은 Estimate. 남는 시간이 같아도 정한 시간(시작~종료)이 다르면 쉬는 시간이 달라진다.
@@ -93,7 +96,7 @@ export const buildSchedule = ({ tasks, startMin, endMin, breaks }: BuildInput): 
   const sorted = orderByImportance(tasks);
 
   const available = endMin - startMin;
-  const minBreak = breaks.kind === 'fixed' ? breaks.minutes : AUTO_MIN_BREAK;
+  const minBreak = minBreakOf(breaks);
 
   const need = (list: readonly Task[]) => sum(list.map((task) => task.minutes)) + Math.max(0, list.length - 1) * minBreak;
 

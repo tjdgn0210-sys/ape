@@ -168,6 +168,8 @@ export const ja: Messages = {
   'break.replaceRestBody': 'すでに始めたことはそのまま残ります。',
   'break.replaceLeft': '今日はあと{n}回変えられます。',
   'break.replaceLast': '今日変えられるのはこれが最後です。',
+  'break.replaceRunning': '今やっていることは{time}に終わります。新しい計画はそのあとから組みます。',
+  'break.noTimeAfterRunning': '今やっていることが{time}に終わるので、そのあとに使える時間がありません。終了時刻を延ばしてください。',
   'break.replaceLimitTitle': '今日はこれ以上変えられません',
   'break.replaceLimitBody': '今日の予定表は1日に{max}回までしか変えられません。今の予定で始めてみましょう。',
   'break.replaceConfirm': '変える',

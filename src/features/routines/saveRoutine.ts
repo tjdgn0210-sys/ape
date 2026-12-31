@@ -1,9 +1,9 @@
-import { settledTodayIds } from '@/features/schedule/carryOver';
+import { settledMarksOf, settledTodayIds } from '@/features/schedule/carryOver';
 import { usePlanStore } from '@/features/schedule/planStore';
 import { useTaskStore } from '@/features/tasks/taskStore';
 import type { TaskDraft } from '@/features/tasks/types';
 import { createId } from '@/lib/id';
-import { secondOfDayOf } from '@/lib/time';
+import { dateKeyOf, secondOfDayOf } from '@/lib/time';
 
 import { putRoutine, relinkTasks, titleKey } from './mergeRoutines';
 import { useRoutineStore } from './routineStore';
@@ -21,6 +21,7 @@ const relink = (mergedIds: readonly string[], routineId: string) => {
 };
 
 // 반복 할 일을 저장한다(id가 null이면 새로 만들기). 제목이 같은 반복은 하나로 합치고, 목록에 있는 그 반복의 할 일도 같이 고친다.
+// 오늘 이미 시작한 일([늦었어도 시작] 포함)은 그대로 둔다(사용자 결정 2026-12-31).
 export const saveRoutine = (id: string | null, draft: TaskDraft, days: readonly number[]): string => {
   const routineId = id ?? createId();
   const { routines, setRoutines } = useRoutineStore.getState();
@@ -28,7 +29,10 @@ export const saveRoutine = (id: string | null, draft: TaskDraft, days: readonly 
   setRoutines(result.routines);
   relink(result.mergedIds, routineId);
   const { tasks, updateTask } = useTaskStore.getState();
-  tasks.filter((task) => task.routineId === routineId).forEach((task) => updateTask(task.id, draft));
+  const now = new Date();
+  const marks = settledMarksOf(usePlanStore.getState().plan, dateKeyOf(now), secondOfDayOf(now));
+  const isStarted = (id: string) => marks.get(id) === 'started' || marks.get(id) === 'late';
+  tasks.filter((task) => task.routineId === routineId && !isStarted(task.id)).forEach((task) => updateTask(task.id, draft));
   return routineId;
 };
 

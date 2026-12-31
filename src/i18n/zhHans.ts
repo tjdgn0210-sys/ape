@@ -168,6 +168,8 @@ export const zhHans: Messages = {
   'break.replaceRestBody': '已经开始的事会保留。',
   'break.replaceLeft': '今天还能再替换{n}次。',
   'break.replaceLast': '这是今天最后一次替换。',
+  'break.replaceRunning': '正在做的事 {time} 结束，新计划从它之后开始排。',
+  'break.noTimeAfterRunning': '正在做的事 {time} 才结束，之后没有可用时间了。请把结束时间往后调。',
   'break.replaceLimitTitle': '今天不能再替换了',
   'break.replaceLimitBody': '今天的计划表每天最多只能替换{max}次。先按现在的计划开始吧。',
   'break.replaceConfirm': '替换',

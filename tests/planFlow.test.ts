@@ -101,6 +101,61 @@ describe('계획 만들기', () => {
   });
 });
 
+describe('진행 중인 일이 있을 때 계획 바꾸기', () => {
+  const setup = () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 16, 10, 0) });
+    resetAll();
+    useTaskStore.setState({ tasks: [task('a', 30), task('b', 30)] });
+    expect(createPlan(new Date()).ok).toBe(true);
+    usePlanStore.getState().start('a', sec('10:01'));
+  };
+
+  it('새 계획은 그 일이 끝나고 쉬는 시간 뒤부터 짜고, 진행 중인 일은 그대로 둔다', () => {
+    setup();
+    expect(createPlan(new Date(2026, 11, 16, 10, 5)).ok).toBe(true);
+    expect(items().map((item) => [item.kind, item.startMin, item.endMin])).toEqual([
+      ['task', 601, 631],
+      ['break', 631, 636],
+      ['task', 636, 666],
+    ]);
+    expect(usePlanStore.getState().plan).toMatchObject({ completedTaskIds: ['a'], startedAt: { a: sec('10:01') }, rebuilds: 1 });
+    expect(usePlanStore.getState().plan?.carried).toBeUndefined();
+  });
+
+  it('그 일이 끝난 뒤에 남는 시간이 없으면 지금 계획을 그대로 둔다', () => {
+    setup();
+    useDraftStore.setState({ endMin: 635 });
+    expect(createPlan(new Date(2026, 11, 16, 10, 5))).toEqual({ ok: false, reason: 'runningToEnd', untilMin: 631 });
+    expect(usePlanStore.getState().plan?.rebuilds).toBe(0);
+  });
+});
+
+describe('자정을 넘겨 빠진 일', () => {
+  it('늦게 눌러 0분이 된 일은 "뺀 일"로 옮긴다', () => {
+    usePlanStore.getState().setPlan(planOf([taskItem('a', 1400, 1438), taskItem('b', 1438, 1440)]));
+    usePlanStore.getState().start('a', 1404 * 60);
+    expect(items()).toHaveLength(1);
+    expect(usePlanStore.getState().plan?.excludedTitles).toEqual(['할일-b']);
+  });
+});
+
+describe('반복 규칙 고치기', () => {
+  it('오늘 이미 시작한 일은 그대로 두고 나머지만 고친다', () => {
+    vi.useFakeTimers({ now: new Date(2026, 9, 23, 10, 5) });
+    resetAll();
+    const id = saveRoutine(null, { title: '운동', importance: 'medium', minutes: 30 }, [1]);
+    useTaskStore.setState({
+      tasks: [
+        { ...task('a', 30), routineId: id },
+        { ...task('b', 30), routineId: id },
+      ],
+    });
+    usePlanStore.getState().setPlan(planOf([taskItem('a', 600, 630)], { completedTaskIds: ['a'] }));
+    saveRoutine(id, { title: '달리기', importance: 'medium', minutes: 50 }, [1]);
+    expect(useTaskStore.getState().tasks.map((item) => item.minutes)).toEqual([30, 50]);
+  });
+});
+
 describe('창이 닫힌 뒤에 할 일', () => {
   it('떠 있는 창이 모두 사라진 뒤에 한 번만 한다', () => {
     const run = vi.fn();

@@ -41,10 +41,10 @@ describe('remindersFor', () => {
     expect(remindersFor(short, at('09:00')).map((r) => r.kind)).toEqual(['lead', 'start', 'miss']);
   });
 
-  it('짧은 일정은 남은 만큼만 말하고, 자정까지 밀려 0분이 된 일은 시작하라고 부르지 않는다', () => {
+  it('짧은 일정은 남은 만큼만 말하고, 길이가 0인 일은 알리지 않는다', () => {
     const short = remindersFor(planOf([taskItem('s', 1437, 1440)]), at('09:00')).find((r) => r.kind === 'start');
     expect(short && contentOf(short).body).toContain('3분 안에');
-    expect(remindersFor(planOf([taskItem('z', 1440, 1440)]), at('09:00')).map((r) => r.kind)).toEqual(['miss']);
+    expect(remindersFor(planOf([taskItem('z', 1440, 1440)]), at('09:00'))).toEqual([]);
   });
 });
 

@@ -176,6 +176,8 @@ export const ko = {
   'break.replaceRestBody': '이미 시작한 일은 그대로 남아요.',
   'break.replaceLeft': '오늘 {n}번 더 바꿀 수 있어요.',
   'break.replaceLast': '오늘 바꿀 수 있는 마지막 기회예요.',
+  'break.replaceRunning': '지금 하는 일이 {time}에 끝나요. 새 계획은 그 뒤부터 짜요.',
+  'break.noTimeAfterRunning': '지금 하는 일이 {time}에 끝나서 그 뒤에 쓸 시간이 없어요. 종료 시간을 늘려 주세요.',
   'break.replaceLimitTitle': '오늘은 더 바꿀 수 없어요',
   'break.replaceLimitBody': '오늘 계획은 하루에 {max}번까지만 바꿀 수 있어요. 지금 계획대로 시작해 보세요.',
   'break.replaceConfirm': '바꾸기',

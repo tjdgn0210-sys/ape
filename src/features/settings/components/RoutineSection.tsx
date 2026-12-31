@@ -24,7 +24,7 @@ export const RoutineSection = () => {
   const close = () => setSheet((prev) => ({ ...prev, open: false }));
 
   // 새 반복은 규칙만 만든다(오늘 요일이 들어 있으면 오늘 할 일 맨 아래에 회색으로 나오고, + 를 눌러 넣는다).
-  // 고친 반복이면 목록에 있는 그 반복의 오늘 할 일도 같이 고친다. 제목이 같은 반복이 있으면 하나로 합쳐진다.
+  // 고친 반복이면 목록에 있는 그 반복의 오늘 할 일도 같이 고친다(이미 시작한 일은 그대로). 제목이 같은 반복이 있으면 하나로 합쳐진다.
   const save = ({ days, ...draft }: TaskForm) => {
     saveRoutine(editing?.id ?? null, draft, days);
     close();
